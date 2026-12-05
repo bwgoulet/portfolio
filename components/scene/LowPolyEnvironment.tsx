@@ -22,6 +22,13 @@ import {
 import type { Group } from "three";
 import type { InteractiveTarget } from "./types";
 import { EXPERIENCE_ENTRIES } from "./experienceData";
+import {
+  CLEARING_PINES,
+  FOREST_FLOOR_CENTER_Z,
+  FOREST_PINES,
+  createForestFloor,
+  type PinePlacement,
+} from "./forestFloor";
 import { LandmarkTitle } from "./LandmarkTitle";
 import { LANDMARK_CLICK_SLOP, pointerRemainsOnTarget } from "./landmarkPointer";
 import { UnitedStatesMap } from "./UnitedStatesMap";
@@ -670,12 +677,13 @@ function TrailheadChasing50Sign({
   );
 }
 
-function GrassGround({ geometryDetail }: { geometryDetail: number }) {
+function GrassGround({ geometryDetail, pines }: { geometryDetail: number; pines: PinePlacement[] }) {
   const gl = useThree((state) => state.gl);
   const mainIslandTexture = useTexture(
     "/textures-optimized/aerial_grass_rock_diff_4k.jpg"
   );
-  const mainIslandHalfCircleCenterZ = 10;
+  const geometry = useMemo(() => createForestFloor(geometryDetail, pines), [geometryDetail, pines]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
 
   useEffect(() => {
     const maxAnisotropy = gl.capabilities.getMaxAnisotropy();
@@ -689,17 +697,15 @@ function GrassGround({ geometryDetail }: { geometryDetail: number }) {
 
   return (
     <mesh
-      position={[0, 1, mainIslandHalfCircleCenterZ]}
+      geometry={geometry}
+      position={[0, 1, FOREST_FLOOR_CENTER_Z]}
       rotation={[0, -Math.PI / 2, 0]}
       scale={2}
       receiveShadow
     >
-      <cylinderGeometry
-        args={[8.9, 10.2, 0.25, Math.round(96 * geometryDetail), Math.max(2, Math.round(8 * geometryDetail)), false, Math.PI, Math.PI]}
-      />
       <meshStandardMaterial
         map={mainIslandTexture}
-        color="#bfd19c"
+        vertexColors
         roughness={1}
         metalness={0}
       />
@@ -902,6 +908,7 @@ export function LowPolyEnvironment({
   qualityTier,
 }: LowPolyEnvironmentProps) {
   const quality = SCENE_QUALITY_PRESETS[qualityTier];
+  const pines = quality.decorativeEffects ? FOREST_PINES : CLEARING_PINES;
   const handleExperienceSectionHover = useCallback(
     (event: ThreeEvent<PointerEvent>) => {
       event.stopPropagation();
@@ -949,7 +956,7 @@ export function LowPolyEnvironment({
       </mesh>
 
       <IslandShorelineRim geometryDetail={quality.geometryDetail} />
-      <GrassGround geometryDetail={quality.geometryDetail} />
+      <GrassGround geometryDetail={quality.geometryDetail} pines={pines} />
 
       <MountainRopeBridge />
 
@@ -972,16 +979,9 @@ export function LowPolyEnvironment({
         onClick={onChasing50Click}
       />
 
-      <Tree position={[-3.5, 1.13, -3.5]} scale={0.6} shadows={quality.shadows} />
-      <Tree position={[-0.8, 1.11, -2.7]} scale={1} shadows={quality.shadows} />
-      <Tree position={[2.6, 1.08, -2.35]} scale={0.8} shadows={quality.shadows} />
-      {quality.decorativeEffects && <>
-        <Tree position={[-7.5, 1.08, 1.8]} scale={0.7} shadows={quality.shadows} />
-        <Tree position={[-9.5, 1.08, -2]} scale={0.9} shadows={quality.shadows} />
-        <Tree position={[-6, 1.08, -2]} scale={1.1} shadows={quality.shadows} />
-        <Tree position={[9, 1.08, -2]} scale={1.1} shadows={quality.shadows} />
-        <Tree position={[8, 1.08, 2]} scale={1.1} shadows={quality.shadows} />
-      </>}
+      {pines.map(({ position, scale }) => (
+        <Tree key={position.join(",")} position={position} scale={scale} shadows={quality.shadows} />
+      ))}
 
       <mesh position={[2.75, 1.27, -1.65]} castShadow receiveShadow>
         <dodecahedronGeometry args={[0.5, 0]} />
