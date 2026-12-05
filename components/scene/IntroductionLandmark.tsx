@@ -1,6 +1,7 @@
 'use client';
 
-import { Text, useGLTF, useTexture } from '@react-three/drei';
+import { useGLTF, useTexture } from '@react-three/drei';
+import { LandmarkTitle } from './LandmarkTitle';
 import { useFrame, useThree } from '@react-three/fiber';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
@@ -265,19 +266,9 @@ export const IntroductionLandmark = memo(function IntroductionLandmark({
       )}
 
       <group ref={engravingGroupRef} position={[0, 1.2, 0.5]} rotation={[0.04, 0, 0]}>
-        <Text
-          position={[-.17, -0.45, 0.9]}
-          rotation={[0, 0, 0]}
-          fontSize={isBackpackHovered ? 0.088 : 0.078}
-          anchorX="center"
-          anchorY="middle"
-          color={isBackpackHovered ? '#ffffff' : '#dce2e9'}
-          outlineWidth={isBackpackHovered ? 0.01 : 0.008}
-          outlineColor={isBackpackHovered ? '#1a2430' : '#324353'}
-          fontWeight="700"
-        >
+        <LandmarkTitle position={[-0.17, -0.45, 0.9]} size={[0.61, 0.096]} fontSize={0.088}>
           Introduction
-        </Text>
+        </LandmarkTitle>
       </group>
 
       <group position={[-.35, 0.32, 1.4]} rotation={[0.06, 0, 0]} scale={0.5}>

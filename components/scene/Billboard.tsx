@@ -1,6 +1,6 @@
 'use client';
 
-import { Html, Text } from '@react-three/drei';
+import { Html } from '@react-three/drei';
 import gsap from 'gsap';
 import Image from 'next/image';
 import { memo, useEffect, useMemo, useRef } from 'react';
@@ -9,6 +9,7 @@ import type { RefObject } from 'react';
 import { Group, MeshStandardMaterial } from 'three';
 import { MOTION_TIERS, PALETTE, SCENE_ANCHORS } from '@/config/sceneConfig';
 import { VISUAL_TOKENS } from '@/config/visualTokens';
+import { LandmarkTitle } from './LandmarkTitle';
 import { PROJECT_NOTES } from './projectNotes';
 
 const setInteractiveCursor = (isPointer: boolean) => {
@@ -44,7 +45,6 @@ export const Billboard = memo(function Billboard({
   const noteRefs = useRef<Record<string, Group | null>>({});
   const hoveredNoteIdRef = useRef<string | null>(null);
   const boardMaterialRef = useRef<MeshStandardMaterial>(null);
-  const labelRef = useRef<Group>(null);
   const frameWood = useMemo(
     () => new MeshStandardMaterial({ color: PALETTE.billboardFrame, roughness: 0.86, flatShading: true }),
     []
@@ -82,10 +82,6 @@ export const Billboard = memo(function Billboard({
       const pulse = (Math.sin(clock.getElapsedTime() * 3.5) + 1) * 0.5;
       boardMaterialRef.current.emissiveIntensity = 0.06 + pulse * 0.015;
     }
-    if (hovered || reducedMotion || !labelRef.current) return;
-    const t = clock.getElapsedTime();
-    labelRef.current.rotation.z = Math.sin(t * 0.42) * 0.01;
-    labelRef.current.position.y = 2.26 + Math.sin(t * 0.48) * 0.015;
   });
   return (
     <group ref={billboardRef} position={SCENE_ANCHORS.billboard} rotation={[0, 0.42, 0]}>
@@ -151,30 +147,13 @@ export const Billboard = memo(function Billboard({
       </mesh>
 
 
-      <group ref={labelRef} position={[0, 2.26, 0.106]} rotation={[0, 0, -0.02]} scale={hovered ? 1.14 : 1}>
-        <Text
-          fontSize={hovered ? 0.158 : 0.14}
-          letterSpacing={0.045}
-          anchorX="center"
-          anchorY="middle"
-          color={hovered ? billboard.titlePrimaryHover : billboard.titlePrimaryIdle}
-          outlineWidth={hovered ? 0.012 : 0.006}
-          outlineColor={hovered ? billboard.titlePrimaryOutlineHover : billboard.titlePrimaryOutlineIdle}
-        >
-          Projects
-        </Text>
-        <Text
-          position={[0.008, -0.005, -0.004]}
-          fontSize={hovered ? 0.158 : 0.14}
-          letterSpacing={0.045}
-          anchorX="center"
-          anchorY="middle"
-          color={hovered ? billboard.titleSecondaryHover : billboard.titleSecondaryIdle}
-          fillOpacity={hovered ? 1 : 0.92}
-        >
-          Projects
-        </Text>
-      </group>
+      <mesh position={[0, 2.257, 0.117]}>
+        <boxGeometry args={[1.56, 0.22, 0.038]} />
+        <meshBasicMaterial color={VISUAL_TOKENS.typography.signFace} toneMapped={false} />
+      </mesh>
+      <LandmarkTitle position={[0, 2.257, 0.14]} size={[1.5, 0.22]} fontSize={0.224}>
+        Projects
+      </LandmarkTitle>
       {PROJECT_NOTES.map((note) => (
           <group
             key={note.id}

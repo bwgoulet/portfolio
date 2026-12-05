@@ -8,7 +8,7 @@ import {
   type SceneQualityTier,
 } from "@/config/sceneConfig";
 import { VISUAL_TOKENS } from "@/config/visualTokens";
-import { Clone, Text, useGLTF, useTexture } from "@react-three/drei";
+import { Clone, useGLTF, useTexture } from "@react-three/drei";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
@@ -22,6 +22,7 @@ import {
 import type { Group } from "three";
 import type { InteractiveTarget } from "./types";
 import { EXPERIENCE_ENTRIES } from "./experienceData";
+import { LandmarkTitle } from "./LandmarkTitle";
 import { UnitedStatesMap } from "./UnitedStatesMap";
 
 const environmentPalette = VISUAL_TOKENS.scene.environment;
@@ -573,7 +574,6 @@ function Clouds({ reducedMotion }: { reducedMotion: boolean }) {
 
 function ExperienceEngraving({ hovered }: { hovered: boolean }) {
   const baseScale = hovered ? 0.55 : 0.5;
-  const textSize = hovered ? 0.218 : 0.196;
 
   return (
     <group
@@ -583,31 +583,11 @@ function ExperienceEngraving({ hovered }: { hovered: boolean }) {
     >
       <mesh position={[0, -0.14, 0]} castShadow receiveShadow>
         <boxGeometry args={[1.3, 0.26, 0.12]} />
-        <meshStandardMaterial color="#6e563d" flatShading />
+        <meshStandardMaterial color={VISUAL_TOKENS.typography.signFace} roughness={0.94} flatShading />
       </mesh>
-      <Text
-        position={[0, -0.11, 0.068]}
-        fontSize={textSize}
-        letterSpacing={0.03}
-        anchorX="center"
-        anchorY="middle"
-        color={hovered ? "#3a2a16" : "#2a1a10"}
-        outlineWidth={hovered ? 0.012 : 0.006}
-        outlineColor={hovered ? "#3a2a16" : "#2d210f"}
-      >
+      <LandmarkTitle position={[0, -0.13, 0.07]} size={[1.22, 0.23]} fontSize={0.218}>
         Experience
-      </Text>
-      <Text
-        position={[0.01, -0.1, 0.074]}
-        fontSize={textSize}
-        letterSpacing={0.03}
-        anchorX="center"
-        anchorY="middle"
-        color={hovered ? "#ffd8a5" : "#c79b62"}
-        fillOpacity={hovered ? 1 : 0.92}
-      >
-        Experience
-      </Text>
+      </LandmarkTitle>
       <mesh
         position={[0, -0.12, 0.1]}
         renderOrder={-1}
@@ -706,17 +686,9 @@ function TrailheadChasing50Sign({
       >
         <primitive object={woodenSignModel} />
       </group>
-      <Text
-        position={[0.11, 0.76, 0]}
-        fontSize={hovered ? 0.06 : 0.06}
-        font="https://fonts.gstatic.com/s/rye/v17/r05XGLJT86YDFg.ttf"
-        letterSpacing={0.035}
-        anchorX="center"
-        anchorY="middle"
-        color={hovered ? "#f7ebd2" : environmentPalette.signText}
-      >
+      <LandmarkTitle position={[0.11, 0.76, 0.002]} size={[0.34, 0.075]} fontSize={0.065}>
         Chasing 50
-      </Text>
+      </LandmarkTitle>
     </group>
   );
 }
