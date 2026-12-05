@@ -23,6 +23,7 @@ import type { Group } from "three";
 import type { InteractiveTarget } from "./types";
 import { EXPERIENCE_ENTRIES } from "./experienceData";
 import { LandmarkTitle } from "./LandmarkTitle";
+import { LANDMARK_CLICK_SLOP, pointerRemainsOnTarget } from "./landmarkPointer";
 import { UnitedStatesMap } from "./UnitedStatesMap";
 
 const environmentPalette = VISUAL_TOKENS.scene.environment;
@@ -274,14 +275,14 @@ function StoneTablets({
   };
 
   const handleSectionPointerLeave = (event: ThreeEvent<PointerEvent>) => {
-    event.stopPropagation();
+    if (pointerRemainsOnTarget(event)) return;
     onHoverChange(false);
     setInteractiveCursor(false);
   };
 
   const handleSectionClick = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation();
-    if (interactiveEnabled) onClick("tablets");
+    if (interactiveEnabled && event.delta <= LANDMARK_CLICK_SLOP) onClick("tablets");
   };
 
   return (
@@ -334,15 +335,14 @@ function StoneTablets({
           }
         };
         const handleStumpPointerLeave = (event: ThreeEvent<PointerEvent>) => {
-          event.stopPropagation();
-          if (!hasExperience) return;
+          if (!hasExperience || pointerRemainsOnTarget(event)) return;
           setHoveredTabletId((current) => (current === entry.id ? null : current));
           onHoverChange(false);
           setInteractiveCursor(false);
         };
         const handleStumpClick = (event: ThreeEvent<MouseEvent>) => {
           event.stopPropagation();
-          if (!hasExperience) return;
+          if (!hasExperience || event.delta > LANDMARK_CLICK_SLOP) return;
           if (interactiveEnabled) onClick("tablets");
           if (detailInteractiveEnabled) onDetailSelect(entry.id);
         };
@@ -588,13 +588,6 @@ function ExperienceEngraving({ hovered }: { hovered: boolean }) {
       <LandmarkTitle position={[0, -0.13, 0.07]} size={[1.22, 0.23]} fontSize={0.218}>
         Experience
       </LandmarkTitle>
-      <mesh
-        position={[0, -0.12, 0.1]}
-        renderOrder={-1}
-      >
-        <boxGeometry args={[1.34, 0.32, 0.28]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
     </group>
   );
 }
@@ -650,40 +643,24 @@ function TrailheadChasing50Sign({
       position={[-0.9, 1.2, -5.5]}
       rotation={[0, 0.22, 0]}
       scale={signScale}
+      onPointerMove={interactiveEnabled ? (event) => {
+        const aboveGround = isAboveIslandGround(event.point.y);
+        if (aboveGround) event.stopPropagation();
+        onHoverChange(aboveGround);
+        setInteractiveCursor(aboveGround);
+      } : undefined}
+      onPointerLeave={interactiveEnabled ? (event) => {
+        if (pointerRemainsOnTarget(event)) return;
+        onHoverChange(false);
+        setInteractiveCursor(false);
+      } : undefined}
+      onClick={interactiveEnabled ? (event) => {
+        if (!isAboveIslandGround(event.point.y)) return;
+        event.stopPropagation();
+        if (event.delta <= LANDMARK_CLICK_SLOP) onClick("chasing50");
+      } : undefined}
     >
-      <group
-        scale={0.55}
-        onPointerEnter={(event) => {
-          event.stopPropagation();
-          if (!isAboveIslandGround(event.point.y)) {
-            onHoverChange(false);
-            setInteractiveCursor(false);
-            return;
-          }
-          if (interactiveEnabled) onHoverChange(true);
-          setInteractiveCursor(interactiveEnabled);
-        }}
-        onPointerMove={(event) => {
-          event.stopPropagation();
-          if (!isAboveIslandGround(event.point.y)) {
-            onHoverChange(false);
-            setInteractiveCursor(false);
-            return;
-          }
-          if (interactiveEnabled) onHoverChange(true);
-          setInteractiveCursor(interactiveEnabled);
-        }}
-        onPointerLeave={(event) => {
-          event.stopPropagation();
-          onHoverChange(false);
-          setInteractiveCursor(false);
-        }}
-        onClick={(event) => {
-          event.stopPropagation();
-          if (!isAboveIslandGround(event.point.y)) return;
-          if (interactiveEnabled) onClick("chasing50");
-        }}
-      >
+      <group scale={0.55}>
         <primitive object={woodenSignModel} />
       </group>
       <LandmarkTitle position={[0.11, 0.76, 0.002]} size={[0.34, 0.075]} fontSize={0.065}>
@@ -941,7 +918,7 @@ export function LowPolyEnvironment({
 
   const handleExperienceSectionLeave = useCallback(
     (event: ThreeEvent<PointerEvent>) => {
-      event.stopPropagation();
+      if (pointerRemainsOnTarget(event)) return;
       onTabletsHoverChange(false);
       setInteractiveCursor(false);
     },
@@ -951,7 +928,7 @@ export function LowPolyEnvironment({
   const handleExperienceSectionClick = useCallback(
     (event: ThreeEvent<MouseEvent>) => {
       event.stopPropagation();
-      if (tabletsInteractiveEnabled) onTabletsClick("tablets");
+      if (tabletsInteractiveEnabled && event.delta <= LANDMARK_CLICK_SLOP) onTabletsClick("tablets");
     },
     [onTabletsClick, tabletsInteractiveEnabled]
   );

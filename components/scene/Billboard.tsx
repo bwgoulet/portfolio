@@ -4,12 +4,13 @@ import { Html } from '@react-three/drei';
 import gsap from 'gsap';
 import Image from 'next/image';
 import { memo, useEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import type { RefObject } from 'react';
 import { Group, MeshStandardMaterial } from 'three';
 import { MOTION_TIERS, PALETTE, SCENE_ANCHORS } from '@/config/sceneConfig';
 import { VISUAL_TOKENS } from '@/config/visualTokens';
 import { LandmarkTitle } from './LandmarkTitle';
+import { LANDMARK_CLICK_SLOP, pointerRemainsOnTarget } from './landmarkPointer';
 import { PROJECT_NOTES } from './projectNotes';
 
 const setInteractiveCursor = (isPointer: boolean) => {
@@ -83,8 +84,33 @@ export const Billboard = memo(function Billboard({
       boardMaterialRef.current.emissiveIntensity = 0.06 + pulse * 0.015;
     }
   });
+
+  const handlePointerEnter = (event: ThreeEvent<PointerEvent>) => {
+    event.stopPropagation();
+    onHoverChange(true);
+    setInteractiveCursor(true);
+  };
+
+  const handlePointerLeave = (event: ThreeEvent<PointerEvent>) => {
+    if (pointerRemainsOnTarget(event)) return;
+    onHoverChange(false);
+    setInteractiveCursor(false);
+  };
+
+  const handleClick = (event: ThreeEvent<MouseEvent>) => {
+    event.stopPropagation();
+    if (interactiveEnabled && event.delta <= LANDMARK_CLICK_SLOP) onClick();
+  };
+
   return (
-    <group ref={billboardRef} position={SCENE_ANCHORS.billboard} rotation={[0, 0.42, 0]}>
+    <group
+      ref={billboardRef}
+      position={SCENE_ANCHORS.billboard}
+      rotation={[0, 0.42, 0]}
+      onPointerEnter={interactiveEnabled ? handlePointerEnter : undefined}
+      onPointerLeave={interactiveEnabled ? handlePointerLeave : undefined}
+      onClick={interactiveEnabled || notesInteractive ? handleClick : undefined}
+    >
       <mesh position={[-1.04, 0.88, -0.02]} material={frameWood} castShadow>
         <boxGeometry args={[0.16, 1.78, 0.16]} />
       </mesh>
@@ -125,28 +151,6 @@ export const Billboard = memo(function Billboard({
           roughness={1}
           flatShading
         />
-      </mesh>
-      <mesh
-        position={[0, 1.72, 0.11]}
-        onPointerEnter={(event) => {
-          event.stopPropagation();
-          if (interactiveEnabled) {
-            onHoverChange(true);
-            setInteractiveCursor(true);
-          }
-        }}
-        onPointerLeave={(event) => {
-          event.stopPropagation();
-          onHoverChange(false);
-          setInteractiveCursor(false);
-        }}
-        onClick={(event) => {
-          event.stopPropagation();
-          if (interactiveEnabled) onClick();
-        }}
-      >
-        <boxGeometry args={[2.24, 1.52, 0.16]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
       {PROJECT_NOTES.map((note) => (
           <group
@@ -191,33 +195,25 @@ export const Billboard = memo(function Billboard({
                 />
               </div>
             </Html>
-            <mesh
-              position={[0, 0, 0.03]}
-              onPointerEnter={(event) => {
-                if (notesInteractive) event.stopPropagation();
-                startNoteHover(note.id);
-              }}
-              onPointerMove={(event) => {
-                if (notesInteractive) event.stopPropagation();
-                startNoteHover(note.id);
-              }}
-              onPointerLeave={(event) => {
-                if (notesInteractive) event.stopPropagation();
-                endNoteHover(note.id);
-              }}
-              onPointerDown={(event) => {
-                if (!notesInteractive) return;
-                event.stopPropagation();
-              }}
-              onClick={(event) => {
-                if (!notesInteractive) return;
-                event.stopPropagation();
-                onNoteClick(note.id);
-              }}
-            >
-              <boxGeometry args={[0.46, 0.36, 0.08]} />
-              <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-            </mesh>
+            {notesInteractive && !detailOpen && (
+              <mesh
+                position={[0, 0, 0.03]}
+                onPointerMove={(event) => {
+                  event.stopPropagation();
+                  startNoteHover(note.id);
+                }}
+                onPointerLeave={() => endNoteHover(note.id)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (event.delta > LANDMARK_CLICK_SLOP) return;
+                  endNoteHover(note.id);
+                  onNoteClick(note.id);
+                }}
+              >
+                <boxGeometry args={[0.46, 0.36, 0.08]} />
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+              </mesh>
+            )}
           </group>
         ))}
     </group>

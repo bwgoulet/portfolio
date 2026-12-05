@@ -7,6 +7,7 @@ import { Group } from 'three';
 import { PALETTE, SCENE_ANCHORS } from '@/config/sceneConfig';
 import { VISUAL_TOKENS } from '@/config/visualTokens';
 import { CabinExterior } from './CabinExterior';
+import { LANDMARK_CLICK_SLOP, pointerRemainsOnTarget } from './landmarkPointer';
 
 const setInteractiveCursor = (isPointer: boolean) => {
   document.body.style.cursor = isPointer ? 'pointer' : 'auto';
@@ -34,7 +35,6 @@ export const Cabin = memo(function Cabin({
   cabinRef
 }: CabinProps) {
   const { cabin } = VISUAL_TOKENS.scene;
-  const engravingPosition: [number, number, number] = [0, 0.93, 0.67];
   const doorPivotRef = useRef<Group>(null);
   const hasNotifiedDoorStartRef = useRef(false);
   const hasNotifiedDoorCompleteRef = useRef(false);
@@ -70,35 +70,36 @@ export const Cabin = memo(function Cabin({
 
   const handleHoverStart = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation();
-    if (interactiveEnabled) {
-      onHoverChange(true);
-      setInteractiveCursor(true);
-    }
+    onHoverChange(true);
+    setInteractiveCursor(true);
   };
 
   const handleHoverEnd = (event: ThreeEvent<PointerEvent>) => {
-    event.stopPropagation();
+    if (pointerRemainsOnTarget(event)) return;
     onHoverChange(false);
     setInteractiveCursor(false);
   };
 
   const handleClick = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation();
-    if (interactiveEnabled) onClick();
+    if (event.delta <= LANDMARK_CLICK_SLOP) onClick();
   };
 
   return (
-    <group ref={cabinRef} position={SCENE_ANCHORS.cabin} rotation={[0, -0.46, 0]} scale={1.28}>
+    <group
+      ref={cabinRef}
+      position={SCENE_ANCHORS.cabin}
+      rotation={[0, -0.46, 0]}
+      scale={1.28}
+      onPointerEnter={interactiveEnabled ? handleHoverStart : undefined}
+      onPointerLeave={interactiveEnabled ? handleHoverEnd : undefined}
+      onClick={interactiveEnabled ? handleClick : undefined}
+    >
       <CabinExterior />
 
       <group position={[0, 0.35, 0.58]}>
         <group ref={doorPivotRef} position={[-0.18, 0, 0]}>
-          <mesh
-            position={[0.18, 0, 0]}
-            onPointerEnter={handleHoverStart}
-            onPointerLeave={handleHoverEnd}
-            onClick={handleClick}
-          >
+          <mesh position={[0.18, 0, 0]}>
             <boxGeometry args={[0.36, 0.56, 0.06]} />
             <meshStandardMaterial
               color={PALETTE.cabinDoor}
@@ -109,16 +110,6 @@ export const Cabin = memo(function Cabin({
           </mesh>
         </group>
       </group>
-
-      <mesh
-        position={engravingPosition}
-        onPointerEnter={handleHoverStart}
-        onPointerLeave={handleHoverEnd}
-        onClick={handleClick}
-      >
-        <planeGeometry args={[0.92, 0.22]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
     </group>
   );
 });

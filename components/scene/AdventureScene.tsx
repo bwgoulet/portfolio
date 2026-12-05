@@ -842,6 +842,7 @@ export function AdventureScene({
     (target: InteractiveTarget) => {
       if (!isOverviewState || isTransitioning) return;
 
+      document.body.style.cursor = "auto";
       setIsFreeModeEnabled(false);
       setInteractionState("transitioning");
       setFocusTarget(target === "cabin" ? "cabinInterior" : target);
