@@ -95,15 +95,19 @@ export const Cabin = memo(function Cabin({
       </mesh>
       <mesh position={[0, 0.46, 0]} castShadow receiveShadow>
         <boxGeometry args={[1.35, 0.92, 1.1]} />
-        <meshStandardMaterial color={PALETTE.cabinWall} flatShading />
+        <meshStandardMaterial color={cabin.siding} roughness={0.9} flatShading />
       </mesh>
-      <mesh position={[0, 0.72, 0]} castShadow>
-        <boxGeometry args={[1.46, 0.1, 1.2]} />
-        <meshStandardMaterial color={cabin.trim} flatShading />
+      <mesh position={[0, 0.96, 0]} castShadow>
+        <boxGeometry args={[1.46, 0.14, 1.2]} />
+        <meshStandardMaterial color={cabin.trim} roughness={0.85} flatShading />
       </mesh>
-      <mesh position={[0, 1.12, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-        <coneGeometry args={[1.18, 0.96, 4]} />
-        <meshStandardMaterial color={PALETTE.cabinRoof} flatShading />
+      <mesh position={[0, 1.0525, 0]}>
+        <boxGeometry args={[1.7, 0.05, 1.7]} />
+        <meshStandardMaterial color={cabin.fascia} roughness={0.85} flatShading />
+      </mesh>
+      <mesh position={[0, 1.3375, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+        <coneGeometry args={[1.2, 0.525, 4]} />
+        <meshStandardMaterial color={PALETTE.cabinRoof} roughness={0.94} flatShading />
       </mesh>
       <mesh position={[0.54, 1.18, -0.14]} rotation={[0, 0.2, 0]} castShadow>
         <boxGeometry args={[0.18, 0.5, 0.18]} />
@@ -111,7 +115,11 @@ export const Cabin = memo(function Cabin({
       </mesh>
       <mesh position={[0, 0.2, 0.67]} castShadow receiveShadow>
         <boxGeometry args={[0.72, 0.12, 0.3]} />
-        <meshStandardMaterial color={cabin.porch} flatShading />
+        <meshStandardMaterial color={cabin.porch} roughness={0.94} flatShading />
+      </mesh>
+      <mesh position={[0, 0.11, 0.81]}>
+        <boxGeometry args={[0.6, 0.1, 0.27]} />
+        <meshStandardMaterial color={cabin.step} roughness={0.94} flatShading />
       </mesh>
 
       <group position={[0, 0.35, 0.58]}>
@@ -133,22 +141,27 @@ export const Cabin = memo(function Cabin({
         </group>
       </group>
 
-      <mesh position={[-0.3, 0.52, 0.57]}>
-        <planeGeometry args={[0.22, 0.19]} />
-        <meshBasicMaterial color={cabin.windowGlow} />
-      </mesh>
-      <mesh position={[-0.3, 0.52, 0.565]}>
-        <boxGeometry args={[0.26, 0.23, 0.03]} />
-        <meshStandardMaterial color={cabin.windowFrame} flatShading />
-      </mesh>
-      <mesh position={[0.31, 0.52, 0.57]}>
-        <planeGeometry args={[0.22, 0.19]} />
-        <meshBasicMaterial color={cabin.windowGlow} />
-      </mesh>
-      <mesh position={[0.31, 0.52, 0.565]}>
-        <boxGeometry args={[0.26, 0.23, 0.03]} />
-        <meshStandardMaterial color={cabin.windowFrame} flatShading />
-      </mesh>
+      {[-0.3, 0.31].map((x) => (
+        <group key={x} position={[x, 0.52, 0]}>
+          <mesh position={[0, 0, 0.57]}>
+            <boxGeometry args={[0.24, 0.23, 0.06]} />
+            <meshStandardMaterial color={cabin.windowFrame} roughness={0.84} flatShading />
+          </mesh>
+          <mesh position={[0, 0, 0.602]}>
+            <planeGeometry args={[0.184, 0.174]} />
+            <meshStandardMaterial
+              color={cabin.windowGlass}
+              emissive={cabin.windowGlow}
+              emissiveIntensity={0.8}
+              roughness={0.35}
+            />
+          </mesh>
+          <mesh position={[0, -0.113, 0.592]}>
+            <boxGeometry args={[0.24, 0.038, 0.09]} />
+            <meshStandardMaterial color={cabin.trim} roughness={0.85} flatShading />
+          </mesh>
+        </group>
+      ))}
 
       <mesh
         position={engravingPosition}

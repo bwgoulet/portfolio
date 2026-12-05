@@ -64,6 +64,8 @@ export const VISUAL_TOKENS = {
   },
   scene: {
     billboard: {
+      frameEdge: '#927454',
+      backingHover: '#967a56',
       emissiveHover: '#433318',
       emissiveIdle: '#1f180f',
       titlePrimaryHover: '#f8d899',
@@ -74,14 +76,18 @@ export const VISUAL_TOKENS = {
       titleSecondaryIdle: '#c79b62',
       noteEmissiveActive: '#534212',
       noteEmissiveIdle: '#32270d',
-      notePin: '#b9a277'
+      notePin: '#875034'
     },
     cabin: {
       base: '#3e352f',
-      trim: '#6b5642',
+      siding: '#765a44',
+      trim: '#927658',
+      fascia: '#695346',
       chimney: '#534b4f',
-      porch: '#604a39',
-      windowGlow: '#d2bc90',
+      porch: '#7d6957',
+      step: '#655546',
+      windowGlass: '#ba8048',
+      windowGlow: '#ffc177',
       windowFrame: '#4a3528',
       doorHover: '#6d4f2f',
       doorIdle: '#17100a',

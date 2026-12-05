@@ -155,7 +155,7 @@ export const PALETTE: Record<string, ColorRepresentation> = {
   tablet: '#808486',
   tabletRune: '#c9d9d2',
   billboardFrame: '#645241',
-  billboardFace: '#d8c5a0',
+  billboardFace: '#80694c',
   cabinWall: '#5b4737',
   cabinRoof: '#3a2f34',
   cabinDoor: '#2b1f16',

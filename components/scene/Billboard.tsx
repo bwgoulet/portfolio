@@ -3,7 +3,7 @@
 import { Html, Text } from '@react-three/drei';
 import gsap from 'gsap';
 import Image from 'next/image';
-import { memo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { RefObject } from 'react';
 import { Group, MeshStandardMaterial } from 'three';
@@ -45,6 +45,11 @@ export const Billboard = memo(function Billboard({
   const hoveredNoteIdRef = useRef<string | null>(null);
   const boardMaterialRef = useRef<MeshStandardMaterial>(null);
   const labelRef = useRef<Group>(null);
+  const frameWood = useMemo(
+    () => new MeshStandardMaterial({ color: PALETTE.billboardFrame, roughness: 0.86, flatShading: true }),
+    []
+  );
+  useEffect(() => () => frameWood.dispose(), [frameWood]);
 
   const startNoteHover = (noteId: string) => {
     if (!notesInteractive || hoveredNoteIdRef.current === noteId) return;
@@ -84,17 +89,27 @@ export const Billboard = memo(function Billboard({
   });
   return (
     <group ref={billboardRef} position={SCENE_ANCHORS.billboard} rotation={[0, 0.42, 0]}>
-      <mesh position={[-1.04, 0.88, -0.02]} castShadow>
+      <mesh position={[-1.04, 0.88, -0.02]} material={frameWood} castShadow>
         <boxGeometry args={[0.16, 1.78, 0.16]} />
-        <meshStandardMaterial color={PALETTE.billboardFrame} flatShading />
       </mesh>
-      <mesh position={[1.04, 0.88, -0.02]} castShadow>
+      <mesh position={[1.04, 0.88, -0.02]} material={frameWood} castShadow>
         <boxGeometry args={[0.16, 1.78, 0.16]} />
-        <meshStandardMaterial color={PALETTE.billboardFrame} flatShading />
       </mesh>
-      <mesh position={[0, 2.38, -0.02]} castShadow>
+      <mesh position={[0, 2.45, 0.065]} material={frameWood} castShadow>
         <boxGeometry args={[2.38, 0.16, 0.16]} />
-        <meshStandardMaterial color={PALETTE.billboardFrame} flatShading />
+      </mesh>
+      <mesh position={[0, 2.5, 0.147]}>
+        <boxGeometry args={[2.32, 0.025, 0.01]} />
+        <meshStandardMaterial color={billboard.frameEdge} roughness={0.86} />
+      </mesh>
+      <mesh position={[-1.055, 1.7, 0.058]} material={frameWood}>
+        <boxGeometry args={[0.11, 1.34, 0.16]} />
+      </mesh>
+      <mesh position={[1.055, 1.7, 0.058]} material={frameWood}>
+        <boxGeometry args={[0.11, 1.34, 0.16]} />
+      </mesh>
+      <mesh position={[0, 0.99, 0.058]} material={frameWood}>
+        <boxGeometry args={[2.22, 0.08, 0.16]} />
       </mesh>
 
       <mesh
@@ -105,9 +120,10 @@ export const Billboard = memo(function Billboard({
         <boxGeometry args={[2.18, 1.46, 0.1]} />
         <meshStandardMaterial
           ref={boardMaterialRef}
-          color={hovered ? '#dcca9f' : PALETTE.billboardFace}
-          emissive={hovered ? '#433318' : '#1f180f'}
+          color={hovered ? billboard.backingHover : PALETTE.billboardFace}
+          emissive={hovered ? billboard.emissiveHover : billboard.emissiveIdle}
           emissiveIntensity={hovered ? 0.18 : 0.06}
+          roughness={1}
           flatShading
         />
       </mesh>
@@ -169,18 +185,19 @@ export const Billboard = memo(function Billboard({
               noteRefs.current[note.id] = group;
             }}
           >
-            <mesh>
-              <boxGeometry args={[0.38, 0.28, 0.024]} />
+            <mesh position={[0, 0, 0.005]}>
+              <boxGeometry args={[0.38, 0.28, 0.014]} />
               <meshStandardMaterial
                 color={note.color}
                 emissive={notesInteractive ? billboard.noteEmissiveActive : billboard.noteEmissiveIdle}
                 emissiveIntensity={notesInteractive ? 0.12 : 0.04}
+                roughness={1}
                 flatShading
               />
             </mesh>
             <mesh position={[0.005, 0.11, 0.013]}>
               <sphereGeometry args={[0.017, 6, 6]} />
-              <meshStandardMaterial color={billboard.notePin} flatShading />
+              <meshStandardMaterial color={billboard.notePin} roughness={0.42} flatShading />
             </mesh>
               <Html
                 transform
