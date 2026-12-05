@@ -9,12 +9,14 @@ type LandmarkTitleProps = {
   position: [number, number, number];
   size: [number, number];
   fontSize: number;
+  painted?: boolean;
 };
 
-export function LandmarkTitle({ children, position, size, fontSize }: LandmarkTitleProps) {
+export function LandmarkTitle({ children, position, size, fontSize, painted = false }: LandmarkTitleProps) {
   const [width, height] = size;
   const canvas = useMemo(() => {
-    const { family, weight, signInk } = VISUAL_TOKENS.typography;
+    const typography = VISUAL_TOKENS.typography;
+    const { family, weight, signInk } = painted ? typography.paintedSign : typography;
     const image = document.createElement('canvas');
     const pixelsPerUnit = Math.min(512 / width, 128 / height);
     image.width = Math.ceil(width * pixelsPerUnit);
@@ -22,21 +24,31 @@ export function LandmarkTitle({ children, position, size, fontSize }: LandmarkTi
     const context = image.getContext('2d');
     if (!context) return image;
 
-    context.font = `${weight} ${fontSize * pixelsPerUnit}px ${family}`;
+    const fontPixels = fontSize * pixelsPerUnit;
+    context.font = `${weight} ${fontPixels}px ${family}`;
+    if (painted) context.letterSpacing = `${typography.paintedSign.tracking * fontPixels}px`;
     context.textAlign = 'center';
     context.fillStyle = signInk;
     const metrics = context.measureText(children);
     const baseline = (image.height + metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2;
     context.fillText(children, image.width / 2, baseline, image.width * 0.94);
     return image;
-  }, [children, fontSize, height, width]);
+  }, [children, fontSize, height, painted, width]);
+
+  const lettering = <canvasTexture attach="map" args={[canvas]} colorSpace={SRGBColorSpace} />;
 
   return (
     <mesh position={position}>
       <planeGeometry args={size} />
-      <meshBasicMaterial toneMapped={false} transparent depthWrite={false}>
-        <canvasTexture attach="map" args={[canvas]} colorSpace={SRGBColorSpace} />
-      </meshBasicMaterial>
+      {painted ? (
+        <meshStandardMaterial roughness={0.94} transparent depthWrite={false}>
+          {lettering}
+        </meshStandardMaterial>
+      ) : (
+        <meshBasicMaterial toneMapped={false} transparent depthWrite={false}>
+          {lettering}
+        </meshBasicMaterial>
+      )}
     </mesh>
   );
 }

@@ -91,13 +91,16 @@ export const Billboard = memo(function Billboard({
       <mesh position={[1.04, 0.88, -0.02]} material={frameWood} castShadow>
         <boxGeometry args={[0.16, 1.78, 0.16]} />
       </mesh>
-      <mesh position={[0, 2.45, 0.065]} material={frameWood} castShadow>
-        <boxGeometry args={[2.38, 0.16, 0.16]} />
+      <mesh position={[0, 2.3825, 0.065]} material={frameWood} castShadow>
+        <boxGeometry args={[2.38, 0.295, 0.16]} />
       </mesh>
       <mesh position={[0, 2.5, 0.147]}>
         <boxGeometry args={[2.32, 0.025, 0.01]} />
         <meshStandardMaterial color={billboard.frameEdge} roughness={0.86} />
       </mesh>
+      <LandmarkTitle position={[0, 2.36, 0.146]} size={[1.64, 0.25]} fontSize={0.238} painted>
+        Projects
+      </LandmarkTitle>
       <mesh position={[-1.055, 1.7, 0.058]} material={frameWood}>
         <boxGeometry args={[0.11, 1.34, 0.16]} />
       </mesh>
@@ -145,15 +148,6 @@ export const Billboard = memo(function Billboard({
         <boxGeometry args={[2.24, 1.52, 0.16]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
-
-
-      <mesh position={[0, 2.257, 0.117]}>
-        <boxGeometry args={[1.56, 0.22, 0.038]} />
-        <meshBasicMaterial color={VISUAL_TOKENS.typography.signFace} toneMapped={false} />
-      </mesh>
-      <LandmarkTitle position={[0, 2.257, 0.14]} size={[1.5, 0.22]} fontSize={0.224}>
-        Projects
-      </LandmarkTitle>
       {PROJECT_NOTES.map((note) => (
           <group
             key={note.id}

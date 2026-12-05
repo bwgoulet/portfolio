@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo } from 'react';
 import {
-  BoxGeometry, DataTexture, ExtrudeGeometry, LinearFilter, LinearMipmapLinearFilter,
+  BoxGeometry, CylinderGeometry, DataTexture, ExtrudeGeometry, LinearFilter, LinearMipmapLinearFilter,
   MeshStandardMaterial, Shape, Vector2
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -14,6 +14,8 @@ const { cabin } = VISUAL_TOKENS.scene;
 const WINDOW_CENTERS = [-0.446, 0.446];
 const DOOR_OPENING_HALF_WIDTH = 0.218;
 const DOOR_OPENING_TOP = 0.67;
+const SIGN_Y = 0.899;
+const SIGN_FACE_Z = 0.59;
 
 // Positions follow box dimensions in cabin-local coordinates.
 type Box = [width: number, height: number, depth: number, x: number, y: number, z: number];
@@ -100,8 +102,12 @@ function createExterior() {
   const glass = new MeshStandardMaterial({
     color: cabin.windowGlass, emissive: cabin.windowGlow, emissiveIntensity: 0.46, roughness: 0.42
   });
+  const fastener = new CylinderGeometry(0.012, 0.014, 0.008, 6).rotateX(Math.PI / 2);
+  const fastenerMaterial = new MeshStandardMaterial({
+    color: cabin.signFastener, roughness: 0.62, metalness: 0.15
+  });
 
-  return { siding, lapSiding, roof, trim, foundation, glass };
+  return { siding, lapSiding, roof, trim, foundation, glass, fastener, fastenerMaterial };
 }
 
 export function CabinExterior() {
@@ -144,11 +150,19 @@ export function CabinExterior() {
         </mesh>
       ))}
 
-      <mesh position={[0, 0.904, 0.595]}>
-        <boxGeometry args={[0.84, 0.156, 0.092]} />
-        <meshBasicMaterial color={VISUAL_TOKENS.typography.signFace} toneMapped={false} />
+      <mesh position={[0, SIGN_Y, SIGN_FACE_Z - 0.022]}>
+        <boxGeometry args={[0.73, 0.136, 0.044]} />
+        <meshStandardMaterial color={cabin.signWood} roughness={0.88} />
       </mesh>
-      <LandmarkTitle position={[0, 0.904, 0.643]} size={[0.79, 0.15]} fontSize={0.151}>
+      {[-0.31, 0.31].map((x) => (
+        <mesh
+          key={x}
+          position={[x, SIGN_Y, SIGN_FACE_Z + 0.002]}
+          geometry={surfaces.fastener}
+          material={surfaces.fastenerMaterial}
+        />
+      ))}
+      <LandmarkTitle position={[0, SIGN_Y, SIGN_FACE_Z + 0.001]} size={[0.55, 0.13]} fontSize={0.134} painted>
         Gallery
       </LandmarkTitle>
     </>

@@ -3,7 +3,13 @@ export const VISUAL_TOKENS = {
     family: "Georgia, 'Times New Roman', serif",
     weight: 700,
     signInk: '#fff2d6',
-    signFace: '#382b21'
+    signFace: '#382b21',
+    paintedSign: {
+      family: "'Segoe UI', Helvetica, Arial, sans-serif",
+      weight: 600,
+      signInk: '#f5e2be',
+      tracking: 0.045
+    }
   },
   colorRoles: {
     surface: {
@@ -87,6 +93,8 @@ export const VISUAL_TOKENS = {
       porch: '#7d6957',
       windowGlass: '#ba8048',
       windowGlow: '#ffc177',
+      signWood: '#73543a',
+      signFastener: '#413b33',
       doorRecess: '#291e18',
       doorHover: '#6d4f2f',
       doorIdle: '#17100a'
