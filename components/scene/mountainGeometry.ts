@@ -5,11 +5,12 @@ import {
 import type { Object3D } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-const GRANITE = new Color("#838d92");
-const SHADED_GRANITE = new Color("#485d70");
-const MAP_BACKING = new Color("#666d70");
-const SUMMIT = new Color("#b1b6b6");
-const LOWER_ROCK = new Color("#656b62");
+const GRANITE = new Color("#667e8d");
+const SHADED_GRANITE = new Color("#354d63");
+const MAP_BACKING = new Color("#606e79");
+const SUMMIT = new Color("#a6b4bf");
+const LOWER_ROCK = new Color("#5c6b73");
+const SUNLIT_EDGE = new Color("#a59e91");
 
 function tintFacets(geometry: BufferGeometry, base: Color, preserveMapBacking = false) {
   geometry.computeVertexNormals();
@@ -21,14 +22,26 @@ function tintFacets(geometry: BufferGeometry, base: Color, preserveMapBacking = 
   for (let index = 0; index < positions.count; index += 3) {
     const x = (positions.getX(index) + positions.getX(index + 1) + positions.getX(index + 2)) / 3;
     const y = (positions.getY(index) + positions.getY(index + 1) + positions.getY(index + 2)) / 3;
-    const sideFace = MathUtils.smoothstep(-normals.getX(index), 0.08, 0.88);
+    const z = (positions.getZ(index) + positions.getZ(index + 1) + positions.getZ(index + 2)) / 3;
+    const facing = normals.getX(index);
+    const sideFace = MathUtils.smoothstep(-facing, 0.04, 0.82);
+    const sunlit = MathUtils.smoothstep(facing + normals.getY(index) * 0.36, 0.38, 0.95)
+      * MathUtils.smoothstep(y, 4.9, 7.2);
     const mapArea = preserveMapBacking
       ? (1 - MathUtils.smoothstep(Math.abs(x + 0.5), 2.6, 4))
         * MathUtils.smoothstep(y, 1.4, 2.7)
         * (1 - MathUtils.smoothstep(y, 5.1, 6.3))
       : 0;
 
-    color.copy(base).lerp(SHADED_GRANITE, sideFace * 0.82).lerp(MAP_BACKING, mapArea * 0.92);
+    // Broad mineral bands are strongest at the waterline and recede behind the map.
+    const strata = Math.sin(y * 5.8 + x * 0.49 + z * 0.72) * 0.073
+      + Math.sin(x * 2.05 - z * 1.4) * 0.036;
+    const baseVariation = (1 - MathUtils.smoothstep(y, 0.8, 3.2)) * (1 - mapArea);
+    color.copy(base)
+      .lerp(SHADED_GRANITE, sideFace * 0.88)
+      .lerp(SUNLIT_EDGE, sunlit * 0.33)
+      .multiplyScalar(1 + strata * baseVariation)
+      .lerp(MAP_BACKING, mapArea * 0.96);
     for (let corner = 0; corner < 3; corner++) {
       colors.setXYZ(index + corner, color.r, color.g, color.b);
     }
@@ -73,11 +86,12 @@ export function createMountainGeometry(source: Object3D) {
       const ridgeBand = MathUtils.smoothstep(y, 6.1, 7.6) * (1 - MathUtils.smoothstep(y, 8.15, 9.4));
       const shoulder = ridgeBand * (1 - MathUtils.smoothstep(Math.abs(x + 2.42), 0.18, 1.1));
       const saddle = ridgeBand * (1 - MathUtils.smoothstep(Math.abs(x + 1.22), 0.15, 0.88));
+      const eastRidge = ridgeBand * MathUtils.smoothstep(x, 1.1, 2.55);
       positions.setXYZ(
         index,
-        x + 1.2 * crest - 0.32 * shoulder,
-        y - (0.79 + 0.48 * westSlope) * crest + 0.55 * shoulder - 0.46 * saddle,
-        z - 0.38 * crest,
+        x + 1.62 * crest - 0.55 * shoulder + 0.6 * eastRidge,
+        y - (0.69 + 0.49 * westSlope) * crest + 0.69 * shoulder - 0.68 * saddle + 0.29 * eastRidge,
+        z - 0.58 * crest - 0.21 * eastRidge,
       );
     }
 
@@ -93,9 +107,13 @@ export function createMountainGeometry(source: Object3D) {
       [-8.25, -0.15, -1.6], [-7.8, -0.15, 0.45], [-6.35, -0.15, 1.15],
       [-3.9, -0.15, 0.85], [-4.1, -0.15, -1.45],
     ]),
-    foothill([6.12, 1.64, -0.32], [
+    foothill([5.52, 2.14, -0.45], [
       [3.8, -0.15, -1.4], [3.9, -0.15, 0.87], [6.55, -0.15, 1.38],
       [8.35, -0.15, -0.14], [7.6, -0.15, -1.65],
+    ]),
+    foothill([7.08, 0.97, 0.28], [
+      [5.8, -0.15, 0.19], [6.5, -0.15, 1.45], [7.8, -0.15, 1.12],
+      [8.58, -0.15, 0.1], [7.92, -0.15, -0.35],
     ]),
   );
 

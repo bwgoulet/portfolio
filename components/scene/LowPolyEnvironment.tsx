@@ -34,6 +34,7 @@ import { LakeSurface } from "./LakeSurface";
 import { LandmarkTitle } from "./LandmarkTitle";
 import { LANDMARK_CLICK_SLOP, pointerRemainsOnTarget } from "./landmarkPointer";
 import { createMountainGeometry } from "./mountainGeometry";
+import { createBridgeGeometry, createTrailSignGeometry, TRAIL_SIGN_FACE_Z, TRAIL_SIGN_HEIGHT } from "./trailGeometry";
 import { UnitedStatesMap } from "./UnitedStatesMap";
 
 const environmentPalette = VISUAL_TOKENS.scene.environment;
@@ -434,45 +435,18 @@ function StoneTablets({
 }
 
 useGLTF.preload("/models/Pine.glb");
-useGLTF.preload("/models/Wooden Sign.glb");
 useGLTF.preload("/models/Mountain.glb");
 useGLTF.preload("/models/Bonfire.glb");
 useGLTF.preload("/models/Tree stump.glb");
 
 function MountainRopeBridge() {
-  const bridgeGltf = useGLTF("/models/rope bridge.glb");
-  const bridgeModel = useMemo(() => {
-    const bridgeScene = bridgeGltf.scene.clone(true);
-    forceDiffuseOnlyOnSceneMaterials(bridgeScene);
-    bridgeScene.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
-        child.castShadow = true;
-        child.receiveShadow = true;
-      }
-    });
-
-    bridgeScene.updateMatrixWorld(true);
-    const initialBounds = new THREE.Box3().setFromObject(bridgeScene);
-    const initialSize = initialBounds.getSize(new THREE.Vector3());
-    const dominantAxis = Math.max(initialSize.x, initialSize.z, 1);
-    const normalizedScale = 15 / dominantAxis;
-    bridgeScene.scale.setScalar(normalizedScale);
-    bridgeScene.updateMatrixWorld(true);
-
-    const bridgeBounds = new THREE.Box3().setFromObject(bridgeScene);
-    const bridgeCenter = bridgeBounds.getCenter(new THREE.Vector3());
-    bridgeScene.position.x -= bridgeCenter.x;
-    bridgeScene.position.z -= bridgeCenter.z;
-    bridgeScene.position.y -= bridgeBounds.min.y;
-    return bridgeScene;
-  }, [bridgeGltf.scene]);
+  const geometry = useMemo(createBridgeGeometry, []);
+  useEffect(() => () => geometry.dispose(), [geometry]);
 
   return (
-    <group position={[1.02, 0.52, -14.2]} rotation={[0, Math.PI / 2, 0]}>
-      <group rotation={[-Math.PI / 2, 0, 0]}>
-        <primitive object={bridgeModel} />
-      </group>
-    </group>
+    <mesh geometry={geometry} castShadow receiveShadow>
+      <meshStandardMaterial vertexColors roughness={0.92} />
+    </mesh>
   );
 }
 
@@ -584,7 +558,6 @@ function ExperienceEngraving({ hovered }: { hovered: boolean }) {
 }
 
 type TrailheadChasing50SignProps = {
-  reducedMotion: boolean;
   interactiveEnabled: boolean;
   hovered: boolean;
   onHoverChange: (hovered: boolean) => void;
@@ -593,46 +566,21 @@ type TrailheadChasing50SignProps = {
 };
 
 function TrailheadChasing50Sign({
-  reducedMotion,
   interactiveEnabled,
   hovered,
   onHoverChange,
   onClick,
   signRef,
 }: TrailheadChasing50SignProps) {
-  const woodenSignGltf = useGLTF("/models/Wooden Sign.glb");
-  const woodenSignModel = useMemo(() => {
-    const signScene = woodenSignGltf.scene.clone(true);
-    forceDiffuseOnlyOnSceneMaterials(signScene);
-    signScene.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
-        child.castShadow = true;
-        child.receiveShadow = true;
-      }
-    });
-    signScene.updateMatrixWorld(true);
-    const signBounds = new THREE.Box3().setFromObject(signScene);
-    const signCenter = signBounds.getCenter(new THREE.Vector3());
-    signScene.position.x -= signCenter.x;
-    signScene.position.z -= signCenter.z;
-    signScene.position.y -= signBounds.min.y;
-    signScene.updateMatrixWorld(true);
-    return signScene;
-  }, [woodenSignGltf.scene]);
+  const geometry = useMemo(createTrailSignGeometry, []);
+  useEffect(() => () => geometry.dispose(), [geometry]);
   const signScale = hovered ? 1.15 : 1.12;
-
-  useFrame(({ clock }) => {
-    if (reducedMotion || !signRef.current) return;
-    const t = clock.getElapsedTime();
-    signRef.current.rotation.z = Math.sin(t * 0.18) * 0.012;
-    signRef.current.position.y = 1.2 + Math.sin(t * 0.22) * 0.02;
-  });
 
   return (
     <group
       ref={signRef}
       position={[-0.9, 1.2, -5.5]}
-      rotation={[0, 0.22, 0]}
+      rotation={[0, -0.04, 0]}
       scale={signScale}
       onPointerMove={interactiveEnabled ? (event) => {
         const aboveGround = isAboveIslandGround(event.point.y);
@@ -651,10 +599,10 @@ function TrailheadChasing50Sign({
         if (event.delta <= LANDMARK_CLICK_SLOP) onClick("chasing50");
       } : undefined}
     >
-      <group scale={0.55}>
-        <primitive object={woodenSignModel} />
-      </group>
-      <LandmarkTitle position={[0.11, 0.76, 0.002]} size={[0.34, 0.075]} fontSize={0.065}>
+      <mesh geometry={geometry} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.92} />
+      </mesh>
+      <LandmarkTitle position={[0, TRAIL_SIGN_HEIGHT, TRAIL_SIGN_FACE_Z + 0.001]} size={[1.045, 0.29]} fontSize={0.216} painted>
         Chasing 50
       </LandmarkTitle>
     </group>
@@ -819,7 +767,6 @@ export function LowPolyEnvironment({
         />
       </group>
       <TrailheadChasing50Sign
-        reducedMotion={reducedMotion}
         signRef={chasing50SignRef}
         interactiveEnabled={chasing50InteractiveEnabled}
         hovered={chasing50Hovered}
@@ -858,5 +805,3 @@ export function LowPolyEnvironment({
     </group>
   );
 }
-
-useGLTF.preload("/models/rope bridge.glb");
