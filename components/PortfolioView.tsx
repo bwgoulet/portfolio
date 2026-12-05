@@ -15,20 +15,20 @@ class SceneErrorBoundary extends Component<{ children: ReactNode; onError: () =>
 }
 
 export function PortfolioView() {
-  const [mode, setMode] = useState<Mode>("scene");
+  const [selectedMode, setMode] = useState<Mode | null>(null);
+  const mode = selectedMode ?? "scene";
   const [sceneReady, setSceneReady] = useState(false);
 
   const chooseMode = useCallback((next: Mode) => {
     localStorage.setItem(STORAGE_KEY, next);
+    if (next === "simple") setSceneReady(false);
     setMode(next);
     window.scrollTo({ top: 0, behavior: "auto" });
   }, []);
 
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY) as Mode | null;
-    if (saved === "scene" || saved === "simple") {
-      setMode(saved);
-    }
+    const saved = localStorage.getItem(STORAGE_KEY);
+    setMode(saved === "simple" ? "simple" : "scene");
   }, []);
 
   return (
@@ -36,9 +36,11 @@ export function PortfolioView() {
       <a className="skip-link" href={mode === "simple" ? "#simple-content" : "#scene-controls"}>Skip to content</a>
       {mode === "scene" && !sceneReady && <button id="scene-controls" className="preload-simple-switch" onClick={() => chooseMode("simple")}>View simple version</button>}
       <div hidden={mode !== "scene"}>
-        <SceneErrorBoundary onError={() => chooseMode("simple")}>
-          <AdventureScene onExperienceReady={() => setSceneReady(true)} onSimpleVersionRequested={() => chooseMode("simple")} onExperienceFailure={() => chooseMode("simple")} />
-        </SceneErrorBoundary>
+        {selectedMode === "scene" && (
+          <SceneErrorBoundary onError={() => chooseMode("simple")}>
+            <AdventureScene onExperienceReady={() => setSceneReady(true)} onSimpleVersionRequested={() => chooseMode("simple")} onExperienceFailure={() => chooseMode("simple")} />
+          </SceneErrorBoundary>
+        )}
       </div>
       <div hidden={mode !== "simple"}>
         <button className="simple-scene-switch" type="button" onClick={() => chooseMode("scene")}>View interactive 3D version</button>
