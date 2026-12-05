@@ -40,12 +40,14 @@ const CAP_RINGS = 18;
 const TERRAIN_HEIGHT = 0.25;
 const TRAIL_ENTRANCE = { x: 1.02, z: -6.7 };
 
-const EDGE = new Color("#cfcdc6");
-const OPEN_GROUND = new Color("#d3d2cb");
-const CANOPY_SOIL = new Color("#a9a9a1");
-const MOSS = new Color("#bac4a7");
-const WORN_EARTH = new Color("#f2e4d6");
-const DAMP_SOIL = new Color("#899497");
+const EDGE = new Color("#bbdfcd");
+const OPEN_GROUND = new Color("#d8f0ed");
+const CANOPY_GREEN = new Color("#9dbdb2");
+const MOSS = new Color("#b7dfca");
+const SUNLIT_GREEN = new Color("#f0fae3");
+const DAMP_GROUND = new Color("#98c7c2");
+// Vertex color multiplies the green tile. Restore earth tones only where cover is worn away.
+const WORN_EARTH = new Color().setRGB(1.42, 0.43, 0.47);
 const BANK_JOIN_DAMPNESS = 0.23;
 
 function forestFloorUv(x: number, z: number): [number, number] {
@@ -79,7 +81,7 @@ export function createIslandBank(geometryDetail: number) {
       const clearance = 0.12 * underBridge * (1 - MathUtils.smoothstep(progress, 0.55, 1));
       const dampEdge = 0.1 * Math.sin(x * 0.71 + z * 0.45) + 0.07 * Math.sin(z * 1.9 - x * 1.2);
       const wet = MathUtils.smoothstep(progress + dampEdge * MathUtils.smoothstep(progress, 0, 0.3), 0.16, 0.93);
-      color.copy(EDGE).lerp(DAMP_SOIL, MathUtils.lerp(BANK_JOIN_DAMPNESS, 0.78, wet));
+      color.copy(EDGE).lerp(DAMP_GROUND, MathUtils.lerp(BANK_JOIN_DAMPNESS, 0.78, wet));
       positions.push(x, height - clearance, z);
       colors.push(color.r, color.g, color.b);
       uvs.push(...forestFloorUv(x, z));
@@ -122,19 +124,25 @@ function sampleFloorColor(x: number, z: number, pines: PinePlacement[], color: C
   const progress = MathUtils.clamp((startZ - z) / (startZ - TRAIL_ENTRANCE.z), 0, 1);
   const centerX = MathUtils.lerp(startX, TRAIL_ENTRANCE.x, progress)
     + 0.65 * Math.sin(2 * Math.PI * progress) * Math.sin(Math.PI * progress);
-  const halfWidth = 0.76 + 0.22 * Math.sin(z * 1.35) + 0.15 * Math.sin(z * 2.45 + 0.7);
-  const trail = (1 - MathUtils.smoothstep(Math.abs(x - centerX) + unevenness, halfWidth * 0.45, halfWidth + 0.8))
+  const halfWidth = 0.56 + 0.13 * Math.sin(z * 1.35) + 0.1 * Math.sin(z * 2.45 + 0.7);
+  const trail = (1 - MathUtils.smoothstep(Math.abs(x - centerX) + unevenness * 0.5, halfWidth * 0.49, halfWidth + 0.65))
     * MathUtils.smoothstep(z, -7.7, -6.65)
-    * (1 - MathUtils.smoothstep(z, 2.6, 5.4));
-  const clearingDistance = Math.hypot((x - 0.7) / 5.8, (z - 1.6) / 4.1);
-  const clearing = 1 - MathUtils.smoothstep(clearingDistance, 0.28, 1.1);
+    * (1 - MathUtils.smoothstep(z, -2.8, -1.3));
+  const [cabinX, , cabinZ] = SCENE_ANCHORS.cabin;
+  const thresholdDistance = Math.hypot((x - (cabinX - 0.53)) / 1.1, (z - (cabinZ + 1.13)) / 0.89);
+  const threshold = 1 - MathUtils.smoothstep(thresholdDistance + unevenness * 0.3, 0.37, 1.28);
+  const fireRingDistance = Math.hypot((x - 1.3) / 1.21, (z - 4.5) / 1.06);
+  const fireRing = 1 - MathUtils.smoothstep(fireRingDistance + unevenness * 0.3, 0.48, 1.37);
+  const worn = Math.max(trail, threshold, fireRing);
+  const sunlit = (1 - canopy) * (0.27 + 0.18 * Math.sin(x * 0.48 - z * 0.27));
   const rim = MathUtils.smoothstep(Math.hypot(x, z - FOREST_FLOOR_CENTER_Z), 16.2, FOREST_FLOOR_RADIUS);
 
   color.copy(OPEN_GROUND)
-    .lerp(CANOPY_SOIL, canopy * 0.86)
-    .lerp(MOSS, moss * 0.83)
-    .lerp(WORN_EARTH, Math.max(trail * 0.88, clearing * 0.32))
-    .lerp(EDGE, rim);
+    .lerp(SUNLIT_GREEN, sunlit)
+    .lerp(CANOPY_GREEN, canopy * 0.82)
+    .lerp(MOSS, moss * 0.78)
+    .lerp(EDGE, rim)
+    .lerp(WORN_EARTH, worn * 0.92);
 }
 
 export function createForestFloor(geometryDetail: number, pines: PinePlacement[]) {
@@ -172,7 +180,7 @@ export function createForestFloor(geometryDetail: number, pines: PinePlacement[]
   for (let index = 0; index < sideColors.count; index++) {
     sideUv.setXY(index, ...forestFloorUv(-2 * sidePositions.getZ(index), FOREST_FLOOR_CENTER_Z + 2 * sidePositions.getX(index)));
     const damp = 1 - MathUtils.smoothstep(sidePositions.getY(index), -0.125, -0.035);
-    tint.copy(EDGE).lerp(DAMP_SOIL, BANK_JOIN_DAMPNESS * damp);
+    tint.copy(EDGE).lerp(DAMP_GROUND, BANK_JOIN_DAMPNESS * damp);
     sideColors.setXYZ(index, tint.r, tint.g, tint.b);
   }
   side.setAttribute("color", sideColors);
