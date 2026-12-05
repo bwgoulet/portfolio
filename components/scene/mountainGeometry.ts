@@ -5,8 +5,8 @@ import {
 import type { Object3D } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-const GRANITE = new Color("#878a87");
-const SHADED_GRANITE = new Color("#4d5964");
+const GRANITE = new Color("#838d92");
+const SHADED_GRANITE = new Color("#485d70");
 const MAP_BACKING = new Color("#666d70");
 const SUMMIT = new Color("#b1b6b6");
 const LOWER_ROCK = new Color("#656b62");
@@ -69,8 +69,16 @@ export function createMountainGeometry(source: Object3D) {
       const z = positions.getZ(index);
       // Keep the bridge landing and lower rock behind the map at their original positions.
       const crest = MathUtils.smoothstep(y, 5.95, 10.8);
-      const shoulder = 1 - MathUtils.smoothstep(x, -2.2, 1.2);
-      positions.setXYZ(index, x + 1.28 * crest, y - (0.62 + 0.48 * shoulder) * crest, z - 0.38 * crest);
+      const westSlope = 1 - MathUtils.smoothstep(x, -2.2, 1.2);
+      const ridgeBand = MathUtils.smoothstep(y, 6.1, 7.6) * (1 - MathUtils.smoothstep(y, 8.15, 9.4));
+      const shoulder = ridgeBand * (1 - MathUtils.smoothstep(Math.abs(x + 2.42), 0.18, 1.1));
+      const saddle = ridgeBand * (1 - MathUtils.smoothstep(Math.abs(x + 1.22), 0.15, 0.88));
+      positions.setXYZ(
+        index,
+        x + 1.2 * crest - 0.32 * shoulder,
+        y - (0.79 + 0.48 * westSlope) * crest + 0.55 * shoulder - 0.46 * saddle,
+        z - 0.38 * crest,
+      );
     }
 
     const { r, g, b } = child.material.color;

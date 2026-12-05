@@ -40,11 +40,13 @@ const CAP_RINGS = 18;
 const TERRAIN_HEIGHT = 0.25;
 const TRAIL_ENTRANCE = { x: 1.02, z: -6.7 };
 
-const EDGE = new Color("#dedbc2");
-const OPEN_GROUND = new Color("#dedbc5");
-const CANOPY_SOIL = new Color("#a6a394");
-const MOSS = new Color("#b3c99c");
-const WORN_EARTH = new Color("#ffeecf");
+const EDGE = new Color("#cfcdc6");
+const OPEN_GROUND = new Color("#d3d2cb");
+const CANOPY_SOIL = new Color("#a9a9a1");
+const MOSS = new Color("#bac4a7");
+const WORN_EARTH = new Color("#f2e4d6");
+const DAMP_SOIL = new Color("#899497");
+const BANK_JOIN_DAMPNESS = 0.23;
 
 function forestFloorUv(x: number, z: number): [number, number] {
   return [
@@ -61,15 +63,12 @@ export function createIslandBank(geometryDetail: number) {
   const colors: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
-  const wetColor = new Color("#aab3a0");
   const color = new Color();
 
   for (let ring = 0; ring <= radialSegments; ring++) {
     const progress = ring / radialSegments;
     const radius = MathUtils.lerp(innerRadius, outerRadius, progress);
     const height = MathUtils.lerp(innerHeight, outerHeight, progress);
-    color.copy(EDGE).lerp(wetColor, MathUtils.smoothstep(progress, 0.12, 0.91));
-
     for (let segment = 0; segment <= angularSegments; segment++) {
       const angle = Math.PI + (segment / angularSegments) * Math.PI;
       const x = -Math.cos(angle) * radius;
@@ -78,6 +77,9 @@ export function createIslandBank(geometryDetail: number) {
       const underBridge = (1 - MathUtils.smoothstep(Math.abs(x - 0.31), 1.45, 2.65))
         * (1 - MathUtils.smoothstep(z, -10, -8));
       const clearance = 0.12 * underBridge * (1 - MathUtils.smoothstep(progress, 0.55, 1));
+      const dampEdge = 0.1 * Math.sin(x * 0.71 + z * 0.45) + 0.07 * Math.sin(z * 1.9 - x * 1.2);
+      const wet = MathUtils.smoothstep(progress + dampEdge * MathUtils.smoothstep(progress, 0, 0.3), 0.16, 0.93);
+      color.copy(EDGE).lerp(DAMP_SOIL, MathUtils.lerp(BANK_JOIN_DAMPNESS, 0.78, wet));
       positions.push(x, height - clearance, z);
       colors.push(color.r, color.g, color.b);
       uvs.push(...forestFloorUv(x, z));
@@ -169,7 +171,9 @@ export function createForestFloor(geometryDetail: number, pines: PinePlacement[]
   const sideColors = new Float32BufferAttribute(sidePositions.count * 3, 3);
   for (let index = 0; index < sideColors.count; index++) {
     sideUv.setXY(index, ...forestFloorUv(-2 * sidePositions.getZ(index), FOREST_FLOOR_CENTER_Z + 2 * sidePositions.getX(index)));
-    sideColors.setXYZ(index, EDGE.r, EDGE.g, EDGE.b);
+    const damp = 1 - MathUtils.smoothstep(sidePositions.getY(index), -0.125, -0.035);
+    tint.copy(EDGE).lerp(DAMP_SOIL, BANK_JOIN_DAMPNESS * damp);
+    sideColors.setXYZ(index, tint.r, tint.g, tint.b);
   }
   side.setAttribute("color", sideColors);
 

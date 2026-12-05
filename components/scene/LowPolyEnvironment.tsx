@@ -488,33 +488,38 @@ function MountainBackdrop() {
   );
 }
 
+const CLOUD_LAYOUT = [
+  { position: [-5.7, 7.95, -22], scale: [0.82, 0.38, 0.73], phase: 0, drift: 0.66 },
+  { position: [7, 8.7, -21], scale: [1.18, 0.52, 0.89], phase: 2.2, drift: 0.9 },
+  { position: [18.7, 6.83, -26], scale: [1.48, 0.55, 0.96], phase: 4.5, drift: 1.22 },
+  { position: [36.2, 11.48, -32], scale: [0.96, 0.35, 0.67], phase: 5.8, drift: 0.88 },
+] satisfies { position: [number, number, number]; scale: [number, number, number]; phase: number; drift: number }[];
+
 function Clouds({ reducedMotion }: { reducedMotion: boolean }) {
   const cloudGroupRef = useRef<Group>(null);
-  const cloudOffsets = useMemo(
-    () => [0, Math.PI * 0.8, Math.PI * 1.45, Math.PI * 2.15],
-    []
-  );
 
   useFrame(({ clock }) => {
     const group = cloudGroupRef.current;
-    if (!group) return;
+    if (!group || reducedMotion) return;
+    const elapsed = clock.getElapsedTime() * 0.06;
     group.children.forEach((cloud, index) => {
-      const offset = cloudOffsets[index] ?? 0;
-      if (reducedMotion) return;
-      const t = clock.getElapsedTime() * 0.06 + offset;
-      cloud.position.x = Math.sin(t) * 10.5;
-      cloud.position.z = -18.5 + index * 1.9 + Math.cos(t * 0.7) * 1.3;
-      cloud.position.y = 6.45 + Math.sin(t * 1.45) * 0.22;
+      const { position: [x, y, z], phase, drift } = CLOUD_LAYOUT[index];
+      const t = elapsed + phase;
+      cloud.position.set(
+        x + Math.sin(t) * drift,
+        y + Math.sin(t * 1.45) * 0.14,
+        z + Math.cos(t * 0.7) * 0.38,
+      );
     });
   });
 
   return (
     <group ref={cloudGroupRef}>
-      {cloudOffsets.map((offset, index) => (
+      {CLOUD_LAYOUT.map(({ phase, position, scale }) => (
         <group
-          key={offset}
-          position={[index * 4.8 - 8.2, 6.5, -19 + index * 2]}
-          scale={[1.24, 0.56, 0.86]}
+          key={phase}
+          position={position}
+          scale={scale}
         >
           <mesh position={[0, 0, 0]}>
             <dodecahedronGeometry args={[1.06, 0]} />
