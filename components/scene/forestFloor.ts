@@ -1,4 +1,5 @@
 import {
+  BufferGeometry,
   Color,
   CylinderGeometry,
   Float32BufferAttribute,
@@ -27,15 +28,79 @@ export const FOREST_PINES: PinePlacement[] = [
 
 export const FOREST_FLOOR_CENTER_Z = 10;
 const CAP_RADIUS = 8.9;
+export const FOREST_FLOOR_RADIUS = CAP_RADIUS * 2;
+export const LAKE_LEVEL = -0.12;
+export const ISLAND_BANK = {
+  innerRadius: 20.25,
+  outerRadius: 21.55,
+  innerHeight: 0.785,
+  outerHeight: -0.235,
+};
 const CAP_RINGS = 18;
 const TERRAIN_HEIGHT = 0.25;
 const TRAIL_ENTRANCE = { x: 1.02, z: -6.7 };
 
-const EDGE = new Color("#bfd19c");
-const OPEN_GROUND = new Color("#b5c093");
-const CANOPY_SOIL = new Color("#898c70");
-const MOSS = new Color("#89b674");
-const WORN_EARTH = new Color("#e4d4ad");
+const EDGE = new Color("#dedbc2");
+const OPEN_GROUND = new Color("#dedbc5");
+const CANOPY_SOIL = new Color("#a6a394");
+const MOSS = new Color("#b3c99c");
+const WORN_EARTH = new Color("#ffeecf");
+
+function forestFloorUv(x: number, z: number): [number, number] {
+  return [
+    0.5 - x / (2 * FOREST_FLOOR_RADIUS),
+    0.5 + (z - FOREST_FLOOR_CENTER_Z) / (2 * FOREST_FLOOR_RADIUS),
+  ];
+}
+
+export function createIslandBank(geometryDetail: number) {
+  const angularSegments = Math.round(96 * geometryDetail);
+  const radialSegments = 5;
+  const { innerRadius, outerRadius, innerHeight, outerHeight } = ISLAND_BANK;
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const wetColor = new Color("#aab3a0");
+  const color = new Color();
+
+  for (let ring = 0; ring <= radialSegments; ring++) {
+    const progress = ring / radialSegments;
+    const radius = MathUtils.lerp(innerRadius, outerRadius, progress);
+    const height = MathUtils.lerp(innerHeight, outerHeight, progress);
+    color.copy(EDGE).lerp(wetColor, MathUtils.smoothstep(progress, 0.12, 0.91));
+
+    for (let segment = 0; segment <= angularSegments; segment++) {
+      const angle = Math.PI + (segment / angularSegments) * Math.PI;
+      const x = -Math.cos(angle) * radius;
+      const z = Math.sin(angle) * radius + FOREST_FLOOR_CENTER_Z;
+      // Lower the bank below the existing bridge's deck and ropes.
+      const underBridge = (1 - MathUtils.smoothstep(Math.abs(x - 0.31), 1.45, 2.65))
+        * (1 - MathUtils.smoothstep(z, -10, -8));
+      const clearance = 0.12 * underBridge * (1 - MathUtils.smoothstep(progress, 0.55, 1));
+      positions.push(x, height - clearance, z);
+      colors.push(color.r, color.g, color.b);
+      uvs.push(...forestFloorUv(x, z));
+    }
+  }
+
+  const rowLength = angularSegments + 1;
+  for (let ring = 0; ring < radialSegments; ring++) {
+    for (let segment = 0; segment < angularSegments; segment++) {
+      const near = ring * rowLength + segment;
+      const far = near + rowLength;
+      indices.push(near, far, far + 1, near, far + 1, near + 1);
+    }
+  }
+
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
 
 function sampleFloorColor(x: number, z: number, pines: PinePlacement[], color: Color) {
   let canopy = 0;
@@ -61,7 +126,7 @@ function sampleFloorColor(x: number, z: number, pines: PinePlacement[], color: C
     * (1 - MathUtils.smoothstep(z, 2.6, 5.4));
   const clearingDistance = Math.hypot((x - 0.7) / 5.8, (z - 1.6) / 4.1);
   const clearing = 1 - MathUtils.smoothstep(clearingDistance, 0.28, 1.1);
-  const rim = MathUtils.smoothstep(Math.hypot(x, z - FOREST_FLOOR_CENTER_Z), 16.2, CAP_RADIUS * 2);
+  const rim = MathUtils.smoothstep(Math.hypot(x, z - FOREST_FLOOR_CENTER_Z), 16.2, FOREST_FLOOR_RADIUS);
 
   color.copy(OPEN_GROUND)
     .lerp(CANOPY_SOIL, canopy * 0.86)
@@ -91,14 +156,19 @@ export function createForestFloor(geometryDetail: number, pines: PinePlacement[]
   const tint = new Color();
   for (let index = 0; index < positions.count; index++) {
     // Match the original cylinder cap UVs and sample color in scene coordinates.
-    uv.setXY(index, 1 - uv.getY(index), uv.getX(index));
-    sampleFloorColor(-2 * positions.getZ(index), FOREST_FLOOR_CENTER_Z + 2 * positions.getX(index), pines, tint);
+    const x = -2 * positions.getZ(index);
+    const z = FOREST_FLOOR_CENTER_Z + 2 * positions.getX(index);
+    uv.setXY(index, ...forestFloorUv(x, z));
+    sampleFloorColor(x, z, pines, tint);
     capColors.setXYZ(index, tint.r, tint.g, tint.b);
   }
   cap.setAttribute("color", capColors);
 
-  const sideColors = new Float32BufferAttribute(side.getAttribute("position").count * 3, 3);
+  const sidePositions = side.getAttribute("position");
+  const sideUv = side.getAttribute("uv");
+  const sideColors = new Float32BufferAttribute(sidePositions.count * 3, 3);
   for (let index = 0; index < sideColors.count; index++) {
+    sideUv.setXY(index, ...forestFloorUv(-2 * sidePositions.getZ(index), FOREST_FLOOR_CENTER_Z + 2 * sidePositions.getX(index)));
     sideColors.setXYZ(index, EDGE.r, EDGE.g, EDGE.b);
   }
   side.setAttribute("color", sideColors);

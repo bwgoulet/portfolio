@@ -27,10 +27,13 @@ import {
   FOREST_FLOOR_CENTER_Z,
   FOREST_PINES,
   createForestFloor,
+  createIslandBank,
   type PinePlacement,
 } from "./forestFloor";
+import { LakeSurface } from "./LakeSurface";
 import { LandmarkTitle } from "./LandmarkTitle";
 import { LANDMARK_CLICK_SLOP, pointerRemainsOnTarget } from "./landmarkPointer";
+import { createMountainGeometry } from "./mountainGeometry";
 import { UnitedStatesMap } from "./UnitedStatesMap";
 
 const environmentPalette = VISUAL_TOKENS.scene.environment;
@@ -474,38 +477,14 @@ function MountainRopeBridge() {
 }
 
 function MountainBackdrop() {
-  const mountainGltf = useGLTF("/models/Mountain.glb");
-
-  const mountainModel = useMemo(() => {
-    const mountainScene = mountainGltf.scene.clone(true);
-    mountainScene.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
-        child.castShadow = true;
-        child.receiveShadow = true;
-      }
-    });
-
-    mountainScene.updateMatrixWorld(true);
-    const initialBounds = new THREE.Box3().setFromObject(mountainScene);
-    const initialSize = initialBounds.getSize(new THREE.Vector3());
-    const dominantAxis = Math.max(initialSize.x, initialSize.z, 1);
-    const normalizedScale = 14 / dominantAxis;
-    mountainScene.scale.setScalar(normalizedScale);
-    mountainScene.updateMatrixWorld(true);
-
-    const mountainBounds = new THREE.Box3().setFromObject(mountainScene);
-    const mountainCenter = mountainBounds.getCenter(new THREE.Vector3());
-    mountainScene.position.x -= mountainCenter.x;
-    mountainScene.position.z -= mountainCenter.z;
-    mountainScene.position.y -= mountainBounds.min.y;
-
-    return mountainScene;
-  }, [mountainGltf.scene]);
+  const { scene } = useGLTF("/models/Mountain.glb");
+  const geometry = useMemo(() => createMountainGeometry(scene), [scene]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
 
   return (
-    <group position={SCENE_ANCHORS.mountain} rotation={[0, 0.16, 0]}>
-      <primitive object={mountainModel} />
-    </group>
+    <mesh geometry={geometry} position={SCENE_ANCHORS.mountain} rotation={[0, 0.16, 0]} castShadow receiveShadow>
+      <meshStandardMaterial vertexColors roughness={0.94} />
+    </mesh>
   );
 }
 
@@ -677,23 +656,25 @@ function TrailheadChasing50Sign({
   );
 }
 
-function GrassGround({ geometryDetail, pines }: { geometryDetail: number; pines: PinePlacement[] }) {
+function useForestFloorTexture() {
   const gl = useThree((state) => state.gl);
-  const mainIslandTexture = useTexture(
-    "/textures-optimized/aerial_grass_rock_diff_4k.jpg"
-  );
+  const texture = useTexture("/textures-optimized/forest-floor.webp");
+  useEffect(() => {
+    texture.colorSpace = SRGBColorSpace;
+    texture.wrapS = RepeatWrapping;
+    texture.wrapT = RepeatWrapping;
+    texture.repeat.set(3.4, 3.4);
+    texture.anisotropy = gl.capabilities.getMaxAnisotropy();
+    texture.needsUpdate = true;
+  }, [gl, texture]);
+  return texture;
+}
+
+function GrassGround({
+  geometryDetail, pines, texture
+}: { geometryDetail: number; pines: PinePlacement[]; texture: THREE.Texture }) {
   const geometry = useMemo(() => createForestFloor(geometryDetail, pines), [geometryDetail, pines]);
   useEffect(() => () => geometry.dispose(), [geometry]);
-
-  useEffect(() => {
-    const maxAnisotropy = gl.capabilities.getMaxAnisotropy();
-    mainIslandTexture.colorSpace = SRGBColorSpace;
-    mainIslandTexture.wrapS = RepeatWrapping;
-    mainIslandTexture.wrapT = RepeatWrapping;
-    mainIslandTexture.repeat.set(2.85, 2.85);
-    mainIslandTexture.anisotropy = maxAnisotropy;
-    mainIslandTexture.needsUpdate = true;
-  }, [gl, mainIslandTexture]);
 
   return (
     <mesh
@@ -704,7 +685,7 @@ function GrassGround({ geometryDetail, pines }: { geometryDetail: number; pines:
       receiveShadow
     >
       <meshStandardMaterial
-        map={mainIslandTexture}
+        map={texture}
         vertexColors
         roughness={1}
         metalness={0}
@@ -713,158 +694,19 @@ function GrassGround({ geometryDetail, pines }: { geometryDetail: number; pines:
   );
 }
 
-function IslandShorelineRim({ geometryDetail }: { geometryDetail: number }) {
-  const gl = useThree((state) => state.gl);
-  const islandTextureSource = useTexture(
-    "/textures-optimized/aerial_grass_rock_diff_4k.jpg"
-  );
-  const shorelineTexture = useMemo(
-    () => islandTextureSource.clone(),
-    [islandTextureSource]
-  );
-  const shorelineGeometry = useMemo(() => {
-    const angularSegments = Math.round(96 * geometryDetail);
-    const radialSegments = Math.max(5, Math.round(10 * geometryDetail));
-    const innerRadius = 8.86;
-    const outerRadius = 11.7;
-    const positions: number[] = [];
-    const uvs: number[] = [];
-    const indices: number[] = [];
-
-    for (let radialIndex = 0; radialIndex <= radialSegments; radialIndex += 1) {
-      const progress = radialIndex / radialSegments;
-      const easedProgress = THREE.MathUtils.smoothstep(progress, 0, 1);
-      const radius = THREE.MathUtils.lerp(innerRadius, outerRadius, progress);
-      const height = THREE.MathUtils.lerp(1.126, -0.055, easedProgress);
-
-      for (let angleIndex = 0; angleIndex <= angularSegments; angleIndex += 1) {
-        const angle = Math.PI + (angleIndex / angularSegments) * Math.PI;
-        // CylinderGeometry uses sine for X and cosine for Z; keeping that
-        // convention makes this inner edge trace the existing island exactly.
-        const localX = Math.sin(angle) * radius;
-        const localZ = Math.cos(angle) * radius;
-        // Match the quarter-turn used by the existing island without changing it.
-        const worldX = -localZ;
-        const worldZ = localX + 10;
-        positions.push(worldX, height, worldZ);
-        uvs.push((worldX + outerRadius) / (outerRadius * 2), (worldZ - 10 + outerRadius) / (outerRadius * 2));
-      }
-    }
-
-    const rowLength = angularSegments + 1;
-    for (let radialIndex = 0; radialIndex < radialSegments; radialIndex += 1) {
-      for (let angleIndex = 0; angleIndex < angularSegments; angleIndex += 1) {
-        const near = radialIndex * rowLength + angleIndex;
-        const far = near + rowLength;
-        indices.push(near, far + 1, far, near, near + 1, far + 1);
-      }
-    }
-
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
-    return geometry;
-  }, [geometryDetail]);
-
-  useEffect(() => {
-    shorelineTexture.colorSpace = SRGBColorSpace;
-    shorelineTexture.wrapS = RepeatWrapping;
-    shorelineTexture.wrapT = RepeatWrapping;
-    shorelineTexture.repeat.set(2.85, 2.85);
-    shorelineTexture.anisotropy = gl.capabilities.getMaxAnisotropy();
-    shorelineTexture.needsUpdate = true;
-  }, [gl, shorelineTexture]);
-
-  useEffect(
-    () => () => {
-      shorelineGeometry.dispose();
-      shorelineTexture.dispose();
-    },
-    [shorelineGeometry, shorelineTexture]
-  );
+function IslandShorelineRim({ geometryDetail, texture }: { geometryDetail: number; texture: THREE.Texture }) {
+  const shorelineGeometry = useMemo(() => createIslandBank(geometryDetail), [geometryDetail]);
+  useEffect(() => () => shorelineGeometry.dispose(), [shorelineGeometry]);
 
   return (
     <mesh geometry={shorelineGeometry} receiveShadow>
       <meshStandardMaterial
-        map={shorelineTexture}
-        color="#b8c892"
+        map={texture}
+        vertexColors
         roughness={1}
         metalness={0}
       />
     </mesh>
-  );
-}
-
-function OceanBackdrop() {
-  const waterNormalMap = useMemo(() => {
-    const size = 128;
-    const data = new Uint8Array(size * size * 4);
-
-    for (let y = 0; y < size; y += 1) {
-      for (let x = 0; x < size; x += 1) {
-        const waveX = Math.sin((x / size) * Math.PI * 12 + y * 0.09);
-        const waveY = Math.cos((y / size) * Math.PI * 15 + x * 0.07);
-        const index = (y * size + x) * 4;
-        data[index] = 128 + Math.round(waveX * 28);
-        data[index + 1] = 128 + Math.round(waveY * 22);
-        data[index + 2] = 245;
-        data[index + 3] = 255;
-      }
-    }
-
-    const texture = new THREE.DataTexture(data, size, size);
-    texture.wrapS = RepeatWrapping;
-    texture.wrapT = RepeatWrapping;
-    texture.repeat.set(14, 14);
-    texture.needsUpdate = true;
-    return texture;
-  }, []);
-
-  useFrame(({ clock }) => {
-    const elapsed = clock.getElapsedTime();
-    waterNormalMap.offset.set(elapsed * 0.008, elapsed * 0.004);
-  });
-
-  useEffect(() => () => waterNormalMap.dispose(), [waterNormalMap]);
-
-  return (
-    <group>
-      <mesh position={[0, -0.12, -8]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[90, 128]} />
-        <meshStandardMaterial
-          color={PALETTE.oceanDeep}
-          roughness={0.22}
-          metalness={0.12}
-          normalMap={waterNormalMap}
-          normalScale={new THREE.Vector2(0.24, 0.24)}
-        />
-      </mesh>
-      <mesh position={[0, -0.105, 2.5]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[18, 96]} />
-        <meshStandardMaterial
-          color={PALETTE.ocean}
-          roughness={0.3}
-          metalness={0.04}
-          normalMap={waterNormalMap}
-          normalScale={new THREE.Vector2(0.18, 0.18)}
-          transparent
-          opacity={0.82}
-        />
-      </mesh>
-      <mesh position={[0, -0.09, 3.8]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[8.4, 13.5, 96]} />
-        <meshStandardMaterial
-          color={PALETTE.oceanShallow}
-          roughness={0.42}
-          normalMap={waterNormalMap}
-          normalScale={new THREE.Vector2(0.12, 0.12)}
-          transparent
-          opacity={0.72}
-        />
-      </mesh>
-    </group>
   );
 }
 
@@ -909,6 +751,7 @@ export function LowPolyEnvironment({
 }: LowPolyEnvironmentProps) {
   const quality = SCENE_QUALITY_PRESETS[qualityTier];
   const pines = quality.decorativeEffects ? FOREST_PINES : CLEARING_PINES;
+  const forestFloorTexture = useForestFloorTexture();
   const handleExperienceSectionHover = useCallback(
     (event: ThreeEvent<PointerEvent>) => {
       event.stopPropagation();
@@ -942,7 +785,7 @@ export function LowPolyEnvironment({
 
   return (
     <group>
-      <OceanBackdrop />
+      <LakeSurface reducedMotion={reducedMotion} />
 
       <mesh
         position={[0, 0, 3.2]}
@@ -955,8 +798,8 @@ export function LowPolyEnvironment({
         <meshStandardMaterial color={PALETTE.islandSide} flatShading />
       </mesh>
 
-      <IslandShorelineRim geometryDetail={quality.geometryDetail} />
-      <GrassGround geometryDetail={quality.geometryDetail} pines={pines} />
+      <IslandShorelineRim geometryDetail={quality.geometryDetail} texture={forestFloorTexture} />
+      <GrassGround geometryDetail={quality.geometryDetail} pines={pines} texture={forestFloorTexture} />
 
       <MountainRopeBridge />
 

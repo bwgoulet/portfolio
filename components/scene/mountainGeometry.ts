@@ -1,0 +1,97 @@
+import {
+  Box3, BufferGeometry, Color, Float32BufferAttribute, MathUtils, Mesh,
+  MeshStandardMaterial, Vector3,
+} from "three";
+import type { Object3D } from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+
+const GRANITE = new Color("#878a87");
+const SHADED_GRANITE = new Color("#4d5964");
+const MAP_BACKING = new Color("#666d70");
+const SUMMIT = new Color("#b1b6b6");
+const LOWER_ROCK = new Color("#656b62");
+
+function tintFacets(geometry: BufferGeometry, base: Color, preserveMapBacking = false) {
+  geometry.computeVertexNormals();
+  const positions = geometry.getAttribute("position");
+  const normals = geometry.getAttribute("normal");
+  const colors = new Float32BufferAttribute(positions.count * 3, 3);
+  const color = new Color();
+
+  for (let index = 0; index < positions.count; index += 3) {
+    const x = (positions.getX(index) + positions.getX(index + 1) + positions.getX(index + 2)) / 3;
+    const y = (positions.getY(index) + positions.getY(index + 1) + positions.getY(index + 2)) / 3;
+    const sideFace = MathUtils.smoothstep(-normals.getX(index), 0.08, 0.88);
+    const mapArea = preserveMapBacking
+      ? (1 - MathUtils.smoothstep(Math.abs(x + 0.5), 2.6, 4))
+        * MathUtils.smoothstep(y, 1.4, 2.7)
+        * (1 - MathUtils.smoothstep(y, 5.1, 6.3))
+      : 0;
+
+    color.copy(base).lerp(SHADED_GRANITE, sideFace * 0.82).lerp(MAP_BACKING, mapArea * 0.92);
+    for (let corner = 0; corner < 3; corner++) {
+      colors.setXYZ(index + corner, color.r, color.g, color.b);
+    }
+  }
+  geometry.setAttribute("color", colors);
+}
+
+function foothill(ridge: [number, number, number], outline: [number, number, number][]) {
+  const triangles = outline.flatMap((point, index) => [
+    ...ridge, ...point, ...outline[(index + 1) % outline.length],
+  ]);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(triangles, 3));
+  tintFacets(geometry, LOWER_ROCK);
+  return geometry;
+}
+
+export function createMountainGeometry(source: Object3D) {
+  source.updateMatrixWorld(true);
+  const bounds = new Box3().setFromObject(source);
+  const center = bounds.getCenter(new Vector3());
+  const size = bounds.getSize(new Vector3());
+  const scale = 14 / Math.max(size.x, size.z, 1);
+  const facets: BufferGeometry[] = [];
+
+  source.traverse((child) => {
+    if (!(child instanceof Mesh) || !(child.material instanceof MeshStandardMaterial)) return;
+
+    const geometry = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone();
+    geometry.applyMatrix4(child.matrixWorld);
+    geometry.translate(-center.x, -bounds.min.y, -center.z);
+    geometry.scale(scale, scale, scale);
+    const positions = geometry.getAttribute("position");
+
+    for (let index = 0; index < positions.count; index++) {
+      const x = positions.getX(index);
+      const y = positions.getY(index);
+      const z = positions.getZ(index);
+      // Keep the bridge landing and lower rock behind the map at their original positions.
+      const crest = MathUtils.smoothstep(y, 5.95, 10.8);
+      const shoulder = 1 - MathUtils.smoothstep(x, -2.2, 1.2);
+      positions.setXYZ(index, x + 1.28 * crest, y - (0.62 + 0.48 * shoulder) * crest, z - 0.38 * crest);
+    }
+
+    const { r, g, b } = child.material.color;
+    const base = r > 0.8 && g > 0.8 && b > 0.8 ? SUMMIT : g > 0.4 ? LOWER_ROCK : GRANITE;
+    tintFacets(geometry, base, true);
+    facets.push(geometry);
+  });
+
+  // Keep the new shore facets to either side of the bridge landing.
+  facets.push(
+    foothill([-6.35, 2.12, -0.5], [
+      [-8.25, -0.15, -1.6], [-7.8, -0.15, 0.45], [-6.35, -0.15, 1.15],
+      [-3.9, -0.15, 0.85], [-4.1, -0.15, -1.45],
+    ]),
+    foothill([6.12, 1.64, -0.32], [
+      [3.8, -0.15, -1.4], [3.9, -0.15, 0.87], [6.55, -0.15, 1.38],
+      [8.35, -0.15, -0.14], [7.6, -0.15, -1.65],
+    ]),
+  );
+
+  const geometry = mergeGeometries(facets);
+  facets.forEach((facet) => facet.dispose());
+  return geometry;
+}

@@ -2,11 +2,21 @@
 
 import { Sky } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { ACESFilmicToneMapping, Color, FogExp2, PCFSoftShadowMap } from 'three';
-import type { ColorRepresentation } from 'three';
+import type { ColorRepresentation, Material } from 'three';
+import type { Sky as SkyMesh } from 'three-stdlib';
 import { PALETTE, SCENE_QUALITY_PRESETS, type SceneQualityTier } from '@/config/sceneConfig';
 import { VISUAL_TOKENS } from '@/config/visualTokens';
+
+const blendLakeHorizon: Material['onBeforeCompile'] = (shader) => {
+  shader.uniforms.lakeHorizonColor = { value: new Color(PALETTE.skyBottom) };
+  shader.fragmentShader = `uniform vec3 lakeHorizonColor;\n${shader.fragmentShader}`.replace(
+    '#include <tonemapping_fragment>',
+    `#include <tonemapping_fragment>
+    gl_FragColor.rgb = mix(lakeHorizonColor, gl_FragColor.rgb, smoothstep(0.0, 0.09, direction.y));`,
+  );
+};
 
 export function LightingAtmosphere({
   backgroundColor = PALETTE.skyBottom,
@@ -17,6 +27,11 @@ export function LightingAtmosphere({
 }) {
   const scene = useThree((state) => state.scene);
   const gl = useThree((state) => state.gl);
+  const connectSky = useCallback((sky: SkyMesh | null) => {
+    if (!sky) return;
+    sky.material.onBeforeCompile = blendLakeHorizon;
+    sky.material.needsUpdate = true;
+  }, []);
 
   useEffect(() => {
     scene.background = new Color(backgroundColor);
@@ -64,6 +79,7 @@ export function LightingAtmosphere({
       </mesh>
 
       {quality.decorativeEffects && <Sky
+        ref={connectSky}
         distance={260}
         sunPosition={[8, 1.35, -12]}
         turbidity={7}
