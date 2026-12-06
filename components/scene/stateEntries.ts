@@ -92,6 +92,7 @@ const STATE_CONTENT: Partial<Record<string, Partial<Omit<StateStory, "id" | "nam
         src: "/highpoints/nc/mitchell_pin.mp4",
         alt: "Mount Mitchell map pin video",
         type: "video",
+        posterSrc: "/highpoints/nc/mitchell_pin-poster.webp",
         width: 480,
         height: 854,
       },

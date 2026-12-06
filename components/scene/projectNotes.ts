@@ -55,11 +55,11 @@ export const PROJECT_NOTES: ProjectNote[] = [
     detailImageSrc: "/projects/fast_wallet_gui.png",
     detailImageSize: [1527, 977],
     whyItMattered: [
-      "I almost excluded this project, but it changed my life and undergrad experience enough that it needs at least an inclusion.",
+      "I almost excluded this project, but it changed my life and undergrad experience enough that it needed at least an inclusion.",
       "Early in my 2nd semester of undergrad, a friend and teammate from earlier showed me this bot he was using to buy NFTs quickly after release.",
       "This was a big deal because many of these releases were first come, first serve, with several captchas and gates to prevent botting.",
       "This would cause the price of the NFTs to skyrockets right after release, then plummet each day after.",
-      "You can think of the old NFT market price graph like a Dunning-Kruger curve.",
+      "You can think of the old NFT market price graph like a Dunning-Kruger curve or the drop on a roller coaster.",
       "At the time, he had only been using the bot for a couple turns - so I was immediately excited about increasing the use of this literal money printing bot.",
       "I ended up getting into Cardano, updating the GUI for the software, and bot > upselling as many NFTs as we could.",
       "The NFT bubble popped shortly after, and we were only able to profit on this for a few months.",

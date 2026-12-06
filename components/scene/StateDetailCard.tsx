@@ -6,8 +6,18 @@ import type { CSSProperties } from "react";
 import type { StateMedia, StateStory } from "./stateEntries";
 
 type JournalPage =
-  | { kind: "details" | "notes" }
-  | { kind: "media"; item: StateMedia; lead?: boolean };
+  | { kind: "details" }
+  | { kind: "notes"; clip?: StateMedia }
+  | { kind: "media"; item: StateMedia; lead?: boolean; supporting?: StateMedia };
+
+type PageDirection = "next" | "previous";
+type PageTurn = {
+  direction: PageDirection;
+  outgoing: JournalPage;
+  height: number;
+  scrollTop: number;
+  scrollbar: number;
+};
 
 const narrowJournalQuery = "(max-width: 720px)";
 
@@ -38,8 +48,10 @@ function composePages(story: StateStory): JournalPage[] {
   const pages: JournalPage[] = [];
 
   if (lead) {
-    pages.push({ kind: "media", item: lead, lead: true });
     media.splice(media.indexOf(lead), 1);
+    const supportingIndex = isPortrait(lead) ? -1 : media.findIndex((item) => !isVideo(item) && !isPortrait(item));
+    const supporting = supportingIndex === -1 ? undefined : media.splice(supportingIndex, 1)[0];
+    pages.push({ kind: "media", item: lead, lead: true, supporting });
   }
   pages.push({ kind: "details" });
 
@@ -49,7 +61,9 @@ function composePages(story: StateStory): JournalPage[] {
       const [portrait] = media.splice(portraitIndex, 1);
       pages.push({ kind: "media", item: portrait });
     }
-    pages.push({ kind: "notes" });
+    const clipIndex = media.findIndex(isVideo);
+    const clip = clipIndex === -1 ? undefined : media.splice(clipIndex, 1)[0];
+    pages.push({ kind: "notes", clip });
   }
 
   return [...pages, ...media.map((item): JournalPage => ({ kind: "media", item }))];
@@ -94,98 +108,155 @@ function AscentDetails({ story, title }: { story: StateStory; title: string }) {
   );
 }
 
-function attachVideo(video: HTMLVideoElement | null) {
-  if (!video) return;
-  video.focus({ preventScroll: true });
-  return () => video.pause();
-}
+type OpenMedia = (item: StateMedia, trigger: HTMLButtonElement) => void;
 
-type MediaActions = {
-  item: StateMedia;
-  enlarged: boolean;
-  onEnlarge: (trigger: HTMLButtonElement) => void;
-};
-
-function JournalVideo({ item, enlarged, onEnlarge }: MediaActions) {
-  const [requested, setRequested] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [intrinsicRatio, setIntrinsicRatio] = useState<number>();
-  const ratio = intrinsicRatio ?? (item.width && item.height ? item.width / item.height : 16 / 9);
-  const poster = item.posterSrc ?? item.thumbnailSrc;
+function JournalMedia({ item, onOpen, mount }: { item: StateMedia; onOpen?: OpenMedia; mount?: "lead" | "supporting" }) {
+  const video = isVideo(item);
+  const preview = video ? item.posterSrc ?? item.thumbnailSrc : item.src;
+  const ratio = item.width && item.height ? item.width / item.height : 16 / 9;
 
   return (
-    <figure className="state-journal__figure" data-journal-video>
-      <div className="state-journal__clip" style={{ "--journal-clip-ratio": ratio } as CSSProperties}>
-        {failed ? (
-          <p role="status">This clip couldn’t be played.</p>
-        ) : requested ? (
-          <video
-            ref={attachVideo}
-            src={item.src}
-            poster={poster}
-            controls
-            playsInline
-            preload="metadata"
-            aria-label={item.alt}
-            onLoadedMetadata={({ currentTarget }) => {
-              if (currentTarget.videoHeight) setIntrinsicRatio(currentTarget.videoWidth / currentTarget.videoHeight);
-            }}
-            onError={({ currentTarget }) => {
-              if (document.activeElement === currentTarget) {
-                currentTarget.closest<HTMLElement>(".state-journal__pages")?.focus({ preventScroll: true });
-              }
-              setFailed(true);
-            }}
-          >
-            Your browser does not support this video format.
-          </video>
-        ) : (
-          <button
-            type="button"
-            className="state-journal__play"
-            aria-label={`Load video — ${item.alt}`}
-            onClick={() => setRequested(true)}
-          >
-            {poster && <Image src={poster} alt="" fill sizes="(max-width: 720px) 90vw, 35rem" />}
-            <span className="state-journal__play-label">Load video</span>
-          </button>
-        )}
-      </div>
+    <figure
+      className="state-journal__figure"
+      data-mount={mount}
+      data-portrait={isPortrait(item) || undefined}
+      data-video={video || undefined}
+      style={{ "--journal-print-ratio": ratio } as CSSProperties}
+    >
       <button
         type="button"
-        className="state-journal__button state-journal__expand-video"
-        aria-expanded={enlarged}
-        onClick={(event) => onEnlarge(event.currentTarget)}
+        className="state-journal__print"
+        aria-label={`${video ? "Open video" : "Enlarge photo"} — ${item.alt}`}
+        aria-haspopup={onOpen ? "dialog" : undefined}
+        tabIndex={onOpen ? undefined : -1}
+        onClick={(event) => onOpen?.(item, event.currentTarget)}
       >
-        Enlarge video <span aria-hidden="true">↗</span>
+        <span className="state-journal__print-image">
+          {preview && (
+            <Image
+              src={preview}
+              alt={item.alt}
+              width={item.width ?? 1200}
+              height={item.height ?? 800}
+              sizes={mount === "lead" ? "(max-width: 720px) 85vw, 32rem" : "(max-width: 720px) 75vw, 21rem"}
+              loading="eager"
+            />
+          )}
+          <span className="state-journal__media-mark" aria-hidden="true">{video ? "▶" : "↗"}</span>
+        </span>
       </button>
       {item.caption && <figcaption>{item.caption}</figcaption>}
     </figure>
   );
 }
 
-function JournalPhoto({ item, enlarged, onEnlarge, lead }: MediaActions & { lead?: boolean }) {
+function JournalPageContents({
+  entry,
+  story,
+  title,
+  onOpen,
+}: {
+  entry: JournalPage;
+  story: StateStory;
+  title: string;
+  onOpen?: OpenMedia;
+}) {
+  if (entry.kind === "details") return <AscentDetails story={story} title={title} />;
+  if (entry.kind === "notes") {
+    return (
+      <div className="state-journal__notes-layout" data-with-clip={Boolean(entry.clip) || undefined}>
+        <div className="state-journal__notes">
+          <h3>Notes</h3>
+          <p>{story.notes}</p>
+        </div>
+        {entry.clip && <JournalMedia item={entry.clip} onOpen={onOpen} />}
+      </div>
+    );
+  }
+
   return (
-    <figure className="state-journal__figure" data-lead={lead || undefined} data-portrait={isPortrait(item) || undefined}>
-      <button
-        type="button"
-        className="state-journal__photo"
-        aria-label={`${enlarged ? "Return to page" : "Enlarge photo"} — ${item.alt}`}
-        aria-expanded={enlarged}
-        onClick={(event) => onEnlarge(event.currentTarget)}
+    <div className="state-journal__prints">
+      <JournalMedia item={entry.item} onOpen={onOpen} mount={entry.lead ? "lead" : undefined} />
+      {entry.supporting && <JournalMedia item={entry.supporting} onOpen={onOpen} mount="supporting" />}
+    </div>
+  );
+}
+
+function pauseOnDetach(video: HTMLVideoElement | null) {
+  if (video) return () => video.pause();
+}
+
+function JournalMediaViewer({ item, titleId, onClose }: { item: StateMedia; titleId: string; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const [failed, setFailed] = useState(false);
+  const [intrinsicRatio, setIntrinsicRatio] = useState<number>();
+  const ratio = intrinsicRatio ?? (item.width && item.height ? item.width / item.height : 16 / 9);
+
+  useLayoutEffect(() => {
+    closeRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  return (
+    <div
+      className="note-detail state-journal-viewer"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="detail-content-card gallery-detail-card state-journal-viewer__card"
+        data-portrait={isPortrait(item) || undefined}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onKeyDown={(event) => {
+          if (event.defaultPrevented) return;
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            if (!event.repeat) onClose();
+          } else if (event.key === "Tab" && event.shiftKey && event.target === closeRef.current) {
+            event.preventDefault();
+            event.currentTarget.querySelector("video")?.focus();
+          }
+        }}
       >
-        <Image
-          src={item.src}
-          alt={item.alt}
-          width={item.width ?? 1200}
-          height={item.height ?? 800}
-          sizes={enlarged ? "(max-width: 720px) 90vw, 60rem" : "(max-width: 720px) 90vw, 32rem"}
-          loading="eager"
-        />
-        <span className="state-journal__photo-icon" aria-hidden="true">{enlarged ? "↙" : "↗"}</span>
-      </button>
-      {item.caption && <figcaption>{item.caption}</figcaption>}
-    </figure>
+        <button className="detail-close state-journal-viewer__close" ref={closeRef} type="button" onClick={onClose}>
+          Close <span aria-hidden="true">×</span>
+        </button>
+        <div className="state-journal-viewer__content">
+          {isVideo(item) ? (
+            failed ? <p role="status">This clip couldn’t be played.</p> : (
+              <video
+                className="state-journal-viewer__video"
+                style={{ "--journal-viewer-ratio": ratio } as CSSProperties}
+                ref={pauseOnDetach}
+                src={item.src}
+                poster={item.posterSrc ?? item.thumbnailSrc}
+                controls
+                playsInline
+                preload="metadata"
+                aria-label={item.alt}
+                tabIndex={0}
+                onLoadedMetadata={({ currentTarget }) => {
+                  if (currentTarget.videoHeight) setIntrinsicRatio(currentTarget.videoWidth / currentTarget.videoHeight);
+                }}
+                onError={() => {
+                  closeRef.current?.focus({ preventScroll: true });
+                  setFailed(true);
+                }}
+              >
+                Your browser does not support this video format.
+              </video>
+            )
+          ) : (
+            <Image src={item.src} alt={item.alt} width={item.width ?? 1200} height={item.height ?? 800} sizes="(max-width: 720px) 90vw, 48rem" loading="eager" />
+          )}
+          <h2 id={titleId}>{item.caption ?? item.alt}</h2>
+        </div>
+        <span className="state-journal__focus-end" tabIndex={0} onFocus={() => closeRef.current?.focus()} />
+      </div>
+    </div>
   );
 }
 
@@ -202,21 +273,18 @@ export function StateDetailCard({
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const backRef = useRef<HTMLButtonElement>(null);
   const pagesRef = useRef<HTMLDivElement>(null);
   const returnToMedia = useRef<{ trigger: HTMLButtonElement; scrollTop: number } | null>(null);
   const [page, setPage] = useState(0);
-  const [turn, setTurn] = useState<"next" | "previous">();
-  const [enlargedPage, setEnlargedPage] = useState<number | null>(null);
+  const [turn, setTurn] = useState<PageTurn | null>(null);
+  const [viewingMedia, setViewingMedia] = useState<StateMedia | null>(null);
   const narrow = useSyncExternalStore(subscribeToJournalWidth, isNarrowJournal, () => false);
   const mountainName = story.status === "complete" && story.mountainName;
   const title = mountainName || story.name;
   const pages = mountainName ? composePages(story) : [];
-  const viewingPage = enlargedPage ?? page;
-  const start = narrow ? viewingPage : viewingPage - viewingPage % 2;
+  const start = narrow ? page : page - page % 2;
   const pageCount = narrow ? 1 : 2;
   const end = Math.min(start + pageCount, pages.length);
-  const enlarged = enlargedPage !== null;
 
   useEffect(() => {
     dialogRef.current?.focus({ preventScroll: true });
@@ -224,54 +292,49 @@ export function StateDetailCard({
 
   useLayoutEffect(() => {
     const scroller = pagesRef.current;
-    if (!scroller) return;
-    if (enlargedPage !== null) {
-      scroller.scrollTop = 0;
-      scroller.focus({ preventScroll: true });
-    } else if (returnToMedia.current) {
-      const { trigger, scrollTop } = returnToMedia.current;
-      returnToMedia.current = null;
-      scroller.scrollTop = scrollTop;
-      (trigger.isConnected ? trigger : scroller).focus({ preventScroll: true });
-    }
-  }, [enlargedPage]);
+    if (viewingMedia || !scroller || !returnToMedia.current) return;
+    const { trigger, scrollTop } = returnToMedia.current;
+    returnToMedia.current = null;
+    scroller.scrollTop = scrollTop;
+    (trigger.isConnected ? trigger : scroller).focus({ preventScroll: true });
+  }, [viewingMedia]);
 
-  function collapseMedia() {
-    if (enlargedPage === null) return;
-    setPage(enlargedPage);
-    setEnlargedPage(null);
-  }
+  useEffect(() => {
+    if (!turn) return;
+    // Clear the lifted sheet even if the browser cancels its animation.
+    const timeout = window.setTimeout(() => setTurn(null), 350);
+    return () => window.clearTimeout(timeout);
+  }, [turn]);
 
-  function enlargeMedia(index: number, trigger: HTMLButtonElement) {
-    if (enlargedPage === index) {
-      collapseMedia();
-      return;
-    }
+  function openMedia(item: StateMedia, trigger: HTMLButtonElement, pageNumber: number) {
     returnToMedia.current = { trigger, scrollTop: pagesRef.current?.scrollTop ?? 0 };
-    setTurn(undefined);
-    setEnlargedPage(index);
+    setPage(pageNumber);
+    setTurn(null);
+    setViewingMedia(item);
   }
 
-  function turnPage(direction: "next" | "previous") {
+  function turnPage(direction: PageDirection) {
     const next = start + (direction === "next" ? pageCount : -pageCount);
-    if (next < 0 || next >= pages.length) return;
+    if (turn || next < 0 || next >= pages.length) return;
 
     const scroller = pagesRef.current;
     if (scroller) {
-      scroller.scrollTop = 0;
-      if (scroller.contains(document.activeElement) || document.activeElement === backRef.current) {
-        scroller.focus({ preventScroll: true });
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        setTurn({
+          direction,
+          outgoing: pages[direction === "next" ? end - 1 : start],
+          height: scroller.scrollHeight,
+          scrollTop: scroller.scrollTop,
+          scrollbar: scroller.offsetWidth - scroller.clientWidth,
+        });
       }
+      scroller.scrollTop = 0;
+      scroller.focus({ preventScroll: true });
     }
-    returnToMedia.current = null;
-    setEnlargedPage(null);
     setPage(next);
-    setTurn(direction);
   }
 
-  const pageLabel = enlargedPage !== null || end - start === 1
-    ? `Page ${(enlargedPage ?? start) + 1}`
-    : `Pages ${start + 1}–${end}`;
+  const pageLabel = end - start === 1 ? `Page ${start + 1}` : `Pages ${start + 1}–${end}`;
 
   return (
     <div
@@ -283,98 +346,97 @@ export function StateDetailCard({
       <div
         className="state-journal"
         data-incomplete={!mountainName || undefined}
-        data-enlarged={enlarged || undefined}
         ref={dialogRef}
         role="dialog"
-        aria-modal="true"
+        aria-modal={viewingMedia ? undefined : true}
         aria-labelledby={titleId}
+        inert={Boolean(viewingMedia)}
         tabIndex={-1}
         onKeyDown={(event) => {
           if (event.defaultPrevented) return;
           if (event.key === "Escape") {
             event.preventDefault();
-            if (enlarged) collapseMedia();
-            else onClose();
+            if (!event.repeat) onClose();
             return;
           }
 
-          const firstControl = backRef.current ?? closeRef.current;
-          if (event.key === "Tab" && event.shiftKey && (event.target === event.currentTarget || event.target === firstControl)) {
+          if (event.key === "Tab" && event.shiftKey && (event.target === event.currentTarget || event.target === closeRef.current)) {
             event.preventDefault();
-            const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("button, video[controls], .state-journal__pages"));
-            controls.reverse().find((control) => control.getClientRects().length > 0)?.focus();
+            const controls = event.currentTarget.querySelectorAll<HTMLElement>("button:not([tabindex='-1']), .state-journal__pages");
+            controls[controls.length - 1]?.focus();
             return;
           }
 
           if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-          if (event.target instanceof Element && event.target.closest("[data-journal-video]")) return;
           if (pages.length > 1) {
             event.preventDefault();
             turnPage(event.key === "ArrowRight" ? "next" : "previous");
           }
         }}
       >
-        <header className="state-journal__toolbar">
-          <div className="state-journal__identity">
+        <button className="state-journal__close" ref={closeRef} type="button" onClick={onClose}>
+          Close <span aria-hidden="true">×</span>
+        </button>
+        <div className="state-journal__paper">
+          <header className="state-journal__identity">
             <span>Chasing 50</span>
             <h2 id={titleId}>{title}</h2>
-          </div>
-          <div className="state-journal__toolbar-actions">
-            {enlarged && <button className="state-journal__button" ref={backRef} type="button" onClick={collapseMedia}>Back to journal</button>}
-            <button className="state-journal__button" ref={closeRef} type="button" onClick={onClose}>Close <span aria-hidden="true">×</span></button>
-          </div>
-        </header>
-
-        <div className="state-journal__pages" ref={pagesRef} tabIndex={0} role="region" aria-label="Journal pages">
-          {mountainName ? (
-            <div className="state-journal__spread" data-turn={turn}>
-              {pages.slice(start, end).map((entry, index) => {
-                const pageNumber = start + index;
-                if (enlargedPage !== null && enlargedPage !== pageNumber) return null;
-
-                const mediaActions = { enlarged, onEnlarge: (trigger: HTMLButtonElement) => enlargeMedia(pageNumber, trigger) };
-                return (
-                  <div className="state-journal__page" key={pageNumber}>
-                    {entry.kind === "details" && <AscentDetails story={story} title={title} />}
-                    {entry.kind === "notes" && (
-                      <div className="state-journal__notes">
-                        <h3>Notes</h3>
-                        <p>{story.notes}</p>
-                      </div>
-                    )}
-                    {entry.kind === "media" && (isVideo(entry.item)
-                      ? <JournalVideo item={entry.item} {...mediaActions} />
-                      : <JournalPhoto item={entry.item} lead={entry.lead} {...mediaActions} />)}
+          </header>
+          <div className="state-journal__pages" ref={pagesRef} tabIndex={0} role="region" aria-label="Journal pages">
+            {mountainName ? (
+              <div className="state-journal__spread">
+                {pages.slice(start, end).map((entry, index) => (
+                  <div className="state-journal__page" key={start + index}>
+                    <JournalPageContents
+                      entry={entry}
+                      story={story}
+                      title={title}
+                      onOpen={(item, trigger) => openMedia(item, trigger, start + index)}
+                    />
                   </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="state-journal__incomplete">
-              <span className="state-journal__abbreviation" aria-hidden="true">{story.abbreviation}</span>
-              <h3>{story.name}</h3>
-              <p className="state-journal__status">Incomplete</p>
-              <p>{story.content}</p>
+                ))}
+              </div>
+            ) : (
+              <div className="state-journal__incomplete">
+                <span className="state-journal__abbreviation" aria-hidden="true">{story.abbreviation}</span>
+                <h3>{story.name}</h3>
+                <p className="state-journal__status">Incomplete</p>
+                <p>{story.content}</p>
+              </div>
+            )}
+          </div>
+
+          {start > 0 && (
+            <button className="state-journal__corner" data-direction="previous" type="button" aria-label="Turn back" onClick={() => turnPage("previous")}>
+              <span aria-hidden="true">←</span>
+            </button>
+          )}
+          {end < pages.length && (
+            <button className="state-journal__corner" data-direction="next" type="button" aria-label="Turn forward" onClick={() => turnPage("next")}>
+              <span aria-hidden="true">→</span>
+            </button>
+          )}
+          {pages.length > 1 && (
+            <span className="state-journal__announcement" aria-live="polite">{pageLabel} of {pages.length}</span>
+          )}
+
+          {turn && (
+            <div className="state-journal__turn-layer" data-direction={turn.direction} style={{ right: turn.scrollbar }} aria-hidden="true" inert>
+              <div className="state-journal__turn-sheet" onAnimationEnd={() => setTurn(null)}>
+                <div className="state-journal__turn-window">
+                  <div className="state-journal__page state-journal__turn-print" style={{ minHeight: turn.height, top: -turn.scrollTop }}>
+                    <JournalPageContents entry={turn.outgoing} story={story} title={title} />
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </div>
-
-        {pages.length > 1 && (
-          <nav className="state-journal__navigation" aria-label="Turn journal pages">
-            <button className="state-journal__button" type="button" aria-disabled={start === 0} onClick={() => turnPage("previous")}>
-              <span aria-hidden="true">←</span> Previous
-            </button>
-            <span className="state-journal__indicator" aria-live="polite">{pageLabel} of {pages.length}</span>
-            <button className="state-journal__button" type="button" aria-disabled={end === pages.length} onClick={() => turnPage("next")}>
-              Next <span aria-hidden="true">→</span>
-            </button>
-          </nav>
-        )}
-
-        {/* Allow the browser to tab through native video controls before wrapping. */}
-        <span className="state-journal__focus-end" tabIndex={0} onFocus={() => (backRef.current ?? closeRef.current)?.focus()} />
+        <span className="state-journal__focus-end" tabIndex={0} onFocus={() => closeRef.current?.focus()} />
       </div>
+
+      {viewingMedia && <JournalMediaViewer item={viewingMedia} titleId={`${titleId}-media`} onClose={() => setViewingMedia(null)} />}
     </div>
   );
 }
