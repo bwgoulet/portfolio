@@ -19,17 +19,11 @@ type MapLocation = { id: string; name: string; path: string };
 export function SimplePortfolio() {
   const gallery: GalleryDetail[] = [...GALLERY_PHOTOS, ...CABIN_INTERIOR_ARTWORKS];
   const [selectedStateId, setSelectedStateId] = useState<string | null>(null);
-  const stateDialogRef = useRef<HTMLDivElement>(null);
   const lastStateTriggerRef = useRef<SVGPathElement>(null);
   const selectedState = selectedStateId ? STATE_STORIES[selectedStateId] : null;
 
   useEffect(() => {
-    if (selectedState) {
-      stateDialogRef.current?.focus();
-      return;
-    }
-
-    lastStateTriggerRef.current?.focus();
+    if (!selectedState) lastStateTriggerRef.current?.focus();
   }, [selectedState]);
 
   const openState = (stateId: string, trigger: SVGPathElement) => {
@@ -140,31 +134,11 @@ export function SimplePortfolio() {
       </section>
 
       {selectedState && (
-        <article
-          className="note-detail anim-enter"
-          aria-live="polite"
-          onClick={() => setSelectedStateId(null)}
-          role="presentation"
-          onKeyDown={(event) => {
-            if (event.key === "Escape") setSelectedStateId(null);
-            if (event.key === "Tab") {
-              event.preventDefault();
-              stateDialogRef.current?.focus();
-            }
-          }}
-        >
-          <div
-            className="detail-content-card project-detail-card state-detail-card anim-enter"
-            ref={stateDialogRef}
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="simple-state-title"
-            tabIndex={-1}
-          >
-            <StateDetailCard story={selectedState} titleId="simple-state-title" />
-          </div>
-        </article>
+        <StateDetailCard
+          story={selectedState}
+          titleId="simple-state-title"
+          onClose={() => setSelectedStateId(null)}
+        />
       )}
 
       <footer><h2>Let’s connect.</h2><p><a className="simple-resume" href="/Ben%20Goulet%20-%20Software%20Engineer%20(1).pdf">View official resume <span aria-hidden="true">↗</span></a></p><p><a href="mailto:bengoulet02@gmail.com">bengoulet02@gmail.com</a></p></footer>

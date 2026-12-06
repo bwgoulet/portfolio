@@ -1471,27 +1471,12 @@ export function AdventureScene({
       )}
 
       {selectedState && (
-        <article
-          className={`note-detail ${detailCardStateClass(false)}`}
-          aria-live="polite"
-          onClick={() => setSelectedStateId(null)}
-          role="presentation"
-          onKeyDown={(event) => {
-            if (event.key === "Escape") setSelectedStateId(null);
-          }}
-        >
-          <div
-            className={`detail-content-card project-detail-card state-detail-card ${detailCardStateClass(false)}`}
-            ref={modalRef}
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={stateTitleId}
-            tabIndex={-1}
-          >
-            <StateDetailCard story={selectedState} titleId={stateTitleId} />
-          </div>
-        </article>
+        <StateDetailCard
+          story={selectedState}
+          titleId={stateTitleId}
+          onClose={() => setSelectedStateId(null)}
+          motionClass={detailCardStateClass(false)}
+        />
       )}
 
       {interactionState === "tabletsCloseup" && selectedExperience && (

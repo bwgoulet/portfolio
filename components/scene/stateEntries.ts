@@ -1,6 +1,12 @@
 export type StateStatus = "complete" | "incomplete";
 
-export type StateMedia = { src: string; alt: string; type?: "image" | "video" };
+export type StateMedia = {
+  src: string;
+  alt: string;
+  type?: "image" | "video";
+  thumbnailSrc?: string;
+  posterSrc?: string;
+};
 
 export type StateStory = {
   id: string;

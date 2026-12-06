@@ -5,132 +5,240 @@ import { useEffect, useRef, useState } from "react";
 import type { StateMedia, StateStory } from "./stateEntries";
 
 function isVideo(item: StateMedia) {
-  return item.type === "video" || /\.(mov|mp4|webm)(?:\?.*)?$/i.test(item.src);
+  return item.type === "video" || /\.(mov|mp4|webm)(?:[?#]|$)/i.test(item.src);
 }
 
-export function StateDetailCard({ story, titleId }: { story: StateStory; titleId: string }) {
-  const [mediaIndex, setMediaIndex] = useState(0);
-  const [portraitVideos, setPortraitVideos] = useState<Record<number, boolean>>({});
-  const dragStart = useRef<number | null>(null);
-  const videoRefs = useRef<Array<HTMLVideoElement | null>>([]);
-  const media = story.media ?? (story.thumbnailSrc ? [{ src: story.thumbnailSrc, alt: story.thumbnailAlt ?? "" }] : []);
+function pauseOnDetach(video: HTMLVideoElement | null) {
+  if (video) return () => video.pause();
+}
 
-  useEffect(() => setMediaIndex(0), [story.id]);
-  useEffect(() => {
-    videoRefs.current.forEach((video, index) => {
-      if (index !== mediaIndex) video?.pause();
-    });
-  }, [mediaIndex]);
+function GalleryVideo({ item }: { item: StateMedia }) {
+  const [failed, setFailed] = useState(false);
 
-  const selectMedia = (index: number) => setMediaIndex((index + media.length) % media.length);
-  const relativePosition = (index: number) => {
-    let position = index - mediaIndex;
-    if (position > media.length / 2) position -= media.length;
-    if (position < -media.length / 2) position += media.length;
-    return position;
-  };
-
-  if (story.status !== "complete" || !story.mountainName) {
-    return (
-      <>
-        <div className="state-detail-card__badge" aria-hidden="true">{story.abbreviation}</div>
-        <p className="detail-meta state-detail-card__status state-detail-card__status--incomplete">Incomplete</p>
-        <h2 id={titleId}>{story.name}</h2>
-        <p className="detail-summary">{story.content}</p>
-      </>
-    );
+  if (failed) {
+    return <p className="state-gallery__error" role="status">This clip couldn’t be played.</p>;
   }
 
-  const stats = [
-    ["Elevation gain", story.elevationGain], ["Date of ascent", story.ascentDate],
-    ["Round trip distance", story.roundTripDistance], ["Route", story.route],
-    ["Martin Classification (Adjusted)", story.classification], ["Difficulty", story.difficulty],
+  return (
+    <video
+      ref={pauseOnDetach}
+      src={item.src}
+      poster={item.posterSrc ?? item.thumbnailSrc}
+      controls
+      playsInline
+      preload="metadata"
+      aria-label={item.alt}
+      onError={(event) => {
+        const video = event.currentTarget;
+        if (document.activeElement === video) {
+          video.closest<HTMLElement>(".state-detail-card__body")?.focus({ preventScroll: true });
+        }
+        setFailed(true);
+      }}
+    >
+      Your browser does not support this video format.
+    </video>
+  );
+}
+
+function StateMediaGallery({ media, title }: { media: StateMedia[]; title: string }) {
+  const [mediaIndex, setMediaIndex] = useState(0);
+  const thumbnailsRef = useRef<HTMLElement>(null);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const item = media[mediaIndex];
+  const offsetIndex = (index: number, offset: number) => (index + offset + media.length) % media.length;
+
+  return (
+    <div className="state-gallery" role="group" aria-label={`${title} media gallery`}>
+      <div className="state-gallery__frame">
+        {isVideo(item) ? (
+          <GalleryVideo key={mediaIndex} item={item} />
+        ) : (
+          <div
+            className="state-gallery__photo"
+            onPointerDown={(event) => {
+              if (event.pointerType !== "touch") return;
+              swipeStart.current = event.isPrimary && media.length > 1
+                ? { x: event.clientX, y: event.clientY }
+                : null;
+            }}
+            onPointerUp={(event) => {
+              const start = swipeStart.current;
+              swipeStart.current = null;
+              if (!start || !event.isPrimary || event.pointerType !== "touch") return;
+              const dx = event.clientX - start.x;
+              const dy = event.clientY - start.y;
+              if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+                setMediaIndex(offsetIndex(mediaIndex, dx < 0 ? 1 : -1));
+              }
+            }}
+            onPointerCancel={() => { swipeStart.current = null; }}
+          >
+            <Image
+              src={item.src}
+              alt={item.alt}
+              fill
+              sizes="(max-width: 48rem) 92vw, 42rem"
+              loading="eager"
+              draggable={false}
+            />
+          </div>
+        )}
+      </div>
+
+      {media.length > 1 && (
+        <nav className="state-gallery__thumbnails" aria-label="Choose media" ref={thumbnailsRef}>
+          {media.map((entry, index) => {
+            const video = isVideo(entry);
+            const thumbnail = entry.thumbnailSrc ?? (video ? entry.posterSrc : entry.src);
+
+            return (
+              <button
+                className="state-gallery__thumbnail"
+                key={`${entry.src}-${index}`}
+                type="button"
+                aria-label={`Show ${video ? "clip" : "photo"} ${index + 1} of ${media.length} – ${entry.alt}`}
+                aria-current={index === mediaIndex ? "true" : undefined}
+                onClick={(event) => {
+                  event.currentTarget.focus({ preventScroll: true });
+                  setMediaIndex(index);
+                }}
+                onKeyDown={(event) => {
+                  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                  event.preventDefault();
+                  const nextIndex = offsetIndex(index, event.key === "ArrowLeft" ? -1 : 1);
+                  setMediaIndex(nextIndex);
+                  thumbnailsRef.current?.querySelectorAll("button")[nextIndex]?.focus();
+                }}
+              >
+                {thumbnail && <Image src={thumbnail} alt="" fill sizes="68px" />}
+                {video && <span className="state-gallery__play" aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </nav>
+      )}
+    </div>
+  );
+}
+
+function StateJournal({ story, title }: { story: StateStory; title: string }) {
+  const media = story.media ?? (story.thumbnailSrc ? [{ src: story.thumbnailSrc, alt: story.thumbnailAlt ?? "" }] : []);
+  const statGroups = [
+    {
+      className: "state-detail-card__stats--primary",
+      entries: [
+        ["Round trip distance", story.roundTripDistance],
+        ["Elevation gain", story.elevationGain],
+        ["Difficulty", story.difficulty],
+      ],
+    },
+    {
+      className: "state-detail-card__stats--secondary",
+      entries: [
+        ["Route", story.route],
+        ["Date of ascent", story.ascentDate],
+        ["Martin Classification (Adjusted)", story.classification],
+      ],
+    },
   ];
 
   return (
     <>
-      <header className="state-detail-card__header">
-        <div><p className="state-detail-card__eyebrow">{story.name}</p><h2 id={titleId}>{story.mountainName}</h2></div>
-        <span className="state-detail-card__complete">Completed</span>
-      </header>
+      {media.length > 0 && <StateMediaGallery media={media} title={title} />}
+      {statGroups.map(({ className, entries }) => {
+        const available = entries.filter(([, value]) => value);
+        if (!available.length) return null;
 
-      {media.length > 0 && (
-        <section
-          className="state-carousel"
-          aria-label={`${story.mountainName} media gallery`}
-          aria-roledescription="carousel"
-          tabIndex={0}
-          onKeyDown={(event) => {
-            if (event.key === "ArrowLeft") selectMedia(mediaIndex - 1);
-            if (event.key === "ArrowRight") selectMedia(mediaIndex + 1);
-          }}
-          onPointerDown={(event) => { dragStart.current = event.clientX; }}
-          onPointerUp={(event) => {
-            if (dragStart.current === null) return;
-            const distance = event.clientX - dragStart.current;
-            if (Math.abs(distance) > 45) selectMedia(mediaIndex + (distance < 0 ? 1 : -1));
-            dragStart.current = null;
-          }}
-          onPointerCancel={() => { dragStart.current = null; }}
-        >
-          <div className="state-carousel__stage">
-            {media.map((item, index) => {
-              const position = relativePosition(index);
-              const visiblePosition = Math.max(-2, Math.min(2, position));
-              const active = index === mediaIndex;
-              const video = isVideo(item);
-              return (
-                <figure
-                  className="state-carousel__slide"
-                  data-active={active || undefined}
-                  data-position={visiblePosition}
-                  data-portrait-video={(video && (portraitVideos[index] ?? true)) || undefined}
-                  key={item.src}
-                  aria-hidden={!active}
-                  onClick={() => !active && selectMedia(index)}
-                >
-                  {video ? (
-                    <video
-                      ref={(node) => { videoRefs.current[index] = node; }}
-                      controls={active}
-                      playsInline
-                      preload="metadata"
-                      aria-label={item.alt}
-                      onLoadedMetadata={(event) => {
-                        const element = event.currentTarget;
-                        setPortraitVideos((current) => ({
-                          ...current,
-                          [index]: element.videoHeight > element.videoWidth,
-                        }));
-                      }}
-                    >
-                      <source src={item.src} type={item.src.toLowerCase().includes(".mp4") ? "video/mp4" : item.src.toLowerCase().includes(".mov") ? "video/quicktime" : undefined} />
-                      Your browser does not support this video format.
-                    </video>
-                  ) : (
-                    <Image src={item.src} alt={item.alt} fill sizes="(max-width: 760px) 78vw, 570px" priority={index < 2} />
-                  )}
-                </figure>
-              );
-            })}
-          </div>
-
-          {media.length > 1 && (
-            <nav className="state-carousel__controls" aria-label="Choose media">
-              <div className="state-carousel__dots">
-                {media.map((item, index) => (
-                  <button key={item.src} type="button" aria-label={`Show media ${index + 1} of ${media.length}`} aria-current={index === mediaIndex ? "true" : undefined} onClick={() => selectMedia(index)} />
-                ))}
+        return (
+          <dl className={`state-detail-card__stats ${className}`} key={className}>
+            {available.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
               </div>
-            </nav>
-          )}
-        </section>
-      )}
-
-      <dl className="state-detail-card__stats">
-        {stats.map(([label, value]) => value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-      </dl>
-      <section className="state-detail-card__notes"><h3>Notes</h3><p>{story.notes ?? story.content}</p></section>
+            ))}
+          </dl>
+        );
+      })}
+      <section className="state-detail-card__notes">
+        <h3>Notes</h3>
+        <p>{story.notes ?? story.content}</p>
+      </section>
     </>
+  );
+}
+
+export function StateDetailCard({
+  story,
+  titleId,
+  onClose,
+  motionClass = "anim-enter",
+}: {
+  story: StateStory;
+  titleId: string;
+  onClose: () => void;
+  motionClass?: string;
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const mountainName = story.status === "complete" && story.mountainName;
+  const title = mountainName || story.name;
+
+  useEffect(() => {
+    dialogRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  return (
+    <div
+      className={`note-detail state-detail-overlay ${motionClass}`}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="state-detail-card"
+        data-incomplete={!mountainName || undefined}
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          if (event.defaultPrevented) return;
+          if (event.key === "Escape") {
+            event.preventDefault();
+            onClose();
+            return;
+          }
+          const atStart = event.target === event.currentTarget || event.target === closeRef.current;
+          if (event.key !== "Tab" || !event.shiftKey || !atStart) return;
+
+          event.preventDefault();
+          const controls = bodyRef.current?.querySelectorAll<HTMLElement>("button, video[controls]");
+          (controls?.[controls.length - 1] ?? bodyRef.current)?.focus();
+        }}
+      >
+        <div className="state-detail-card__toolbar">
+          <div className="state-detail-card__meta">
+            {mountainName && <span className="state-detail-card__state">{story.name}</span>}
+            <span className="state-detail-card__status">{mountainName ? "Completed" : "Incomplete"}</span>
+          </div>
+          <button className="state-detail-card__close" ref={closeRef} type="button" onClick={onClose}>
+            Close <span aria-hidden="true">×</span>
+          </button>
+        </div>
+
+        <div className="state-detail-card__body" ref={bodyRef} tabIndex={0} role="region" aria-labelledby={titleId}>
+          {!mountainName && <div className="state-detail-card__badge" aria-hidden="true">{story.abbreviation}</div>}
+          <h2 id={titleId}>{title}</h2>
+          {mountainName ? <StateJournal key={story.id} story={story} title={title} /> : <p>{story.content}</p>}
+        </div>
+        {/* Let native video controls finish handling Tab before wrapping focus. */}
+        <span className="state-detail-card__focus-end" tabIndex={0} onFocus={() => closeRef.current?.focus()} />
+      </div>
+    </div>
   );
 }
