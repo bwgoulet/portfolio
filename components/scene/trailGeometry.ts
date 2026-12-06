@@ -43,6 +43,17 @@ const POST = "#715740";
 const BEAM = "#80664c";
 const ROPE = "#a5977c";
 const TIE = "#847357";
+const LANDING_BOARD_WIDTH = 1.25;
+const LANDING_BOARD_DEPTH = 0.21;
+const LANDING_BOARD_START = -7.94;
+const LANDING_BOARD_SPACING = 0.228;
+const LANDING_BOARD_COUNT = 3;
+
+export const ISLAND_BRIDGE_ENTRANCE = {
+  x: BRIDGE_CENTER_X,
+  z: LANDING_BOARD_START + (LANDING_BOARD_COUNT - 1) * LANDING_BOARD_SPACING + LANDING_BOARD_DEPTH / 2,
+  width: LANDING_BOARD_WIDTH,
+};
 
 const sagAt = (t: number) => Math.sin(Math.PI * t);
 const deckAt = (t: number) => DECK_TOP - DECK_SAG * sagAt(t);
@@ -97,8 +108,9 @@ export function createBridgeGeometry() {
 
   // The island landing overlaps the turf edge. The far stone slab beds into the rock.
   addBox(pieces, [1.49, 0.17, 0.22], [BRIDGE_CENTER_X, 1.10, -7.96], BEAM);
-  for (let board = 0; board < 3; board++) {
-    addBox(pieces, [1.25, 0.14, 0.21], [BRIDGE_CENTER_X, 1.20, -7.94 + board * 0.228], PLANK_COLORS[board]);
+  for (let board = 0; board < LANDING_BOARD_COUNT; board++) {
+    addBox(pieces, [LANDING_BOARD_WIDTH, 0.14, LANDING_BOARD_DEPTH],
+      [BRIDGE_CENTER_X, 1.20, LANDING_BOARD_START + board * LANDING_BOARD_SPACING], PLANK_COLORS[board]);
   }
   addBox(pieces, [1.58, 0.67, 0.58], [BRIDGE_CENTER_X, 0.64, -20.51], "#616c6e");
   addBox(pieces, [1.43, 0.26, 0.68], [BRIDGE_CENTER_X, 1.11, -20.49], "#838a88");

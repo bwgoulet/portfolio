@@ -5,6 +5,7 @@ import usa from "@svg-maps/usa";
 import { useEffect, useRef, useState } from "react";
 import { EXPERIENCE_ENTRIES } from "./scene/experienceData";
 import { PROJECT_NOTES } from "./scene/projectNotes";
+import { ProjectLinks, ProjectVisual } from "./scene/ProjectSheet";
 import { STATE_STORIES } from "./scene/stateEntries";
 import { StateDetailCard } from "./scene/StateDetailCard";
 import { INTRODUCTION_PARAGRAPHS } from "./scene/introductionData";
@@ -19,17 +20,11 @@ type MapLocation = { id: string; name: string; path: string };
 export function SimplePortfolio() {
   const gallery: GalleryDetail[] = [...GALLERY_PHOTOS, ...CABIN_INTERIOR_ARTWORKS];
   const [selectedStateId, setSelectedStateId] = useState<string | null>(null);
-  const stateDialogRef = useRef<HTMLDivElement>(null);
   const lastStateTriggerRef = useRef<SVGPathElement>(null);
   const selectedState = selectedStateId ? STATE_STORIES[selectedStateId] : null;
 
   useEffect(() => {
-    if (selectedState) {
-      stateDialogRef.current?.focus();
-      return;
-    }
-
-    lastStateTriggerRef.current?.focus();
+    if (!selectedState) lastStateTriggerRef.current?.focus();
   }, [selectedState]);
 
   const openState = (stateId: string, trigger: SVGPathElement) => {
@@ -80,10 +75,12 @@ export function SimplePortfolio() {
         <h2 id="projects-heading">Projects</h2>
         <div className="simple-grid simple-grid--projects">
           {PROJECT_NOTES.map((project) => (
-            <article className="simple-card" key={project.id}>
-              <Image src={project.detailImageSrc} alt="" width={720} height={380} />
-              <p className="simple-meta">{project.resumeDate}</p>
+            <article className="simple-card simple-card--project" key={project.id}>
+              <ProjectVisual project={project} />
+              {project.resumeDate && <p className="simple-meta">{project.resumeDate}</p>}
               <h3>{project.title}</h3><p>{project.detail}</p>
+              {project.resumeMeta && <p className="simple-meta">{project.resumeMeta}</p>}
+              <ProjectLinks project={project} />
               {project.bullets?.length ? <ul>{project.bullets.map((bullet) => <li key={bullet}>{bullet}</li>)}</ul> : null}
               <details><summary>Personal Relevance</summary><p>{project.whyItMattered}</p></details>
             </article>
@@ -140,31 +137,12 @@ export function SimplePortfolio() {
       </section>
 
       {selectedState && (
-        <article
-          className="note-detail anim-enter"
-          aria-live="polite"
-          onClick={() => setSelectedStateId(null)}
-          role="presentation"
-          onKeyDown={(event) => {
-            if (event.key === "Escape") setSelectedStateId(null);
-            if (event.key === "Tab") {
-              event.preventDefault();
-              stateDialogRef.current?.focus();
-            }
-          }}
-        >
-          <div
-            className="detail-content-card project-detail-card state-detail-card anim-enter"
-            ref={stateDialogRef}
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="simple-state-title"
-            tabIndex={-1}
-          >
-            <StateDetailCard story={selectedState} titleId="simple-state-title" />
-          </div>
-        </article>
+        <StateDetailCard
+          key={selectedState.id}
+          story={selectedState}
+          titleId="simple-state-title"
+          onClose={() => setSelectedStateId(null)}
+        />
       )}
 
       <footer><h2>Let’s connect.</h2><p><a className="simple-resume" href="/Ben%20Goulet%20-%20Software%20Engineer%20(1).pdf">View official resume <span aria-hidden="true">↗</span></a></p><p><a href="mailto:bengoulet02@gmail.com">bengoulet02@gmail.com</a></p></footer>

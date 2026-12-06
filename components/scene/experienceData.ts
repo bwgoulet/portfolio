@@ -25,14 +25,7 @@ export const EXPERIENCE_ENTRIES: ExperienceEntry[] = [
     ],
     placeholderImageSrc: "/experience/3cinstitute_logo.jpg",
     detailImageSrc: "/experience/3cdetails.png",
-    whyItMattered: [
-      "This was my first real SWE opportunity - many of the foundational skills I have today were formed through my experience at 3C.",
-      "My first technical project was this library of e-games built in Godot for children in various US schools.",
-      "It was a great introdution to the world of SWE; I got to work with a diverse group of professionals and it felt like my work was making a real impact.",
-      "The summer after my work on Emotion Explorer (the e-game library), I worked on a monitoring app for all of the operations at 3C.",
-      "This involved regular health checks on all our sites, easy access to all our projects in one place, and other internal tools to help our team speed up their workflow.",
-      "Later, I also worked as a QA engineer once I was familiar with our clients and projects. I loved working at 3C, it was such a formative time in my career!"
-    ].join(" "),
+    whyItMattered: `3C was my first software engineering job, and it’s where I picked up many of the skills I still use today. My first technical project was Emotion Explorer, a library of games I helped build in Godot for kids in schools across the U.S. I got to work with developers, artists, and psychologists, and it felt like the work I was doing mattered. The following summer, I built an internal app that let our team check the health of our sites and access all our projects in one place. Once I knew the clients and projects better, I also worked in QA. I loved working at 3C, it was such a formative time in my career!`,
   },
   {
     id: "unc-cs",
@@ -47,13 +40,7 @@ export const EXPERIENCE_ENTRIES: ExperienceEntry[] = [
     ],
     placeholderImageSrc: "/experience/csxl.png",
     detailImageSrc: "/experience/csxl.png",
-    whyItMattered: [
-      "This project was part of a Software Engineering internship course I took while doing my undergrad at UNC.",
-      "During my time at UNC, the CS program there had this site called the CSXL.",
-      "It was this massive collaborative project that spanned coworking spaces, events, and community hubs for our CS program.",
-      "I was responsible for building our new TA application (full-stack, a first for me at this point), and I absolutely loved it.",
-      "This was one of the largest teams I've had the pleasure to work with, and I have fond memories of coworking with my friend Aziz... good times!"
-    ].join(" "),
+    whyItMattered: `I worked on the CSXL through a software engineering internship course I took as an undergrad at UNC. The CSXL was a big collaborative project that connected our computer science community with coworking spaces, events, and other ways to get involved. I was responsible for building the new teaching assistant application. It was my first time building a feature across the full stack, and I loved it. It was also one of the largest teams I’d worked on, and I still have fond memories of working alongside my friend Aziz... good times!`,
   },
   {
     id: "kinetik",
@@ -68,12 +55,7 @@ export const EXPERIENCE_ENTRIES: ExperienceEntry[] = [
     ],
     placeholderImageSrc: "/experience/kinetik_ai_logo.jpg",
     detailImageSrc: "/experience/kinetik_ai_logo.jpg",
-    whyItMattered: [
-      "This project was a real introduction to the world of big data, leveraging that data to increase revenue for clients, and utilizing AI in the SWE workflow.",
-      "I had received this opportunity through the lovely folks in the Shuford program at UNC, our entrepreneurship program.",
-      "It was around this time that I had gotten into the startup style of development; I found that working on cutting-edge projects and wearing many hats was thrilling to me.",
-      "I learned a ton at this internship, especially with how we could use some of those earlier models to draw larger conclusions about leads through signals and data."
-    ].join(" "),
+    whyItMattered: `I found Kinetik through the folks in UNC’s Shuford entrepreneurship program. It was my first real introduction to working with large datasets, using them to help clients grow revenue, and bringing AI into my software engineering workflow. It was also around this time that I got into startup work - I liked wearing a lot of hats and working on new ideas! One of the things I found most interesting was how we could use our early models to pick out signals in the data and see what they could tell us about potential leads.`,
   },
   {
     id: "podcast-your-way",
@@ -90,22 +72,13 @@ export const EXPERIENCE_ENTRIES: ExperienceEntry[] = [
     ],
     placeholderImageSrc: "/experience/pyw-icon-logo.png",
     detailImageSrc: "/experience/pyw-bg.png",
-    whyItMattered: [
-      "This was my first job out of undergrad!",
-      "PYW was also my first time leading the technical decisions for a professional project.",
-      "When I first joined, the team was incredibly small - just the two founders and another frontend developer.",
-      "This small team allowed me to experiment and create a tasteful product from scratch.",
-      "I knew nothing about podcasts, but I was deeply involved with the product we were creating.",
-      "Having to get scrappy early in my career taught me a lot about building full-stack applications and managing hundreds of users.",
-      "It was challenging at times, but I enjoy the thrill of a good challenge!",
-      "Looking back, I'm grateful for the time I spent learning and honing my skills at PYW.",
-    ].join(" "),
+    whyItMattered: `Podcast Your Way was my first job out of college and my first time leading the technical decisions on a professional project. When I joined, it was just the two founders, another frontend developer, and me. With a team that small, I had room to experiment and build something from scratch that felt like our own. I knew next to nothing about podcasting when I started, but I got deeply involved in the product we were building. Having to get scrappy early in my career taught me a lot about building a full-stack app and supporting hundreds of users. Some days were tough, but I enjoyed the intensity and thrill of figuring things out at a high speed startup. I’m grateful I got to learn as much as I did there, and I could never go back to doing things the "other way". PYW showed me that what I truly desire in my work is agency and challenge, which can be difficult to come by.`,
   },
   {
     id: "the-nexus",
     role: "Full-Stack Software Engineer",
     company: "The Nexus",
-    date: "March 2026 - Septemeber 2026",
+    date: "March 2026 - September 2026",
     location: "Remote",
     bullets: [
       "Architected a full-stack Next.js, TypeScript, PostgreSQL, and Supabase platform that unifies registration, scheduling, live operations, standings, and statistics for competitive SSBU crew leagues.",
@@ -115,17 +88,7 @@ export const EXPERIENCE_ENTRIES: ExperienceEntry[] = [
     ],
     placeholderImageSrc: "/experience/Nexus Emerald Big.png",
     detailImageSrc: "/experience/nexus_bg.png",
-    whyItMattered: [
-      "My most recent project.",
-      "The Smash community has been a large part of my life, so when a friend in the scene came to me with this contract request, I knew it was the perfect opportunity.",
-      "My contract had ended a few weeks prior with PYW, so I was eager to get back to building.",
-      "'What better way to spend the summer?', I thought!",
-      "Working on The Nexus was a joy - it's a rare privlege to build something for your community as your job.",
-      "It was such a refreshing project, and I'm so glad I chose to take this contract.",
-      "However, my time with The Nexus recently came to an end.",
-      "With the project fully developed and the first 10+ schools enrolled, I'm now looking for my next opportunity!",
-      "If you've read this far and think I'd be a good fit for your project and team, let's chat :)"
-    ].join(" "),
+    whyItMattered: `The Nexus was my most recent project. Smash has been a big part of my life, so when a friend from the scene asked if I’d build a collegiate league platform, it felt like the perfect opportunity. My contract with Podcast Your Way had ended a few weeks earlier, and I was eager to get back to building. I remember thinking, “What better way to spend the summer?” Working on The Nexus was a joy. It’s a rare privilege to build something for your own community as your job, and I’m glad I took the contract. By the time it ended, the platform was built and 10+ schools had signed up for the first season. I’m looking for my next opportunity now. If you’ve read this far and think I’d be a good fit for your team, let’s chat!`,
   },
 ];
 

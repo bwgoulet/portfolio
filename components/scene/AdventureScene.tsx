@@ -22,27 +22,30 @@ import {
 import type { Group } from "three";
 import { PerspectiveCamera, Vector3 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import introImage from "@/public/introimage.jpg";
-import { Billboard } from "./Billboard";
+import { Billboard, type BillboardNoteOrigin, type BillboardNotesHandle } from "./Billboard";
 import { Cabin } from "./Cabin";
 import { CameraRig } from "./CameraRig";
 import { LightingAtmosphere } from "./LightingAtmosphere";
 import { LowPolyEnvironment } from "./LowPolyEnvironment";
 import { InteractionState, InteractiveTarget } from "./types";
 import { CABIN_INTERIOR_ARTWORKS, GALLERY_PHOTOS } from "./cabinAssets";
-import { PROJECT_NOTE_RECORD } from "./projectNotes";
-import { EXPERIENCE_RECORD } from "./experienceData";
+import { PROJECT_NOTES, PROJECT_NOTE_RECORD } from "./projectNotes";
+import { ProjectSheet } from "./ProjectSheet";
+import { EXPERIENCE_ENTRIES, EXPERIENCE_RECORD } from "./experienceData";
+import { ExperienceRoleSheet } from "./ExperienceRoleSheet";
+import type { ExperiencePatchOrigin, ExperiencePatchesHandle } from "./experiencePatch";
 import { STATE_STORIES } from "./stateEntries";
 import { StateDetailCard } from "./StateDetailCard";
 import {
   CAMERA_PRESETS,
   FocusTarget,
-  MOTION_TIERS,
   SCENE_QUALITY_PRESETS,
   type SceneQualityTier,
 } from "@/config/sceneConfig";
 import { IntroductionLandmark } from "./IntroductionLandmark";
-import { INTRODUCTION_PARAGRAPHS } from "./introductionData";
+import { IntroductionSpread } from "./IntroductionSpread";
+import { INTRODUCTION_CONTACT } from "./introductionData";
+import type { IntroductionHandle, IntroductionOrigin } from "./introductionPresentation";
 
 const loadCabinInterior = () => import("./CabinInterior");
 const CabinInterior = dynamic(
@@ -352,9 +355,19 @@ export function AdventureScene({
   onExperienceFailure,
 }: AdventureSceneProps = {}) {
   const billboardRef = useRef<Group>(null);
+  const billboardNotesRef = useRef<BillboardNotesHandle>(null);
+  const projectsTriggerRef = useRef<HTMLButtonElement>(null);
+  const projectControlsRef = useRef<Record<string, HTMLButtonElement | null>>({});
   const cabinRef = useRef<Group>(null);
   const tabletsRef = useRef<Group>(null);
+  const experiencePatchesRef = useRef<ExperiencePatchesHandle>(null);
+  const experienceTriggerRef = useRef<HTMLButtonElement>(null);
+  const experienceControlsRef = useRef<Record<string, HTMLButtonElement | null>>({});
   const introductionRef = useRef<Group>(null);
+  const introductionHandleRef = useRef<IntroductionHandle>(null);
+  const introductionTriggerRef = useRef<HTMLButtonElement>(null);
+  const readIntroductionRef = useRef<HTMLButtonElement>(null);
+  const resumeTriggerRef = useRef<HTMLButtonElement>(null);
   const chasing50SignRef = useRef<Group>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const lastTriggerRef = useRef<HTMLElement | SVGElement | null>(null);
@@ -365,24 +378,27 @@ export function AdventureScene({
   const [interactionState, setInteractionState] =
     useState<InteractionState>("idleOverview");
   const [focusTarget, setFocusTarget] = useState<FocusTarget>("overview");
-  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
-  const [selectedExperienceId, setSelectedExperienceId] = useState<
-    string | null
-  >(null);
+  const [projectSelection, setProjectSelection] = useState<{
+    id: string;
+    origin: BillboardNoteOrigin | null;
+    closing: boolean;
+  } | null>(null);
+  const [experienceSelection, setExperienceSelection] = useState<{
+    id: string;
+    origin: ExperiencePatchOrigin | null;
+    closing: boolean;
+  } | null>(null);
   const [selectedGalleryPhotoId, setSelectedGalleryPhotoId] = useState<
     string | null
   >(null);
   const [selectedStateId, setSelectedStateId] = useState<string | null>(null);
-  const [closingNoteId, setClosingNoteId] = useState<string | null>(null);
-  const [closingExperienceId, setClosingExperienceId] = useState<string | null>(
-    null,
-  );
-  const [isIntroductionDialogOpen, setIsIntroductionDialogOpen] =
-    useState(false);
+  const [introductionDialog, setIntroductionDialog] = useState<
+    { kind: "introduction"; origin: IntroductionOrigin | null } | { kind: "resume" } | null
+  >(null);
   const [isIntroductionCloseupHovered, setIsIntroductionCloseupHovered] =
     useState(false);
   const [isKeyCardHovered, setIsKeyCardHovered] = useState(false);
-  const [isResumeDialogOpen, setIsResumeDialogOpen] = useState(false);
+  const [isKeyCardFocused, setIsKeyCardFocused] = useState(false);
   const [isChasing50DialogOpen, setIsChasing50DialogOpen] = useState(false);
   const [isChasing50CloseupHovered, setIsChasing50CloseupHovered] =
     useState(false);
@@ -482,12 +498,11 @@ export function AdventureScene({
 
   const isTransitioning = interactionState === "transitioning";
   const isDetailDialogOpen =
-    selectedNoteId !== null ||
-    selectedExperienceId !== null ||
+    projectSelection !== null ||
+    experienceSelection !== null ||
     selectedGalleryPhotoId !== null ||
     selectedStateId !== null ||
-    isIntroductionDialogOpen ||
-    isResumeDialogOpen ||
+    introductionDialog !== null ||
     isChasing50DialogOpen;
   const isOverviewState =
     interactionState === "idleOverview" ||
@@ -496,6 +511,8 @@ export function AdventureScene({
     interactionState === "hoverTablets" ||
     interactionState === "hoverIntroduction" ||
     interactionState === "hoverChasing50";
+  const canApproachLandmark = isOverviewState && !isFreeModeEnabled && !isDetailDialogOpen;
+  const canUseIntroductionActions = interactionState === "introductionCloseup" && !isFreeModeEnabled && !isDetailDialogOpen;
   const canToggleFreeMode =
     !isDetailDialogOpen &&
     !isTransitioning &&
@@ -510,12 +527,8 @@ export function AdventureScene({
   const canDismissSceneSelection =
     canDismissViaBackgroundClick && !isDetailDialogOpen && !isTransitioning;
 
-  const activeNoteId = selectedNoteId ?? closingNoteId;
-  const activeExperienceId = selectedExperienceId ?? closingExperienceId;
-  const selectedNote = activeNoteId ? PROJECT_NOTE_RECORD[activeNoteId] : null;
-  const selectedExperience = activeExperienceId
-    ? EXPERIENCE_RECORD[activeExperienceId]
-    : null;
+  const selectedNote = projectSelection ? PROJECT_NOTE_RECORD[projectSelection.id] : null;
+  const selectedExperience = experienceSelection ? EXPERIENCE_RECORD[experienceSelection.id] : null;
   const selectedGalleryPhoto = selectedGalleryPhotoId
     ? ([...GALLERY_PHOTOS, ...CABIN_INTERIOR_ARTWORKS].find(
         (photo) => photo.id === selectedGalleryPhotoId,
@@ -550,42 +563,55 @@ export function AdventureScene({
     }
   }, [onExperienceFailure, sceneAssetErrors]);
 
+  const selectProject = useCallback((noteId: string) => {
+    if (projectSelection || interactionState !== "billboardCloseup") return;
+    const origin = billboardNotesRef.current?.capture(noteId) ?? null;
+    lastTriggerRef.current = projectControlsRef.current[noteId] ?? projectsTriggerRef.current;
+    setProjectSelection((current) => current ?? { id: noteId, origin, closing: false });
+  }, [interactionState, projectSelection]);
+
   const closeNoteDetail = useCallback(() => {
-    if (!selectedNoteId) return;
-    if (reducedMotion) {
-      setSelectedNoteId(null);
-      setClosingNoteId(null);
-      return;
-    }
-    setClosingNoteId(selectedNoteId);
-    setSelectedNoteId(null);
-    window.setTimeout(
-      () => setClosingNoteId(null),
-      MOTION_TIERS.macro.overlayFadeDuration * 1000,
-    );
-  }, [reducedMotion, selectedNoteId]);
-
-  const closeExperienceDetail = useCallback(() => {
-    if (!selectedExperienceId) return;
-    if (reducedMotion) {
-      setSelectedExperienceId(null);
-      setClosingExperienceId(null);
-      return;
-    }
-    setClosingExperienceId(selectedExperienceId);
-    setSelectedExperienceId(null);
-    window.setTimeout(
-      () => setClosingExperienceId(null),
-      MOTION_TIERS.macro.overlayFadeDuration * 1000,
-    );
-  }, [reducedMotion, selectedExperienceId]);
-
-  const closeIntroductionDialog = useCallback(() => {
-    setIsIntroductionDialogOpen(false);
+    setProjectSelection((current) => current && !current.closing ? { ...current, closing: true } : current);
   }, []);
 
-  const closeResumeDialog = useCallback(() => {
-    setIsResumeDialogOpen(false);
+  const dismissProject = useCallback(() => {
+    setProjectSelection((current) => current?.closing ? null : current);
+  }, []);
+
+  const selectExperience = useCallback((entryId: string) => {
+    if (experienceSelection || interactionState !== "tabletsCloseup") return;
+    const origin = experiencePatchesRef.current?.capture(entryId) ?? null;
+    lastTriggerRef.current = experienceControlsRef.current[entryId] ?? experienceTriggerRef.current;
+    setExperienceSelection((current) => current ?? { id: entryId, origin, closing: false });
+  }, [experienceSelection, interactionState]);
+
+  const closeExperienceDetail = useCallback(() => {
+    setExperienceSelection((current) => current && !current.closing ? { ...current, closing: true } : current);
+  }, []);
+
+  const dismissExperience = useCallback(() => {
+    setExperienceSelection((current) => current?.closing ? null : current);
+  }, []);
+
+  const openIntroduction = useCallback(() => {
+    if (!canUseIntroductionActions) return;
+    const origin = introductionHandleRef.current?.capture() ?? null;
+    lastTriggerRef.current = readIntroductionRef.current;
+    setIsKeyCardHovered(false);
+    setIsKeyCardFocused(false);
+    setIntroductionDialog((current) => current ?? { kind: "introduction", origin });
+  }, [canUseIntroductionActions]);
+
+  const openResume = useCallback(() => {
+    if (!canUseIntroductionActions) return;
+    lastTriggerRef.current = resumeTriggerRef.current;
+    setIsKeyCardHovered(false);
+    setIsKeyCardFocused(false);
+    setIntroductionDialog((current) => current ?? { kind: "resume" });
+  }, [canUseIntroductionActions]);
+
+  const closeIntroductionDialog = useCallback(() => {
+    setIntroductionDialog(null);
   }, []);
 
   const closeGalleryDetail = useCallback(() => {
@@ -801,6 +827,18 @@ export function AdventureScene({
     lastTriggerRef.current?.focus();
   }, [isDetailDialogOpen]);
 
+  useEffect(() => {
+    if (interactionState === "billboardCloseup" && document.activeElement === projectsTriggerRef.current) {
+      projectControlsRef.current[PROJECT_NOTES[0].id]?.focus({ preventScroll: true });
+    }
+    if (interactionState === "tabletsCloseup" && document.activeElement === experienceTriggerRef.current) {
+      experienceControlsRef.current[EXPERIENCE_ENTRIES[0].id]?.focus({ preventScroll: true });
+    }
+    if (interactionState === "introductionCloseup" && document.activeElement === introductionTriggerRef.current) {
+      readIntroductionRef.current?.focus({ preventScroll: true });
+    }
+  }, [interactionState]);
+
   const preloadCabin = useCallback(() => {
     void loadCabinInterior()
       .then((module) => module.preloadCabinInteriorAssets())
@@ -849,11 +887,10 @@ export function AdventureScene({
       setIsCabinInteriorRevealed(false);
       setIsCabinCameraTransitionComplete(false);
       setIsCabinDoorOpen(target === "cabin");
-      setSelectedNoteId(null);
-      setSelectedExperienceId(null);
+      setProjectSelection(null);
+      setExperienceSelection(null);
       setSelectedGalleryPhotoId(null);
-      setIsIntroductionDialogOpen(false);
-      setIsResumeDialogOpen(false);
+      setIntroductionDialog(null);
       setIsChasing50DialogOpen(false);
 
       if (target === "cabin") {
@@ -930,6 +967,7 @@ export function AdventureScene({
     if (interactionState !== "introductionCloseup") {
       setIsIntroductionCloseupHovered(false);
       setIsKeyCardHovered(false);
+      setIsKeyCardFocused(false);
     }
   }, [interactionState]);
 
@@ -949,11 +987,10 @@ export function AdventureScene({
     setIsCabinCameraTransitionComplete(false);
     setFocusTarget("overview");
     setInteractionState("transitioning");
-    setSelectedNoteId(null);
-    setSelectedExperienceId(null);
+    setProjectSelection(null);
+    setExperienceSelection(null);
     setSelectedGalleryPhotoId(null);
-    setIsIntroductionDialogOpen(false);
-    setIsResumeDialogOpen(false);
+    setIntroductionDialog(null);
     setIsChasing50DialogOpen(false);
   }, []);
 
@@ -961,8 +998,16 @@ export function AdventureScene({
     // A project detail is a nested view of the billboard. Close it before
     // navigating away from the billboard itself so each back press moves up
     // exactly one level.
-    if (selectedNoteId) {
+    if (projectSelection) {
       closeNoteDetail();
+      return;
+    }
+    if (experienceSelection) {
+      closeExperienceDetail();
+      return;
+    }
+    if (introductionDialog) {
+      closeIntroductionDialog();
       return;
     }
 
@@ -994,11 +1039,15 @@ export function AdventureScene({
     beginOverviewTransition();
   }, [
     beginOverviewTransition,
+    closeExperienceDetail,
+    closeIntroductionDialog,
     closeNoteDetail,
+    experienceSelection,
     focusTarget,
+    introductionDialog,
     isCabinExitTransitionPending,
     reducedMotion,
-    selectedNoteId,
+    projectSelection,
   ]);
 
   const handleSceneBackgroundDismiss = useCallback(() => {
@@ -1019,6 +1068,9 @@ export function AdventureScene({
 
       if (
         target.closest(".scene-canvas-shell") ||
+        target.closest(".scene-project-notes") ||
+        target.closest(".scene-experience-patches") ||
+        target.closest(".scene-introduction-actions") ||
         target.closest(".scene-back") ||
         target.closest(".scene-free-mode") ||
         target.closest(".note-detail")
@@ -1272,16 +1324,16 @@ export function AdventureScene({
                   isOverviewState && !isFreeModeEnabled
                 }
                 tabletsDetailInteractiveEnabled={
-                  interactionState === "tabletsCloseup"
+                  interactionState === "tabletsCloseup" && !experienceSelection
                 }
                 tabletsHovered={interactionState === "hoverTablets"}
                 onTabletsHoverChange={(hovered) =>
                   updateHover("tablets", hovered)
                 }
                 onTabletsClick={handleFocusClick}
-                onTabletDetailSelect={(entryId) =>
-                  setSelectedExperienceId(entryId)
-                }
+                onTabletDetailSelect={selectExperience}
+                activeExperienceId={experienceSelection?.id ?? null}
+                experiencePatchesRef={experiencePatchesRef}
                 tabletsRef={tabletsRef}
                 chasing50SignRef={chasing50SignRef}
                 chasing50InteractiveEnabled={canUseChasing50Sign}
@@ -1301,17 +1353,16 @@ export function AdventureScene({
               />
               <IntroductionLandmark
                 landmarkRef={introductionRef}
+                introHandleRef={introductionHandleRef}
+                portraitLifted={introductionDialog?.kind === "introduction"}
                 interactiveEnabled={!isFreeModeEnabled && isOverviewState}
-                detailInteractiveEnabled={
-                  !isFreeModeEnabled &&
-                  interactionState === "introductionCloseup"
-                }
+                detailInteractiveEnabled={canUseIntroductionActions}
                 hoverEnabled={!isFreeModeEnabled && isOverviewState}
                 hovered={
                   interactionState === "hoverIntroduction" ||
                   isIntroductionCloseupHovered
                 }
-                keyCardHovered={isKeyCardHovered}
+                keyCardHovered={isKeyCardHovered || isKeyCardFocused}
                 onHoverChange={(hovered) => {
                   if (interactionState === "introductionCloseup") {
                     setIsIntroductionCloseupHovered(hovered);
@@ -1321,24 +1372,24 @@ export function AdventureScene({
                 }}
                 onClick={() => {
                   if (interactionState === "introductionCloseup") {
-                    setIsIntroductionDialogOpen(true);
+                    openIntroduction();
                     return;
                   }
                   handleFocusClick("introduction");
                 }}
                 onKeyCardHoverChange={setIsKeyCardHovered}
-                onKeyCardClick={() => setIsResumeDialogOpen(true)}
-                reducedMotion={reducedMotion}
+                onKeyCardClick={openResume}
               />
               <Billboard
                 billboardRef={billboardRef}
+                notesHandleRef={billboardNotesRef}
                 interactiveEnabled={isOverviewState && !isFreeModeEnabled}
                 notesInteractive={interactionState === "billboardCloseup"}
                 hovered={interactionState === "hoverBillboard"}
                 onHoverChange={(hovered) => updateHover("billboard", hovered)}
                 onClick={() => handleFocusClick("billboard")}
-                onNoteClick={(noteId) => setSelectedNoteId(noteId)}
-                detailOpen={selectedNoteId !== null || closingNoteId !== null}
+                onNoteClick={selectProject}
+                activeNoteId={projectSelection?.id ?? null}
                 hideThumbnails={cabinTransitionFadeState !== "idle"}
                 reducedMotion={reducedMotion}
               />
@@ -1375,6 +1426,56 @@ export function AdventureScene({
             </SceneErrorBoundary>
           </Canvas>
         </div>
+        {interactionState === "billboardCloseup" && (
+          <nav className="scene-project-notes" aria-label="Billboard projects" hidden={projectSelection !== null}>
+            {PROJECT_NOTES.map((project) => (
+              <button
+                key={project.id}
+                ref={(control) => { projectControlsRef.current[project.id] = control; }}
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => selectProject(project.id)}
+              >
+                {project.title}
+              </button>
+            ))}
+          </nav>
+        )}
+        {interactionState === "tabletsCloseup" && (
+          <nav className="scene-experience-patches" aria-label="Campfire roles" hidden={experienceSelection !== null}>
+            {EXPERIENCE_ENTRIES.map((entry) => (
+              <button
+                key={entry.id}
+                ref={(control) => { experienceControlsRef.current[entry.id] = control; }}
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => selectExperience(entry.id)}
+              >
+                {entry.company}
+              </button>
+            ))}
+          </nav>
+        )}
+        {interactionState === "introductionCloseup" && (
+          <nav className="scene-introduction-actions" aria-label="Backpack" hidden={!canUseIntroductionActions}>
+            <button ref={readIntroductionRef} type="button" aria-haspopup="dialog" onClick={openIntroduction}>
+              Read Introduction
+            </button>
+            <button
+              ref={resumeTriggerRef}
+              type="button"
+              aria-haspopup="dialog"
+              data-tag-highlight={isKeyCardHovered || isKeyCardFocused || undefined}
+              onFocus={(event) => setIsKeyCardFocused(event.currentTarget.matches(":focus-visible"))}
+              onBlur={() => setIsKeyCardFocused(false)}
+              onPointerEnter={() => setIsKeyCardHovered(true)}
+              onPointerLeave={() => setIsKeyCardHovered(false)}
+              onClick={openResume}
+            >
+              Resume &amp; contact
+            </button>
+          </nav>
+        )}
       </div>
 
       <header
@@ -1386,6 +1487,51 @@ export function AdventureScene({
         <h1>Ben Goulet</h1>
         <p>an interactive portfolio</p>
       </header>
+
+      {isInitialSceneReady && (
+        <button
+          type="button"
+          className="skip-link"
+          ref={projectsTriggerRef}
+          tabIndex={canApproachLandmark ? 0 : -1}
+          aria-disabled={!canApproachLandmark}
+          onClick={() => {
+            if (canApproachLandmark) handleFocusClick("billboard");
+          }}
+        >
+          Projects
+        </button>
+      )}
+
+      {isInitialSceneReady && (
+        <button
+          type="button"
+          className="skip-link"
+          ref={experienceTriggerRef}
+          tabIndex={canApproachLandmark ? 0 : -1}
+          aria-disabled={!canApproachLandmark}
+          onClick={() => {
+            if (canApproachLandmark) handleFocusClick("tablets");
+          }}
+        >
+          Experience
+        </button>
+      )}
+
+      {isInitialSceneReady && (
+        <button
+          type="button"
+          className="skip-link"
+          ref={introductionTriggerRef}
+          tabIndex={canApproachLandmark ? 0 : -1}
+          aria-disabled={!canApproachLandmark}
+          onClick={() => {
+            if (canApproachLandmark) handleFocusClick("introduction");
+          }}
+        >
+          Introduction
+        </button>
+      )}
 
       {isInitialSceneReady && (
         <button
@@ -1413,205 +1559,70 @@ export function AdventureScene({
         </button>
       )}
 
-      {interactionState === "billboardCloseup" && selectedNote && (
-        <article
-          className={`note-detail ${detailCardStateClass(
-            Boolean(closingNoteId),
-          )}`}
-          aria-live="polite"
-          onClick={closeNoteDetail}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              closeNoteDetail();
-            }
-          }}
-        >
-          <div
-            className={`note-detail-card detail-content-card project-detail-card ${detailCardStateClass(
-              Boolean(closingNoteId),
-            )}`}
-            ref={modalRef}
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={noteTitleId}
-            tabIndex={-1}
-          >
-            <Image
-              src={selectedNote.detailImageSrc}
-              alt={`${selectedNote.title} thumbnail`}
-              width={720}
-              height={380}
-            />
-            <h2 id={noteTitleId}>{selectedNote.title}</h2>
-            <p className="detail-summary">{selectedNote.detail}</p>
-            {selectedNote.resumeMeta && (
-              <p className="detail-meta">{selectedNote.resumeMeta}</p>
-            )}
-            {selectedNote.resumeDate && (
-              <p className="detail-meta">{selectedNote.resumeDate}</p>
-            )}
-            {selectedNote.bullets && selectedNote.bullets.length > 0 && (
-              <ul>
-                {selectedNote.bullets.map((bullet) => (
-                  <li key={bullet}>{bullet}</li>
-                ))}
-              </ul>
-            )}
-            <hr className="detail-divider" aria-hidden="true" />
-            <section className="detail-impact">
-              <h3>Personal Relevance</h3>
-              <p>{selectedNote.whyItMattered}</p>
-            </section>
-          </div>
-        </article>
+      {interactionState === "billboardCloseup" && projectSelection && selectedNote && (
+        <ProjectSheet
+          key={selectedNote.id}
+          project={selectedNote}
+          origin={projectSelection.origin}
+          titleId={noteTitleId}
+          closing={projectSelection.closing}
+          reducedMotion={reducedMotion}
+          onClose={closeNoteDetail}
+          onDismiss={dismissProject}
+        />
       )}
 
       {selectedState && (
-        <article
-          className={`note-detail ${detailCardStateClass(false)}`}
-          aria-live="polite"
-          onClick={() => setSelectedStateId(null)}
-          role="presentation"
-          onKeyDown={(event) => {
-            if (event.key === "Escape") setSelectedStateId(null);
-          }}
-        >
-          <div
-            className={`detail-content-card project-detail-card state-detail-card ${detailCardStateClass(false)}`}
-            ref={modalRef}
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={stateTitleId}
-            tabIndex={-1}
-          >
-            <StateDetailCard story={selectedState} titleId={stateTitleId} />
-          </div>
-        </article>
+        <StateDetailCard
+          key={selectedState.id}
+          story={selectedState}
+          titleId={stateTitleId}
+          onClose={() => setSelectedStateId(null)}
+          motionClass={detailCardStateClass(false)}
+        />
       )}
 
-      {interactionState === "tabletsCloseup" && selectedExperience && (
-        <article
-          className={`note-detail ${detailCardStateClass(
-            Boolean(closingExperienceId),
-          )}`}
-          aria-live="polite"
-          onClick={closeExperienceDetail}
-          role="button"
-          tabIndex={0}
+      {interactionState === "tabletsCloseup" && experienceSelection && selectedExperience && (
+        <ExperienceRoleSheet
+          key={selectedExperience.id}
+          entry={selectedExperience}
+          origin={experienceSelection.origin}
+          titleId={experienceTitleId}
+          closing={experienceSelection.closing}
+          reducedMotion={reducedMotion}
+          onClose={closeExperienceDetail}
+          onDismiss={dismissExperience}
+        />
+      )}
+
+      {introductionDialog?.kind === "introduction" && (
+        <IntroductionSpread origin={introductionDialog.origin} reducedMotion={reducedMotion} onClose={closeIntroductionDialog} />
+      )}
+
+      {introductionDialog?.kind === "resume" && (
+        <div
+          className={`note-detail resume-contact-overlay ${detailCardStateClass(false)}`}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closeIntroductionDialog();
+          }}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.preventDefault();
-              closeExperienceDetail();
-            }
-          }}
-        >
-          <div
-            className={`detail-content-card experience-detail-card ${detailCardStateClass(
-              Boolean(closingExperienceId),
-            )}`}
-            ref={modalRef}
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={experienceTitleId}
-            tabIndex={-1}
-          >
-            <Image
-              src={selectedExperience.detailImageSrc}
-              alt={`${selectedExperience.company} thumbnail`}
-              width={720}
-              height={380}
-            />
-            <h2 id={experienceTitleId}>{selectedExperience.role}</h2>
-            <p className="detail-meta">{selectedExperience.company}</p>
-            <p className="detail-meta">{selectedExperience.date}</p>
-            <p className="detail-meta">{selectedExperience.location}</p>
-            <ul>
-              {selectedExperience.bullets.map((bullet) => (
-                <li key={bullet}>{bullet}</li>
-              ))}
-            </ul>
-            <hr className="detail-divider" aria-hidden="true" />
-            <section className="detail-impact">
-              <h3>Personal Relevance</h3>
-              <p>{selectedExperience.whyItMattered}</p>
-            </section>
-          </div>
-        </article>
-      )}
-
-      {interactionState === "introductionCloseup" &&
-        isIntroductionDialogOpen && (
-          <article
-            className={`note-detail ${detailCardStateClass(false)}`}
-            aria-live="polite"
-            onClick={closeIntroductionDialog}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                closeIntroductionDialog();
-              }
-            }}
-          >
-            <div
-              className={`detail-content-card introduction-detail-card ${detailCardStateClass(
-                false,
-              )}`}
-              ref={modalRef}
-              onClick={(event) => event.stopPropagation()}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="introduction-title"
-              tabIndex={-1}
-            >
-              <div className="introduction-detail-layout">
-                <Image
-                  src={introImage}
-                  alt="Introduction thumbnail"
-                  width={520}
-                  height={460}
-                />
-                <section className="introduction-detail-copy">
-                  <h2 id="introduction-title">Introduction</h2>
-                  {INTRODUCTION_PARAGRAPHS.map((paragraph) => (
-                    <p key={paragraph}>{paragraph}</p>
-                  ))}
-                </section>
-              </div>
-            </div>
-          </article>
-        )}
-
-      {isResumeDialogOpen && (
-        <article
-          className={`note-detail ${detailCardStateClass(false)}`}
-          aria-live="polite"
-          onClick={closeResumeDialog}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              closeResumeDialog();
+              if (!event.repeat) closeIntroductionDialog();
             }
           }}
         >
           <div
             className={`detail-content-card introduction-detail-card resume-contact-card ${detailCardStateClass(false)}`}
             ref={modalRef}
-            onClick={(event) => event.stopPropagation()}
             role="dialog"
             aria-modal="true"
             aria-labelledby="resume-contact-title"
             tabIndex={-1}
           >
+            <button className="detail-close resume-contact-close" type="button" onClick={closeIntroductionDialog}>
+              Close <span aria-hidden="true">×</span>
+            </button>
             <p className="resume-contact-eyebrow">Resume &amp; contact</p>
             <h2 id="resume-contact-title">Let&apos;s connect.</h2>
             <p className="resume-contact-intro">
@@ -1620,17 +1631,17 @@ export function AdventureScene({
               projects.
             </p>
             <div className="resume-contact-actions">
-              <a href="mailto:bengoulet02@gmail.com">
+              <a href={`mailto:${INTRODUCTION_CONTACT.email}`}>
                 <span>Email</span>
-                <strong>bengoulet02@gmail.com</strong>
+                <strong>{INTRODUCTION_CONTACT.email}</strong>
               </a>
-              <a href="tel:+19197709551">
+              <a href={INTRODUCTION_CONTACT.phoneHref}>
                 <span>Phone</span>
-                <strong>(919) 770-9551</strong>
+                <strong>{INTRODUCTION_CONTACT.phone}</strong>
               </a>
-                            <a
+              <a
                 className="resume-primary-action"
-                href="/Ben%20Goulet%20-%20Software%20Engineer%20(1).pdf"
+                href={INTRODUCTION_CONTACT.resumeHref}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -1638,7 +1649,7 @@ export function AdventureScene({
               </a>
             </div>
           </div>
-        </article>
+        </div>
       )}
 
       {interactionState === "chasing50Closeup" && isChasing50DialogOpen && (
@@ -1876,9 +1887,10 @@ export function AdventureScene({
           <button
             className="scene-back"
             aria-label={
-              selectedNoteId
+              projectSelection
                 ? "Return to project billboard"
-                : "Return to overview"
+                : experienceSelection ? "Return to campfire"
+                  : introductionDialog ? "Return to backpack" : "Return to overview"
             }
             onClick={handleBackNavigation}
           >

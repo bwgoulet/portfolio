@@ -10,18 +10,23 @@ import {
 import { VISUAL_TOKENS } from "@/config/visualTokens";
 import { Clone, useGLTF, useTexture } from "@react-three/drei";
 import type { RefObject } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import {
-  ClampToEdgeWrapping,
-  LinearMipmapLinearFilter,
   RepeatWrapping,
   SRGBColorSpace,
 } from "three";
 import type { Group } from "three";
 import type { InteractiveTarget } from "./types";
 import { EXPERIENCE_ENTRIES } from "./experienceData";
+import {
+  createExperiencePatch,
+  EXPERIENCE_PATCH_HEIGHT,
+  EXPERIENCE_PATCH_WIDTH,
+  projectExperiencePatch,
+  type ExperiencePatchesHandle,
+} from "./experiencePatch";
 import {
   CLEARING_PINES,
   FOREST_FLOOR_CENTER_Z,
@@ -38,14 +43,6 @@ import { createBridgeGeometry, createTrailSignGeometry, TRAIL_SIGN_FACE_Z, TRAIL
 import { UnitedStatesMap } from "./UnitedStatesMap";
 
 const environmentPalette = VISUAL_TOKENS.scene.environment;
-const STUMP_LOGO_TINTS: Partial<
-  Record<string, { idle: THREE.ColorRepresentation; hover: THREE.ColorRepresentation }>
-> = {
-  "unc-cs": {
-    idle: "#1f3b63",
-    hover: "#2f5d9c",
-  },
-};
 const setInteractiveCursor = (isPointer: boolean) => {
   document.body.style.cursor = isPointer ? "pointer" : "auto";
 };
@@ -150,30 +147,61 @@ function Tree({
   );
 }
 
-type StoneTabletsProps = {
+type CampfireExperienceProps = {
   interactiveEnabled: boolean;
   detailInteractiveEnabled: boolean;
   hovered: boolean;
   onHoverChange: (hovered: boolean) => void;
   onClick: (target: InteractiveTarget) => void;
   onDetailSelect: (entryId: string) => void;
+  activeEntryId: string | null;
+  patchesRef: RefObject<ExperiencePatchesHandle | null>;
 };
 
-function StoneTablets({
+function CampfireExperience({
   interactiveEnabled,
   detailInteractiveEnabled,
   hovered,
   onHoverChange,
   onClick,
   onDetailSelect,
-}: StoneTabletsProps) {
-  const [hoveredTabletId, setHoveredTabletId] = useState<string | null>(null);
+  activeEntryId,
+  patchesRef,
+}: CampfireExperienceProps) {
+  const [hoveredPatchId, setHoveredPatchId] = useState<string | null>(null);
+  const patchMeshes = useRef<Record<string, THREE.Mesh | null>>({});
   const bonfireGltf = useGLTF("/models/Bonfire.glb");
   const treeStumpGltf = useGLTF("/models/Tree stump.glb");
-  const tabletTextures = useTexture(
+  const logoTextures = useTexture(
     EXPERIENCE_ENTRIES.map((entry) => entry.placeholderImageSrc)
   );
+  const camera = useThree((state) => state.camera);
   const gl = useThree((state) => state.gl);
+  const patches = useMemo(() => logoTextures.map((logo, index) => {
+    const patch = createExperiencePatch(logo.image as HTMLImageElement, EXPERIENCE_ENTRIES[index].id);
+    patch.texture.anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
+    return patch;
+  }), [gl, logoTextures]);
+  useEffect(() => () => patches.forEach(({ texture }) => texture.dispose()), [patches]);
+
+  useImperativeHandle(patchesRef, () => ({
+    capture(entryId) {
+      const mesh = patchMeshes.current[entryId];
+      const patch = patches[EXPERIENCE_ENTRIES.findIndex((entry) => entry.id === entryId)];
+      if (!detailInteractiveEnabled || !mesh || !patch) return null;
+
+      const getAnchor = () => projectExperiencePatch(mesh, camera, gl.domElement);
+      const initialAnchor = getAnchor();
+      setHoveredPatchId(null);
+      setInteractiveCursor(false);
+      return {
+        artwork: patch.artwork,
+        initialAnchor,
+        getAnchor,
+        setLifted(lifted) { mesh.visible = !lifted; },
+      };
+    },
+  }), [camera, detailInteractiveEnabled, gl, patches]);
 
   const bonfireModel = useMemo(() => {
     const bonfireScene = bonfireGltf.scene.clone(true);
@@ -226,37 +254,12 @@ function StoneTablets({
     []
   );
 
-  const tabletImageDimensions = useMemo(
-    () =>
-      tabletTextures.map((texture) => {
-        const image = texture.image as
-          | { width?: number; height?: number }
-          | undefined;
-        const width = image?.width ?? 1;
-        const height = image?.height ?? 1;
-        return { width, height };
-      }),
-    [tabletTextures]
-  );
-
-  useEffect(() => {
-    const maxAnisotropy = gl.capabilities.getMaxAnisotropy();
-    tabletTextures.forEach((texture) => {
-      texture.colorSpace = SRGBColorSpace;
-      texture.minFilter = LinearMipmapLinearFilter;
-      texture.anisotropy = maxAnisotropy;
-      texture.wrapS = ClampToEdgeWrapping;
-      texture.wrapT = ClampToEdgeWrapping;
-      texture.needsUpdate = true;
-    });
-  }, [gl, tabletTextures]);
-
   const isExperienceHovered =
     hovered && (interactiveEnabled || detailInteractiveEnabled);
 
   useEffect(() => {
     if (hovered) return;
-    setHoveredTabletId(null);
+    setHoveredPatchId(null);
   }, [hovered]);
 
   useEffect(() => {
@@ -310,52 +313,29 @@ function StoneTablets({
         <Clone object={bonfireModel} />
       </group>
       {stumpPositions.map((stumpPosition, index) => {
-        const entry = EXPERIENCE_ENTRIES[index % EXPERIENCE_ENTRIES.length];
-        const hasExperience = Boolean(entry);
-        const hasLogoImage = index < EXPERIENCE_ENTRIES.length;
-        const logoFrameHeight = 0.17;
-        const logoAspectRatio = hasLogoImage
-          ? tabletImageDimensions[index].width / tabletImageDimensions[index].height
-          : 1;
-        const logoFrameWidth = Math.min(0.2, logoFrameHeight * logoAspectRatio);
-        const logoPlaqueWidth = Math.min(0.24, logoFrameWidth + 0.038);
-        const logoPlaqueHeight = logoFrameHeight + 0.028;
-        // Tree stump mesh is normalized then rendered at scale 0.12, which places
-        // the visible top surface notably above the stump group's origin.
-        // Keep the thumbnail plaque anchored just above that top surface.
-        const logoY = 0.48;
-        const logoZ = 0;
-        const stumpHovered = hoveredTabletId === entry.id;
+        const entry = EXPERIENCE_ENTRIES[index];
+        const patch = patches[index];
+        const stumpHovered = hoveredPatchId === entry?.id;
         const stumpRotation = -0.6 + index * 0.42;
-        const logoHorizontalRotation = logoRotationOffsets[index] ?? 0;
-        const logoTint = STUMP_LOGO_TINTS[entry.id];
-        const logoColor = logoTint
-          ? stumpHovered
-            ? logoTint.hover
-            : logoTint.idle
-          : stumpHovered
-          ? environmentPalette.tabletImageHover
-          : environmentPalette.tabletImageIdle;
         const handleStumpPointerEnter = (event: ThreeEvent<PointerEvent>) => {
           event.stopPropagation();
-          if (!hasExperience) return;
           if (interactiveEnabled || detailInteractiveEnabled) {
-            setHoveredTabletId(entry.id);
+            setHoveredPatchId(entry?.id ?? null);
             onHoverChange(true);
             setInteractiveCursor(true);
           }
         };
         const handleStumpPointerLeave = (event: ThreeEvent<PointerEvent>) => {
-          if (!hasExperience || pointerRemainsOnTarget(event)) return;
-          setHoveredTabletId((current) => (current === entry.id ? null : current));
+          if (pointerRemainsOnTarget(event)) return;
+          setHoveredPatchId((current) => (current === entry?.id ? null : current));
           onHoverChange(false);
           setInteractiveCursor(false);
         };
         const handleStumpClick = (event: ThreeEvent<MouseEvent>) => {
           event.stopPropagation();
-          if (!hasExperience || event.delta > LANDMARK_CLICK_SLOP) return;
+          if (event.delta > LANDMARK_CLICK_SLOP) return;
           if (interactiveEnabled) onClick("tablets");
-          if (detailInteractiveEnabled) onDetailSelect(entry.id);
+          if (detailInteractiveEnabled && entry) onDetailSelect(entry.id);
         };
 
         return (
@@ -371,32 +351,23 @@ function StoneTablets({
             <group scale={0.12}>
               <Clone object={treeStumpModel} />
             </group>
-            {hasLogoImage && (
+            {entry && patch && (
               <>
                 <group
-                  position={[0, logoY, logoZ]}
-                  rotation={[0, logoHorizontalRotation, 0]}
-                  scale={1.4}
+                  position={[0, stumpHovered ? 0.55 : 0.54, 0]}
+                  rotation={[0, logoRotationOffsets[index], 0]}
                 >
-                  <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-                    <boxGeometry
-                      args={[logoPlaqueWidth, logoPlaqueHeight, 0.012]}
-                    />
-                    <meshStandardMaterial
-                      color="#ece8de"
-                      roughness={0.84}
-                      metalness={0.02}
-                    />
-                  </mesh>
-                  <mesh position={[0, 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                    <planeGeometry args={[logoFrameWidth, logoFrameHeight]} />
+                  <mesh
+                    rotation={[-Math.PI / 2 + 0.42, 0, 0]}
+                    visible={entry.id !== activeEntryId}
+                    ref={(mesh) => { patchMeshes.current[entry.id] = mesh; }}
+                  >
+                    <planeGeometry args={[EXPERIENCE_PATCH_WIDTH, EXPERIENCE_PATCH_HEIGHT]} />
                     <meshBasicMaterial
-                      map={tabletTextures[index]}
-                      color={logoColor}
-                      transparent
-                      opacity={stumpHovered ? 0.95 : 0.82}
-                      polygonOffset
-                      polygonOffsetFactor={-1}
+                      map={patch.texture}
+                      alphaTest={0.45}
+                      side={THREE.DoubleSide}
+                      toneMapped={false}
                     />
                   </mesh>
                 </group>
@@ -673,6 +644,8 @@ type LowPolyEnvironmentProps = {
   onTabletsHoverChange: (hovered: boolean) => void;
   onTabletsClick: (target: InteractiveTarget) => void;
   onTabletDetailSelect: (entryId: string) => void;
+  activeExperienceId: string | null;
+  experiencePatchesRef: RefObject<ExperiencePatchesHandle | null>;
   tabletsRef: RefObject<Group | null>;
   chasing50SignRef: RefObject<Group | null>;
   chasing50InteractiveEnabled: boolean;
@@ -693,6 +666,8 @@ export function LowPolyEnvironment({
   onTabletsHoverChange,
   onTabletsClick,
   onTabletDetailSelect,
+  activeExperienceId,
+  experiencePatchesRef,
   tabletsRef,
   chasing50SignRef,
   chasing50InteractiveEnabled,
@@ -784,13 +759,15 @@ export function LowPolyEnvironment({
       </mesh>
 
       <group ref={tabletsRef}>
-        <StoneTablets
+        <CampfireExperience
           interactiveEnabled={tabletsInteractiveEnabled}
           detailInteractiveEnabled={tabletsDetailInteractiveEnabled}
           hovered={tabletsHovered}
           onHoverChange={onTabletsHoverChange}
           onClick={onTabletsClick}
           onDetailSelect={onTabletDetailSelect}
+          activeEntryId={activeExperienceId}
+          patchesRef={experiencePatchesRef}
         />
       </group>
       {quality.decorativeEffects && <Clouds reducedMotion={reducedMotion} />}

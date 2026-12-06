@@ -8,6 +8,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { SCENE_ANCHORS } from "@/config/sceneConfig";
+import { ISLAND_BRIDGE_ENTRANCE } from "./trailGeometry";
 
 export type PinePlacement = { position: [number, number, number]; scale: number };
 
@@ -38,7 +39,7 @@ export const ISLAND_BANK = {
 };
 const CAP_RINGS = 18;
 const TERRAIN_HEIGHT = 0.25;
-const TRAIL_ENTRANCE = { x: 1.02, z: -6.7 };
+const TRAIL_CURVE_END = { x: 1.02, z: -6.7 };
 
 const EDGE = new Color("#bbdfcd");
 const OPEN_GROUND = new Color("#d8f0ed");
@@ -121,12 +122,20 @@ function sampleFloorColor(x: number, z: number, pines: PinePlacement[], color: C
   }
 
   const [startX, , startZ] = SCENE_ANCHORS.trailStart;
-  const progress = MathUtils.clamp((startZ - z) / (startZ - TRAIL_ENTRANCE.z), 0, 1);
-  const centerX = MathUtils.lerp(startX, TRAIL_ENTRANCE.x, progress)
+  const progress = MathUtils.clamp((startZ - z) / (startZ - TRAIL_CURVE_END.z), 0, 1);
+  const curveX = MathUtils.lerp(startX, TRAIL_CURVE_END.x, progress)
     + 0.65 * Math.sin(2 * Math.PI * progress) * Math.sin(Math.PI * progress);
   const halfWidth = 0.56 + 0.13 * Math.sin(z * 1.35) + 0.1 * Math.sin(z * 2.45 + 0.7);
-  const trail = (1 - MathUtils.smoothstep(Math.abs(x - centerX) + unevenness * 0.5, halfWidth * 0.49, halfWidth + 0.65))
-    * MathUtils.smoothstep(z, -7.7, -6.65)
+  const landing = ISLAND_BRIDGE_ENTRANCE;
+  const approach = 1 - MathUtils.smoothstep(z, landing.z + 0.35, landing.z + 1.65);
+  const centerX = MathUtils.lerp(curveX, landing.x, approach);
+  const landingHalfWidth = landing.width / 2;
+  const core = MathUtils.lerp(halfWidth * 0.49, landingHalfWidth * 0.8, approach);
+  const shoulder = MathUtils.lerp(halfWidth + 0.65, landingHalfWidth + 0.42, approach);
+  const distance = Math.abs(x - centerX) + unevenness * MathUtils.lerp(0.5, 0.15, approach);
+  // Keep the worn color under the first board so the vertex blend can't leave a grass seam.
+  const trail = (1 - MathUtils.smoothstep(distance, core, shoulder))
+    * MathUtils.smoothstep(z, landing.z - 1.2, landing.z - 0.6)
     * (1 - MathUtils.smoothstep(z, -2.8, -1.3));
   const [cabinX, , cabinZ] = SCENE_ANCHORS.cabin;
   const thresholdDistance = Math.hypot((x - (cabinX - 0.53)) / 1.1, (z - (cabinZ + 1.13)) / 0.89);
