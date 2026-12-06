@@ -120,6 +120,7 @@ export function ProjectSheet({
     };
     const finish = () => {
       if (closing) {
+        sheet.style.visibility = "hidden";
         origin?.setLifted(false);
         onDismiss();
       } else {

@@ -9,6 +9,8 @@ type SceneObjectButtonProps = {
   label: string;
   position: Vector3Tuple;
   enabled: boolean;
+  focusStyle?: 'label' | 'note';
+  showFocus?: boolean;
   onActivate: () => void;
   onRegister: (id: string, control: HTMLButtonElement | null) => void;
   onFocusChange?: (focused: boolean) => void;
@@ -19,6 +21,8 @@ export function SceneObjectButton({
   label,
   position,
   enabled,
+  focusStyle = 'label',
+  showFocus = true,
   onActivate,
   onRegister,
   onFocusChange,
@@ -33,8 +37,11 @@ export function SceneObjectButton({
       <button
         ref={registerControl}
         className="scene-object-button"
+        data-focus-style={focusStyle}
+        data-hide-focus={!showFocus || undefined}
         type="button"
         tabIndex={enabled ? 0 : -1}
+        aria-label={label}
         aria-haspopup="dialog"
         onClick={(event) => {
           event.stopPropagation();
@@ -43,7 +50,7 @@ export function SceneObjectButton({
         onFocus={(event) => onFocusChange?.(event.currentTarget.matches(':focus-visible'))}
         onBlur={() => onFocusChange?.(false)}
       >
-        <span>{label}</span>
+        {focusStyle === 'label' && <span aria-hidden="true">{label}</span>}
       </button>
     </Html>
   );

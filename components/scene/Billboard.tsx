@@ -3,7 +3,7 @@
 import { Html } from '@react-three/drei';
 import gsap from 'gsap';
 import Image from 'next/image';
-import { memo, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
+import { memo, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import type { RefObject } from 'react';
 import { Group, MeshStandardMaterial, Vector3, type Camera, type Mesh } from 'three';
@@ -105,6 +105,9 @@ export const Billboard = memo(function Billboard({
   const paperRefs = useRef<Record<string, Mesh | null>>({});
   const previewRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const hoveredNoteIdRef = useRef<string | null>(null);
+  const hoverPausedRef = useRef(false);
+  const pointerPositionRef = useRef<ScreenPoint | null>(null);
+  const [showKeyboardFocus, setShowKeyboardFocus] = useState(false);
   const boardMaterialRef = useRef<MeshStandardMaterial>(null);
   const frameWood = useMemo(
     () => new MeshStandardMaterial({ color: PALETTE.billboardFrame, roughness: 0.86, flatShading: true }),
@@ -112,8 +115,49 @@ export const Billboard = memo(function Billboard({
   );
   useEffect(() => () => frameWood.dispose(), [frameWood]);
 
+  useEffect(() => {
+    const handlePointerMove = ({ clientX, clientY }: PointerEvent) => {
+      const previous = pointerPositionRef.current;
+      if (previous?.x === clientX && previous.y === clientY) return;
+      pointerPositionRef.current = { x: clientX, y: clientY };
+      hoverPausedRef.current = false;
+    };
+    const handlePointerDown = ({ clientX, clientY }: PointerEvent) => {
+      pointerPositionRef.current = { x: clientX, y: clientY };
+      setShowKeyboardFocus(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!event.metaKey && !event.altKey && !event.ctrlKey) setShowKeyboardFocus(true);
+    };
+
+    window.addEventListener('pointermove', handlePointerMove, true);
+    window.addEventListener('pointerdown', handlePointerDown, true);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove, true);
+      window.removeEventListener('pointerdown', handlePointerDown, true);
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, []);
+
+  const resetNoteHover = () => {
+    // A raycast can hit the restored note before the visitor moves the pointer.
+    hoverPausedRef.current = true;
+    hoveredNoteIdRef.current = null;
+    setInteractiveCursor(false);
+    for (const note of PROJECT_NOTES) {
+      const group = noteRefs.current[note.id];
+      if (!group) continue;
+      gsap.killTweensOf(group.scale);
+      gsap.killTweensOf(group.position);
+      group.scale.setScalar(1);
+      group.position.set(...note.position);
+      group.rotation.set(0, 0, note.rotation);
+    }
+  };
+
   const startNoteHover = (noteId: string) => {
-    if (!notesInteractive || hoveredNoteIdRef.current === noteId) return;
+    if (!notesInteractive || hoverPausedRef.current || hoveredNoteIdRef.current === noteId) return;
     hoveredNoteIdRef.current = noteId;
     setInteractiveCursor(true);
     const note = PROJECT_NOTES.find((entry) => entry.id === noteId);
@@ -155,12 +199,12 @@ export const Billboard = memo(function Billboard({
         height: image.offsetHeight * 3,
       } : null;
 
-      endNoteHover(noteId);
       return {
         initialAnchor,
         getAnchor,
         preview,
         setLifted(lifted) {
+          resetNoteHover();
           paper.visible = !lifted;
           if (previewElement) previewElement.style.visibility = lifted ? 'hidden' : '';
         },
@@ -298,6 +342,8 @@ export const Billboard = memo(function Billboard({
                 label={note.title}
                 position={[0, 0, paperZ]}
                 enabled={!activeNoteId}
+                focusStyle="note"
+                showFocus={showKeyboardFocus}
                 onActivate={() => onNoteClick(note.id)}
                 onRegister={onNoteControlRegister}
               />

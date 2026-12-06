@@ -702,7 +702,13 @@ main {
   opacity: 0;
 }
 
-.scene-object-button[tabindex="0"]:focus-visible {
+.scene-object-button[data-focus-style="note"] {
+  width: 2.5rem;
+  height: 1.75rem;
+  border-radius: 0.2rem;
+}
+
+.scene-object-button[tabindex="0"]:not([data-hide-focus]):is(:focus-visible, [data-focus-style="note"]:focus) {
   opacity: 1;
   outline: 2px solid #fff3d6;
   outline-offset: 2px;
