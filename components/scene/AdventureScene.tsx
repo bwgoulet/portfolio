@@ -1472,6 +1472,7 @@ export function AdventureScene({
 
       {selectedState && (
         <StateDetailCard
+          key={selectedState.id}
           story={selectedState}
           titleId={stateTitleId}
           onClose={() => setSelectedStateId(null)}

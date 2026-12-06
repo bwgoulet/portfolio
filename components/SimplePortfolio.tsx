@@ -135,6 +135,7 @@ export function SimplePortfolio() {
 
       {selectedState && (
         <StateDetailCard
+          key={selectedState.id}
           story={selectedState}
           titleId="simple-state-title"
           onClose={() => setSelectedStateId(null)}

@@ -4,6 +4,10 @@ export type StateMedia = {
   src: string;
   alt: string;
   type?: "image" | "video";
+  width?: number;
+  height?: number;
+  caption?: string;
+  journalLead?: boolean;
   thumbnailSrc?: string;
   posterSrc?: string;
 };
@@ -67,20 +71,29 @@ const STATE_CONTENT: Partial<Record<string, Partial<Omit<StateStory, "id" | "nam
     media: [
       {
         src: "/highpoints/nc/mitchell.jpg",
-        alt: "At the Mount Mitchell summit sign",
+        alt: "A forested mountain ridge near Mount Mitchell",
+        width: 1118,
+        height: 609,
       },
       {
         src: "/highpoints/nc/mitchell_summit.jpg",
-        alt: "View from the summit of Mount Mitchell",
+        alt: "At the Mount Mitchell summit sign",
+        width: 2160,
+        height: 3840,
       },
       {
         src: "/highpoints/nc/mitchell_landscape.jpg",
         alt: "Mountain landscape along the Mount Mitchell Trail",
+        width: 2880,
+        height: 2160,
+        journalLead: true,
       },
       {
         src: "/highpoints/nc/mitchell_pin.mp4",
         alt: "Mount Mitchell map pin video",
         type: "video",
+        width: 480,
+        height: 854,
       },
     ],
   },
