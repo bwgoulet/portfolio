@@ -32,13 +32,14 @@ import { InteractionState, InteractiveTarget } from "./types";
 import { CABIN_INTERIOR_ARTWORKS, GALLERY_PHOTOS } from "./cabinAssets";
 import { PROJECT_NOTES, PROJECT_NOTE_RECORD } from "./projectNotes";
 import { ProjectSheet } from "./ProjectSheet";
-import { EXPERIENCE_RECORD } from "./experienceData";
+import { EXPERIENCE_ENTRIES, EXPERIENCE_RECORD } from "./experienceData";
+import { ExperienceRoleSheet } from "./ExperienceRoleSheet";
+import type { ExperiencePatchOrigin, ExperiencePatchesHandle } from "./experiencePatch";
 import { STATE_STORIES } from "./stateEntries";
 import { StateDetailCard } from "./StateDetailCard";
 import {
   CAMERA_PRESETS,
   FocusTarget,
-  MOTION_TIERS,
   SCENE_QUALITY_PRESETS,
   type SceneQualityTier,
 } from "@/config/sceneConfig";
@@ -358,6 +359,9 @@ export function AdventureScene({
   const projectControlsRef = useRef<Record<string, HTMLButtonElement | null>>({});
   const cabinRef = useRef<Group>(null);
   const tabletsRef = useRef<Group>(null);
+  const experiencePatchesRef = useRef<ExperiencePatchesHandle>(null);
+  const experienceTriggerRef = useRef<HTMLButtonElement>(null);
+  const experienceControlsRef = useRef<Record<string, HTMLButtonElement | null>>({});
   const introductionRef = useRef<Group>(null);
   const chasing50SignRef = useRef<Group>(null);
   const modalRef = useRef<HTMLDivElement>(null);
@@ -374,16 +378,15 @@ export function AdventureScene({
     origin: BillboardNoteOrigin | null;
     closing: boolean;
   } | null>(null);
-  const [selectedExperienceId, setSelectedExperienceId] = useState<
-    string | null
-  >(null);
+  const [experienceSelection, setExperienceSelection] = useState<{
+    id: string;
+    origin: ExperiencePatchOrigin | null;
+    closing: boolean;
+  } | null>(null);
   const [selectedGalleryPhotoId, setSelectedGalleryPhotoId] = useState<
     string | null
   >(null);
   const [selectedStateId, setSelectedStateId] = useState<string | null>(null);
-  const [closingExperienceId, setClosingExperienceId] = useState<string | null>(
-    null,
-  );
   const [isIntroductionDialogOpen, setIsIntroductionDialogOpen] =
     useState(false);
   const [isIntroductionCloseupHovered, setIsIntroductionCloseupHovered] =
@@ -490,7 +493,7 @@ export function AdventureScene({
   const isTransitioning = interactionState === "transitioning";
   const isDetailDialogOpen =
     projectSelection !== null ||
-    selectedExperienceId !== null ||
+    experienceSelection !== null ||
     selectedGalleryPhotoId !== null ||
     selectedStateId !== null ||
     isIntroductionDialogOpen ||
@@ -503,7 +506,7 @@ export function AdventureScene({
     interactionState === "hoverTablets" ||
     interactionState === "hoverIntroduction" ||
     interactionState === "hoverChasing50";
-  const canApproachBillboard = isOverviewState && !isFreeModeEnabled && !isDetailDialogOpen;
+  const canApproachLandmark = isOverviewState && !isFreeModeEnabled && !isDetailDialogOpen;
   const canToggleFreeMode =
     !isDetailDialogOpen &&
     !isTransitioning &&
@@ -518,11 +521,8 @@ export function AdventureScene({
   const canDismissSceneSelection =
     canDismissViaBackgroundClick && !isDetailDialogOpen && !isTransitioning;
 
-  const activeExperienceId = selectedExperienceId ?? closingExperienceId;
   const selectedNote = projectSelection ? PROJECT_NOTE_RECORD[projectSelection.id] : null;
-  const selectedExperience = activeExperienceId
-    ? EXPERIENCE_RECORD[activeExperienceId]
-    : null;
+  const selectedExperience = experienceSelection ? EXPERIENCE_RECORD[experienceSelection.id] : null;
   const selectedGalleryPhoto = selectedGalleryPhotoId
     ? ([...GALLERY_PHOTOS, ...CABIN_INTERIOR_ARTWORKS].find(
         (photo) => photo.id === selectedGalleryPhotoId,
@@ -572,20 +572,20 @@ export function AdventureScene({
     setProjectSelection((current) => current?.closing ? null : current);
   }, []);
 
+  const selectExperience = useCallback((entryId: string) => {
+    if (experienceSelection || interactionState !== "tabletsCloseup") return;
+    const origin = experiencePatchesRef.current?.capture(entryId) ?? null;
+    lastTriggerRef.current = experienceControlsRef.current[entryId] ?? experienceTriggerRef.current;
+    setExperienceSelection((current) => current ?? { id: entryId, origin, closing: false });
+  }, [experienceSelection, interactionState]);
+
   const closeExperienceDetail = useCallback(() => {
-    if (!selectedExperienceId) return;
-    if (reducedMotion) {
-      setSelectedExperienceId(null);
-      setClosingExperienceId(null);
-      return;
-    }
-    setClosingExperienceId(selectedExperienceId);
-    setSelectedExperienceId(null);
-    window.setTimeout(
-      () => setClosingExperienceId(null),
-      MOTION_TIERS.macro.overlayFadeDuration * 1000,
-    );
-  }, [reducedMotion, selectedExperienceId]);
+    setExperienceSelection((current) => current && !current.closing ? { ...current, closing: true } : current);
+  }, []);
+
+  const dismissExperience = useCallback(() => {
+    setExperienceSelection((current) => current?.closing ? null : current);
+  }, []);
 
   const closeIntroductionDialog = useCallback(() => {
     setIsIntroductionDialogOpen(false);
@@ -812,6 +812,9 @@ export function AdventureScene({
     if (interactionState === "billboardCloseup" && document.activeElement === projectsTriggerRef.current) {
       projectControlsRef.current[PROJECT_NOTES[0].id]?.focus({ preventScroll: true });
     }
+    if (interactionState === "tabletsCloseup" && document.activeElement === experienceTriggerRef.current) {
+      experienceControlsRef.current[EXPERIENCE_ENTRIES[0].id]?.focus({ preventScroll: true });
+    }
   }, [interactionState]);
 
   const preloadCabin = useCallback(() => {
@@ -863,7 +866,7 @@ export function AdventureScene({
       setIsCabinCameraTransitionComplete(false);
       setIsCabinDoorOpen(target === "cabin");
       setProjectSelection(null);
-      setSelectedExperienceId(null);
+      setExperienceSelection(null);
       setSelectedGalleryPhotoId(null);
       setIsIntroductionDialogOpen(false);
       setIsResumeDialogOpen(false);
@@ -963,7 +966,7 @@ export function AdventureScene({
     setFocusTarget("overview");
     setInteractionState("transitioning");
     setProjectSelection(null);
-    setSelectedExperienceId(null);
+    setExperienceSelection(null);
     setSelectedGalleryPhotoId(null);
     setIsIntroductionDialogOpen(false);
     setIsResumeDialogOpen(false);
@@ -976,6 +979,10 @@ export function AdventureScene({
     // exactly one level.
     if (projectSelection) {
       closeNoteDetail();
+      return;
+    }
+    if (experienceSelection) {
+      closeExperienceDetail();
       return;
     }
 
@@ -1007,7 +1014,9 @@ export function AdventureScene({
     beginOverviewTransition();
   }, [
     beginOverviewTransition,
+    closeExperienceDetail,
     closeNoteDetail,
+    experienceSelection,
     focusTarget,
     isCabinExitTransitionPending,
     reducedMotion,
@@ -1033,6 +1042,7 @@ export function AdventureScene({
       if (
         target.closest(".scene-canvas-shell") ||
         target.closest(".scene-project-notes") ||
+        target.closest(".scene-experience-patches") ||
         target.closest(".scene-back") ||
         target.closest(".scene-free-mode") ||
         target.closest(".note-detail")
@@ -1286,16 +1296,16 @@ export function AdventureScene({
                   isOverviewState && !isFreeModeEnabled
                 }
                 tabletsDetailInteractiveEnabled={
-                  interactionState === "tabletsCloseup"
+                  interactionState === "tabletsCloseup" && !experienceSelection
                 }
                 tabletsHovered={interactionState === "hoverTablets"}
                 onTabletsHoverChange={(hovered) =>
                   updateHover("tablets", hovered)
                 }
                 onTabletsClick={handleFocusClick}
-                onTabletDetailSelect={(entryId) =>
-                  setSelectedExperienceId(entryId)
-                }
+                onTabletDetailSelect={selectExperience}
+                activeExperienceId={experienceSelection?.id ?? null}
+                experiencePatchesRef={experiencePatchesRef}
                 tabletsRef={tabletsRef}
                 chasing50SignRef={chasing50SignRef}
                 chasing50InteractiveEnabled={canUseChasing50Sign}
@@ -1405,6 +1415,21 @@ export function AdventureScene({
             ))}
           </nav>
         )}
+        {interactionState === "tabletsCloseup" && (
+          <nav className="scene-experience-patches" aria-label="Campfire roles" hidden={experienceSelection !== null}>
+            {EXPERIENCE_ENTRIES.map((entry) => (
+              <button
+                key={entry.id}
+                ref={(control) => { experienceControlsRef.current[entry.id] = control; }}
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => selectExperience(entry.id)}
+              >
+                {entry.company}
+              </button>
+            ))}
+          </nav>
+        )}
       </div>
 
       <header
@@ -1422,13 +1447,28 @@ export function AdventureScene({
           type="button"
           className="skip-link"
           ref={projectsTriggerRef}
-          tabIndex={canApproachBillboard ? 0 : -1}
-          aria-disabled={!canApproachBillboard}
+          tabIndex={canApproachLandmark ? 0 : -1}
+          aria-disabled={!canApproachLandmark}
           onClick={() => {
-            if (canApproachBillboard) handleFocusClick("billboard");
+            if (canApproachLandmark) handleFocusClick("billboard");
           }}
         >
           Projects
+        </button>
+      )}
+
+      {isInitialSceneReady && (
+        <button
+          type="button"
+          className="skip-link"
+          ref={experienceTriggerRef}
+          tabIndex={canApproachLandmark ? 0 : -1}
+          aria-disabled={!canApproachLandmark}
+          onClick={() => {
+            if (canApproachLandmark) handleFocusClick("tablets");
+          }}
+        >
+          Experience
         </button>
       )}
 
@@ -1481,55 +1521,17 @@ export function AdventureScene({
         />
       )}
 
-      {interactionState === "tabletsCloseup" && selectedExperience && (
-        <article
-          className={`note-detail ${detailCardStateClass(
-            Boolean(closingExperienceId),
-          )}`}
-          aria-live="polite"
-          onClick={closeExperienceDetail}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              closeExperienceDetail();
-            }
-          }}
-        >
-          <div
-            className={`detail-content-card experience-detail-card ${detailCardStateClass(
-              Boolean(closingExperienceId),
-            )}`}
-            ref={modalRef}
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={experienceTitleId}
-            tabIndex={-1}
-          >
-            <Image
-              src={selectedExperience.detailImageSrc}
-              alt={`${selectedExperience.company} thumbnail`}
-              width={720}
-              height={380}
-            />
-            <h2 id={experienceTitleId}>{selectedExperience.role}</h2>
-            <p className="detail-meta">{selectedExperience.company}</p>
-            <p className="detail-meta">{selectedExperience.date}</p>
-            <p className="detail-meta">{selectedExperience.location}</p>
-            <ul>
-              {selectedExperience.bullets.map((bullet) => (
-                <li key={bullet}>{bullet}</li>
-              ))}
-            </ul>
-            <hr className="detail-divider" aria-hidden="true" />
-            <section className="detail-impact">
-              <h3>Personal Relevance</h3>
-              <p>{selectedExperience.whyItMattered}</p>
-            </section>
-          </div>
-        </article>
+      {interactionState === "tabletsCloseup" && experienceSelection && selectedExperience && (
+        <ExperienceRoleSheet
+          key={selectedExperience.id}
+          entry={selectedExperience}
+          origin={experienceSelection.origin}
+          titleId={experienceTitleId}
+          closing={experienceSelection.closing}
+          reducedMotion={reducedMotion}
+          onClose={closeExperienceDetail}
+          onDismiss={dismissExperience}
+        />
       )}
 
       {interactionState === "introductionCloseup" &&
@@ -1865,7 +1867,7 @@ export function AdventureScene({
             aria-label={
               projectSelection
                 ? "Return to project billboard"
-                : "Return to overview"
+                : experienceSelection ? "Return to campfire" : "Return to overview"
             }
             onClick={handleBackNavigation}
           >
