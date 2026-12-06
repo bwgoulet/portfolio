@@ -88,7 +88,7 @@ export const EXPERIENCE_ENTRIES: ExperienceEntry[] = [
     ],
     placeholderImageSrc: "/experience/Nexus Emerald Big.png",
     detailImageSrc: "/experience/nexus_bg.png",
-    whyItMattered: `The Nexus was my most recent project. Smash has been a big part of my life, so when a friend from the scene asked if I’d build a collegiate league platform, it felt like the perfect opportunity. My contract with Podcast Your Way had ended a few weeks earlier, and I was eager to get back to building. I remember thinking, “What better way to spend the summer?” Working on The Nexus was a joy. It’s a rare privilege to build something for your own community as your job, and I’m glad I took the contract. By the time it ended, the platform was built and 10+ schools had signed up for the first season. I’m looking for my next opportunity now. If you’ve read this far and think I’d be a good fit for your team, let’s chat. :)`,
+    whyItMattered: `The Nexus was my most recent project. Smash has been a big part of my life, so when a friend from the scene asked if I’d build a collegiate league platform, it felt like the perfect opportunity. My contract with Podcast Your Way had ended a few weeks earlier, and I was eager to get back to building. I remember thinking, “What better way to spend the summer?” Working on The Nexus was a joy. It’s a rare privilege to build something for your own community as your job, and I’m glad I took the contract. By the time it ended, the platform was built and 10+ schools had signed up for the first season. I’m looking for my next opportunity now. If you’ve read this far and think I’d be a good fit for your team, let’s chat!`,
   },
 ];
 
