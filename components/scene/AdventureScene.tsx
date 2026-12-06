@@ -23,14 +23,15 @@ import type { Group } from "three";
 import { PerspectiveCamera, Vector3 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import introImage from "@/public/introimage.jpg";
-import { Billboard } from "./Billboard";
+import { Billboard, type BillboardNoteOrigin, type BillboardNotesHandle } from "./Billboard";
 import { Cabin } from "./Cabin";
 import { CameraRig } from "./CameraRig";
 import { LightingAtmosphere } from "./LightingAtmosphere";
 import { LowPolyEnvironment } from "./LowPolyEnvironment";
 import { InteractionState, InteractiveTarget } from "./types";
 import { CABIN_INTERIOR_ARTWORKS, GALLERY_PHOTOS } from "./cabinAssets";
-import { PROJECT_NOTE_RECORD } from "./projectNotes";
+import { PROJECT_NOTES, PROJECT_NOTE_RECORD } from "./projectNotes";
+import { ProjectSheet } from "./ProjectSheet";
 import { EXPERIENCE_RECORD } from "./experienceData";
 import { STATE_STORIES } from "./stateEntries";
 import { StateDetailCard } from "./StateDetailCard";
@@ -352,6 +353,9 @@ export function AdventureScene({
   onExperienceFailure,
 }: AdventureSceneProps = {}) {
   const billboardRef = useRef<Group>(null);
+  const billboardNotesRef = useRef<BillboardNotesHandle>(null);
+  const projectsTriggerRef = useRef<HTMLButtonElement>(null);
+  const projectControlsRef = useRef<Record<string, HTMLButtonElement | null>>({});
   const cabinRef = useRef<Group>(null);
   const tabletsRef = useRef<Group>(null);
   const introductionRef = useRef<Group>(null);
@@ -365,7 +369,11 @@ export function AdventureScene({
   const [interactionState, setInteractionState] =
     useState<InteractionState>("idleOverview");
   const [focusTarget, setFocusTarget] = useState<FocusTarget>("overview");
-  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
+  const [projectSelection, setProjectSelection] = useState<{
+    id: string;
+    origin: BillboardNoteOrigin | null;
+    closing: boolean;
+  } | null>(null);
   const [selectedExperienceId, setSelectedExperienceId] = useState<
     string | null
   >(null);
@@ -373,7 +381,6 @@ export function AdventureScene({
     string | null
   >(null);
   const [selectedStateId, setSelectedStateId] = useState<string | null>(null);
-  const [closingNoteId, setClosingNoteId] = useState<string | null>(null);
   const [closingExperienceId, setClosingExperienceId] = useState<string | null>(
     null,
   );
@@ -482,7 +489,7 @@ export function AdventureScene({
 
   const isTransitioning = interactionState === "transitioning";
   const isDetailDialogOpen =
-    selectedNoteId !== null ||
+    projectSelection !== null ||
     selectedExperienceId !== null ||
     selectedGalleryPhotoId !== null ||
     selectedStateId !== null ||
@@ -496,6 +503,7 @@ export function AdventureScene({
     interactionState === "hoverTablets" ||
     interactionState === "hoverIntroduction" ||
     interactionState === "hoverChasing50";
+  const canApproachBillboard = isOverviewState && !isFreeModeEnabled && !isDetailDialogOpen;
   const canToggleFreeMode =
     !isDetailDialogOpen &&
     !isTransitioning &&
@@ -510,9 +518,8 @@ export function AdventureScene({
   const canDismissSceneSelection =
     canDismissViaBackgroundClick && !isDetailDialogOpen && !isTransitioning;
 
-  const activeNoteId = selectedNoteId ?? closingNoteId;
   const activeExperienceId = selectedExperienceId ?? closingExperienceId;
-  const selectedNote = activeNoteId ? PROJECT_NOTE_RECORD[activeNoteId] : null;
+  const selectedNote = projectSelection ? PROJECT_NOTE_RECORD[projectSelection.id] : null;
   const selectedExperience = activeExperienceId
     ? EXPERIENCE_RECORD[activeExperienceId]
     : null;
@@ -550,20 +557,20 @@ export function AdventureScene({
     }
   }, [onExperienceFailure, sceneAssetErrors]);
 
+  const selectProject = useCallback((noteId: string) => {
+    if (projectSelection || interactionState !== "billboardCloseup") return;
+    const origin = billboardNotesRef.current?.capture(noteId) ?? null;
+    lastTriggerRef.current = projectControlsRef.current[noteId] ?? projectsTriggerRef.current;
+    setProjectSelection((current) => current ?? { id: noteId, origin, closing: false });
+  }, [interactionState, projectSelection]);
+
   const closeNoteDetail = useCallback(() => {
-    if (!selectedNoteId) return;
-    if (reducedMotion) {
-      setSelectedNoteId(null);
-      setClosingNoteId(null);
-      return;
-    }
-    setClosingNoteId(selectedNoteId);
-    setSelectedNoteId(null);
-    window.setTimeout(
-      () => setClosingNoteId(null),
-      MOTION_TIERS.macro.overlayFadeDuration * 1000,
-    );
-  }, [reducedMotion, selectedNoteId]);
+    setProjectSelection((current) => current && !current.closing ? { ...current, closing: true } : current);
+  }, []);
+
+  const dismissProject = useCallback(() => {
+    setProjectSelection((current) => current?.closing ? null : current);
+  }, []);
 
   const closeExperienceDetail = useCallback(() => {
     if (!selectedExperienceId) return;
@@ -801,6 +808,12 @@ export function AdventureScene({
     lastTriggerRef.current?.focus();
   }, [isDetailDialogOpen]);
 
+  useEffect(() => {
+    if (interactionState === "billboardCloseup" && document.activeElement === projectsTriggerRef.current) {
+      projectControlsRef.current[PROJECT_NOTES[0].id]?.focus({ preventScroll: true });
+    }
+  }, [interactionState]);
+
   const preloadCabin = useCallback(() => {
     void loadCabinInterior()
       .then((module) => module.preloadCabinInteriorAssets())
@@ -849,7 +862,7 @@ export function AdventureScene({
       setIsCabinInteriorRevealed(false);
       setIsCabinCameraTransitionComplete(false);
       setIsCabinDoorOpen(target === "cabin");
-      setSelectedNoteId(null);
+      setProjectSelection(null);
       setSelectedExperienceId(null);
       setSelectedGalleryPhotoId(null);
       setIsIntroductionDialogOpen(false);
@@ -949,7 +962,7 @@ export function AdventureScene({
     setIsCabinCameraTransitionComplete(false);
     setFocusTarget("overview");
     setInteractionState("transitioning");
-    setSelectedNoteId(null);
+    setProjectSelection(null);
     setSelectedExperienceId(null);
     setSelectedGalleryPhotoId(null);
     setIsIntroductionDialogOpen(false);
@@ -961,7 +974,7 @@ export function AdventureScene({
     // A project detail is a nested view of the billboard. Close it before
     // navigating away from the billboard itself so each back press moves up
     // exactly one level.
-    if (selectedNoteId) {
+    if (projectSelection) {
       closeNoteDetail();
       return;
     }
@@ -998,7 +1011,7 @@ export function AdventureScene({
     focusTarget,
     isCabinExitTransitionPending,
     reducedMotion,
-    selectedNoteId,
+    projectSelection,
   ]);
 
   const handleSceneBackgroundDismiss = useCallback(() => {
@@ -1019,6 +1032,7 @@ export function AdventureScene({
 
       if (
         target.closest(".scene-canvas-shell") ||
+        target.closest(".scene-project-notes") ||
         target.closest(".scene-back") ||
         target.closest(".scene-free-mode") ||
         target.closest(".note-detail")
@@ -1332,13 +1346,14 @@ export function AdventureScene({
               />
               <Billboard
                 billboardRef={billboardRef}
+                notesHandleRef={billboardNotesRef}
                 interactiveEnabled={isOverviewState && !isFreeModeEnabled}
                 notesInteractive={interactionState === "billboardCloseup"}
                 hovered={interactionState === "hoverBillboard"}
                 onHoverChange={(hovered) => updateHover("billboard", hovered)}
                 onClick={() => handleFocusClick("billboard")}
-                onNoteClick={(noteId) => setSelectedNoteId(noteId)}
-                detailOpen={selectedNoteId !== null || closingNoteId !== null}
+                onNoteClick={selectProject}
+                activeNoteId={projectSelection?.id ?? null}
                 hideThumbnails={cabinTransitionFadeState !== "idle"}
                 reducedMotion={reducedMotion}
               />
@@ -1375,6 +1390,21 @@ export function AdventureScene({
             </SceneErrorBoundary>
           </Canvas>
         </div>
+        {interactionState === "billboardCloseup" && (
+          <nav className="scene-project-notes" aria-label="Billboard projects" hidden={projectSelection !== null}>
+            {PROJECT_NOTES.map((project) => (
+              <button
+                key={project.id}
+                ref={(control) => { projectControlsRef.current[project.id] = control; }}
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => selectProject(project.id)}
+              >
+                {project.title}
+              </button>
+            ))}
+          </nav>
+        )}
       </div>
 
       <header
@@ -1386,6 +1416,21 @@ export function AdventureScene({
         <h1>Ben Goulet</h1>
         <p>an interactive portfolio</p>
       </header>
+
+      {isInitialSceneReady && (
+        <button
+          type="button"
+          className="skip-link"
+          ref={projectsTriggerRef}
+          tabIndex={canApproachBillboard ? 0 : -1}
+          aria-disabled={!canApproachBillboard}
+          onClick={() => {
+            if (canApproachBillboard) handleFocusClick("billboard");
+          }}
+        >
+          Projects
+        </button>
+      )}
 
       {isInitialSceneReady && (
         <button
@@ -1413,61 +1458,17 @@ export function AdventureScene({
         </button>
       )}
 
-      {interactionState === "billboardCloseup" && selectedNote && (
-        <article
-          className={`note-detail ${detailCardStateClass(
-            Boolean(closingNoteId),
-          )}`}
-          aria-live="polite"
-          onClick={closeNoteDetail}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              closeNoteDetail();
-            }
-          }}
-        >
-          <div
-            className={`note-detail-card detail-content-card project-detail-card ${detailCardStateClass(
-              Boolean(closingNoteId),
-            )}`}
-            ref={modalRef}
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={noteTitleId}
-            tabIndex={-1}
-          >
-            <Image
-              src={selectedNote.detailImageSrc}
-              alt={`${selectedNote.title} thumbnail`}
-              width={720}
-              height={380}
-            />
-            <h2 id={noteTitleId}>{selectedNote.title}</h2>
-            <p className="detail-summary">{selectedNote.detail}</p>
-            {selectedNote.resumeMeta && (
-              <p className="detail-meta">{selectedNote.resumeMeta}</p>
-            )}
-            {selectedNote.resumeDate && (
-              <p className="detail-meta">{selectedNote.resumeDate}</p>
-            )}
-            {selectedNote.bullets && selectedNote.bullets.length > 0 && (
-              <ul>
-                {selectedNote.bullets.map((bullet) => (
-                  <li key={bullet}>{bullet}</li>
-                ))}
-              </ul>
-            )}
-            <hr className="detail-divider" aria-hidden="true" />
-            <section className="detail-impact">
-              <h3>Personal Relevance</h3>
-              <p>{selectedNote.whyItMattered}</p>
-            </section>
-          </div>
-        </article>
+      {interactionState === "billboardCloseup" && projectSelection && selectedNote && (
+        <ProjectSheet
+          key={selectedNote.id}
+          project={selectedNote}
+          origin={projectSelection.origin}
+          titleId={noteTitleId}
+          closing={projectSelection.closing}
+          reducedMotion={reducedMotion}
+          onClose={closeNoteDetail}
+          onDismiss={dismissProject}
+        />
       )}
 
       {selectedState && (
@@ -1862,7 +1863,7 @@ export function AdventureScene({
           <button
             className="scene-back"
             aria-label={
-              selectedNoteId
+              projectSelection
                 ? "Return to project billboard"
                 : "Return to overview"
             }

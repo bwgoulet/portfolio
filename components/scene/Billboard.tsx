@@ -3,10 +3,10 @@
 import { Html } from '@react-three/drei';
 import gsap from 'gsap';
 import Image from 'next/image';
-import { memo, useEffect, useMemo, useRef } from 'react';
-import { useFrame, type ThreeEvent } from '@react-three/fiber';
+import { memo, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import type { RefObject } from 'react';
-import { Group, MeshStandardMaterial } from 'three';
+import { Group, MeshStandardMaterial, Vector3, type Camera, type Mesh } from 'three';
 import { MOTION_TIERS, PALETTE, SCENE_ANCHORS } from '@/config/sceneConfig';
 import { VISUAL_TOKENS } from '@/config/visualTokens';
 import { LandmarkTitle } from './LandmarkTitle';
@@ -17,6 +17,57 @@ const setInteractiveCursor = (isPointer: boolean) => {
   document.body.style.cursor = isPointer ? 'pointer' : 'auto';
 };
 
+const paperWidth = 0.38;
+const paperHeight = 0.28;
+const paperDepth = 0.014;
+const paperZ = 0.005;
+
+type ScreenPoint = { x: number; y: number };
+export type NoteAnchor = [ScreenPoint, ScreenPoint, ScreenPoint, ScreenPoint];
+
+export type BillboardNoteOrigin = {
+  initialAnchor: NoteAnchor | null;
+  getAnchor: () => NoteAnchor | null;
+  setLifted: (lifted: boolean) => void;
+  preview: { src: string; width: number; height: number } | null;
+};
+
+export type BillboardNotesHandle = {
+  capture: (noteId: string) => BillboardNoteOrigin | null;
+};
+
+function projectPaper(group: Group, camera: Camera, canvas: HTMLCanvasElement): NoteAnchor | null {
+  if (!group.parent || !canvas.isConnected || document.visibilityState === 'hidden') return null;
+  const viewport = canvas.getBoundingClientRect();
+  if (!viewport.width || !viewport.height) return null;
+
+  group.updateWorldMatrix(true, false);
+  camera.updateWorldMatrix(true, false);
+  const project = (x: number, y: number) => new Vector3(x, y, paperZ + paperDepth / 2)
+    .applyMatrix4(group.matrixWorld)
+    .project(camera);
+  const corners = [
+    project(-paperWidth / 2, paperHeight / 2),
+    project(paperWidth / 2, paperHeight / 2),
+    project(-paperWidth / 2, -paperHeight / 2),
+    project(paperWidth / 2, -paperHeight / 2),
+  ] as const;
+  if (corners.some(({ x, y, z }) => !Number.isFinite(x) || !Number.isFinite(y) || z < -1 || z > 1)) return null;
+
+  const toScreen = ({ x, y }: Vector3) => ({
+    x: viewport.left + (x + 1) * viewport.width / 2,
+    y: viewport.top + (1 - y) * viewport.height / 2,
+  });
+  const anchor: NoteAnchor = [toScreen(corners[0]), toScreen(corners[1]), toScreen(corners[2]), toScreen(corners[3])];
+  const xs = anchor.map(({ x }) => x);
+  const ys = anchor.map(({ y }) => y);
+  const left = Math.max(0, viewport.left, Math.min(...xs));
+  const right = Math.min(window.innerWidth, viewport.right, Math.max(...xs));
+  const top = Math.max(0, viewport.top, Math.min(...ys));
+  const bottom = Math.min(window.innerHeight, viewport.bottom, Math.max(...ys));
+  return right - left >= 8 && bottom - top >= 8 ? anchor : null;
+}
+
 type BillboardProps = {
   interactiveEnabled: boolean;
   hovered: boolean;
@@ -24,9 +75,10 @@ type BillboardProps = {
   onHoverChange: (hovered: boolean) => void;
   onClick: () => void;
   onNoteClick: (noteId: string) => void;
-  detailOpen: boolean;
+  activeNoteId: string | null;
   hideThumbnails: boolean;
   billboardRef: RefObject<Group | null>;
+  notesHandleRef: RefObject<BillboardNotesHandle | null>;
   reducedMotion: boolean;
 };
 
@@ -37,13 +89,18 @@ export const Billboard = memo(function Billboard({
   onHoverChange,
   onClick,
   onNoteClick,
-  detailOpen,
+  activeNoteId,
   hideThumbnails,
   billboardRef,
+  notesHandleRef,
   reducedMotion
 }: BillboardProps) {
   const billboard = VISUAL_TOKENS.scene.billboard;
+  const camera = useThree((state) => state.camera);
+  const gl = useThree((state) => state.gl);
   const noteRefs = useRef<Record<string, Group | null>>({});
+  const paperRefs = useRef<Record<string, Mesh | null>>({});
+  const previewRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const hoveredNoteIdRef = useRef<string | null>(null);
   const boardMaterialRef = useRef<MeshStandardMaterial>(null);
   const frameWood = useMemo(
@@ -77,6 +134,36 @@ export const Billboard = memo(function Billboard({
     gsap.to(group.scale, { x: 1, y: 1, z: 1, duration: MOTION_TIERS.micro.hoverPopDuration, ease: MOTION_TIERS.micro.ease });
     gsap.to(group.position, { z: note.position[2], duration: MOTION_TIERS.micro.hoverPopDuration, ease: MOTION_TIERS.micro.ease });
   };
+
+  useImperativeHandle(notesHandleRef, () => ({
+    capture(noteId) {
+      const group = noteRefs.current[noteId];
+      const paper = paperRefs.current[noteId];
+      const previewElement = previewRefs.current[noteId];
+      if (!notesInteractive || activeNoteId || !group || !paper) return null;
+
+      const getAnchor = () => projectPaper(group, camera, gl.domElement);
+      const initialAnchor = getAnchor();
+      const image = previewElement?.querySelector('img');
+      const preview = !hideThumbnails && image?.complete && image.naturalWidth ? {
+        src: image.currentSrc || image.src,
+        // Drei displays this preview at 1.2 / 400 world units per CSS pixel.
+        width: image.offsetWidth * 3,
+        height: image.offsetHeight * 3,
+      } : null;
+
+      endNoteHover(noteId);
+      return {
+        initialAnchor,
+        getAnchor,
+        preview,
+        setLifted(lifted) {
+          paper.visible = !lifted;
+          if (previewElement) previewElement.style.visibility = lifted ? 'hidden' : '';
+        },
+      };
+    },
+  }));
 
   useFrame(({ clock }) => {
     if (!reducedMotion && boardMaterialRef.current && !hovered) {
@@ -155,15 +242,18 @@ export const Billboard = memo(function Billboard({
       {PROJECT_NOTES.map((note) => (
           <group
             key={note.id}
-            visible={!detailOpen}
             position={note.position}
             rotation={[0, 0, note.rotation]}
             ref={(group) => {
               noteRefs.current[note.id] = group;
             }}
           >
-            <mesh position={[0, 0, 0.005]}>
-              <boxGeometry args={[0.38, 0.28, 0.014]} />
+            <mesh
+              position={[0, 0, paperZ]}
+              visible={activeNoteId !== note.id}
+              ref={(paper) => { paperRefs.current[note.id] = paper; }}
+            >
+              <boxGeometry args={[paperWidth, paperHeight, paperDepth]} />
               <meshStandardMaterial
                 color={note.color}
                 emissive={notesInteractive ? billboard.noteEmissiveActive : billboard.noteEmissiveIdle}
@@ -182,7 +272,11 @@ export const Billboard = memo(function Billboard({
                 distanceFactor={1.2}
                 zIndexRange={[2, 0]}
                 pointerEvents="none"
-                style={{ opacity: hideThumbnails || detailOpen ? 0 : 1 }}
+                ref={(preview) => { previewRefs.current[note.id] = preview; }}
+                style={{
+                  opacity: hideThumbnails ? 0 : 1,
+                  visibility: activeNoteId === note.id ? 'hidden' : undefined,
+                }}
               >
               <div className="note-preview" aria-hidden>
                 <Image
@@ -195,7 +289,7 @@ export const Billboard = memo(function Billboard({
                 />
               </div>
             </Html>
-            {notesInteractive && !detailOpen && (
+            {notesInteractive && !activeNoteId && (
               <mesh
                 position={[0, 0, 0.03]}
                 onPointerMove={(event) => {
@@ -206,7 +300,6 @@ export const Billboard = memo(function Billboard({
                 onClick={(event) => {
                   event.stopPropagation();
                   if (event.delta > LANDMARK_CLICK_SLOP) return;
-                  endNoteHover(note.id);
                   onNoteClick(note.id);
                 }}
               >

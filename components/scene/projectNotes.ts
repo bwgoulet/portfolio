@@ -6,7 +6,10 @@ export type ProjectNote = {
   resumeDate?: string;
   bullets?: string[];
   imageSrc: string;
-  detailImageSrc: string;
+  detailImageSrc?: string;
+  detailImageSize?: [number, number];
+  liveUrl?: string;
+  sourceUrl?: string;
   whyItMattered: string;
   position: [number, number, number];
   rotation: number;
@@ -26,6 +29,7 @@ export const PROJECT_NOTES: ProjectNote[] = [
     ],
     imageSrc: "/projects/cloudify.png",
     detailImageSrc: "/projects/cloudify_gui.png",
+    detailImageSize: [906, 470],
     whyItMattered: [
       "One of my first ever projects, and likely the place where I first fell in love with entrepreneurship and software development as a whole.",
       "This was during my first semester of undergrad, and I had recently learned React independently to prepare for building this.",
@@ -49,6 +53,7 @@ export const PROJECT_NOTES: ProjectNote[] = [
     ],
     imageSrc: "/projects/fast_wallet.png",
     detailImageSrc: "/projects/fast_wallet_gui.png",
+    detailImageSize: [1527, 977],
     whyItMattered: [
       "I almost excluded this project, but it changed my life and undergrad experience enough that it needs at least an inclusion.",
       "Early in my 2nd semester of undergrad, a friend and teammate from earlier showed me this bot he was using to buy NFTs quickly after release.",
@@ -77,6 +82,7 @@ export const PROJECT_NOTES: ProjectNote[] = [
     ],
     imageSrc: "/projects/brevity.png",
     detailImageSrc: "/projects/brevitydetails2.png",
+    detailImageSize: [1001, 594],
     whyItMattered: [
       "After the previous year's hackathon, the team and I wanted to secure the fabled 'twopeat' and win a second year in a row.",
       "However, we knew that we would need a novel solution to a real problem to achieve that.",
@@ -103,6 +109,7 @@ export const PROJECT_NOTES: ProjectNote[] = [
     ],
     imageSrc: "/projects/bath_bg.jpg",
     detailImageSrc: "/projects/uncsmash.jpg",
+    detailImageSize: [1500, 500],
     whyItMattered: [
       "Smash has been such a large part of my life, and my time running tournaments and supporting our scene has been a highlight of my personal projects.",
       "While not a 'technical' project like the others on here, I consider my work for UNC smash to be one of the most personally relevant projects I've worked on.",
@@ -124,6 +131,8 @@ export const PROJECT_NOTES: ProjectNote[] = [
     ],
     imageSrc: "/projects/chasing-50.png",
     detailImageSrc: "/projects/portfolio.png",
+    detailImageSize: [1919, 921],
+    liveUrl: "https://bengoulet.com",
     whyItMattered: "[Coming Soon!]",
     position: [-0.14, 1.55, 0.19],
     rotation: 0.07,
@@ -142,6 +151,7 @@ export const PROJECT_NOTES: ProjectNote[] = [
     ],
     imageSrc: "/projects/pokertracker.png",
     detailImageSrc: "/projects/uncpoker.png",
+    detailImageSize: [1920, 919],
     whyItMattered: [
       "This is the latest personal project that I've grown attached to!",
       "For the last year and a half, I've played at a home game we host in Chapel Hill.",

@@ -5,6 +5,7 @@ import usa from "@svg-maps/usa";
 import { useEffect, useRef, useState } from "react";
 import { EXPERIENCE_ENTRIES } from "./scene/experienceData";
 import { PROJECT_NOTES } from "./scene/projectNotes";
+import { ProjectLinks, ProjectVisual } from "./scene/ProjectSheet";
 import { STATE_STORIES } from "./scene/stateEntries";
 import { StateDetailCard } from "./scene/StateDetailCard";
 import { INTRODUCTION_PARAGRAPHS } from "./scene/introductionData";
@@ -74,10 +75,12 @@ export function SimplePortfolio() {
         <h2 id="projects-heading">Projects</h2>
         <div className="simple-grid simple-grid--projects">
           {PROJECT_NOTES.map((project) => (
-            <article className="simple-card" key={project.id}>
-              <Image src={project.detailImageSrc} alt="" width={720} height={380} />
-              <p className="simple-meta">{project.resumeDate}</p>
+            <article className="simple-card simple-card--project" key={project.id}>
+              <ProjectVisual project={project} />
+              {project.resumeDate && <p className="simple-meta">{project.resumeDate}</p>}
               <h3>{project.title}</h3><p>{project.detail}</p>
+              {project.resumeMeta && <p className="simple-meta">{project.resumeMeta}</p>}
+              <ProjectLinks project={project} />
               {project.bullets?.length ? <ul>{project.bullets.map((bullet) => <li key={bullet}>{bullet}</li>)}</ul> : null}
               <details><summary>Personal Relevance</summary><p>{project.whyItMattered}</p></details>
             </article>
