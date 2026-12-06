@@ -186,76 +186,103 @@ function pauseOnDetach(video: HTMLVideoElement | null) {
   if (video) return () => video.pause();
 }
 
-function JournalMediaViewer({ item, titleId, onClose }: { item: StateMedia; titleId: string; onClose: () => void }) {
-  const closeRef = useRef<HTMLButtonElement>(null);
+function JournalMediaViewer({ item, captionId, onClose }: { item: StateMedia; captionId: string; onClose: () => void }) {
+  const viewerRef = useRef<HTMLDivElement>(null);
+  const backdropPressed = useRef(false);
   const [failed, setFailed] = useState(false);
   const [intrinsicRatio, setIntrinsicRatio] = useState<number>();
-  const ratio = intrinsicRatio ?? (item.width && item.height ? item.width / item.height : 16 / 9);
+  const video = isVideo(item);
+  const width = item.width ?? 1200;
+  const height = item.height ?? 800;
+  const ratio = intrinsicRatio ?? (video && (!item.width || !item.height) ? 16 / 9 : width / height);
+  const descriptionId = item.caption ? captionId : undefined;
 
   useLayoutEffect(() => {
-    closeRef.current?.focus({ preventScroll: true });
+    viewerRef.current?.focus({ preventScroll: true });
   }, []);
 
   return (
     <div
       className="note-detail state-journal-viewer"
+      style={{ "--journal-viewer-ratio": ratio } as CSSProperties}
+      ref={viewerRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={item.alt}
+      aria-describedby={descriptionId}
+      tabIndex={-1}
+      onPointerDown={(event) => {
+        backdropPressed.current = event.target === event.currentTarget;
+      }}
+      onPointerCancel={() => { backdropPressed.current = false; }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        const startedOnBackdrop = backdropPressed.current;
+        backdropPressed.current = false;
+        if (startedOnBackdrop && event.target === event.currentTarget) {
+          onClose();
+        } else if (document.activeElement === document.body) {
+          event.currentTarget.focus({ preventScroll: true });
+        }
+      }}
+      onKeyDown={(event) => {
+        if (event.defaultPrevented) return;
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.repeat) onClose();
+        } else if (event.key === "Tab" && event.shiftKey && (event.target === event.currentTarget || event.target instanceof HTMLButtonElement)) {
+          event.preventDefault();
+          (event.currentTarget.querySelector("video") ?? event.currentTarget).focus({ preventScroll: true });
+        }
       }}
     >
-      <div
-        className="detail-content-card gallery-detail-card state-journal-viewer__card"
-        data-portrait={isPortrait(item) || undefined}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onKeyDown={(event) => {
-          if (event.defaultPrevented) return;
-          if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            if (!event.repeat) onClose();
-          } else if (event.key === "Tab" && event.shiftKey && event.target === closeRef.current) {
-            event.preventDefault();
-            event.currentTarget.querySelector("video")?.focus();
-          }
-        }}
-      >
-        <button className="detail-close state-journal-viewer__close" ref={closeRef} type="button" onClick={onClose}>
-          Close <span aria-hidden="true">×</span>
-        </button>
-        <div className="state-journal-viewer__content">
-          {isVideo(item) ? (
-            failed ? <p role="status">This clip couldn’t be played.</p> : (
-              <video
-                className="state-journal-viewer__video"
-                style={{ "--journal-viewer-ratio": ratio } as CSSProperties}
-                ref={pauseOnDetach}
-                src={item.src}
-                poster={item.posterSrc ?? item.thumbnailSrc}
-                controls
-                playsInline
-                preload="metadata"
-                aria-label={item.alt}
-                tabIndex={0}
-                onLoadedMetadata={({ currentTarget }) => {
-                  if (currentTarget.videoHeight) setIntrinsicRatio(currentTarget.videoWidth / currentTarget.videoHeight);
-                }}
-                onError={() => {
-                  closeRef.current?.focus({ preventScroll: true });
-                  setFailed(true);
-                }}
-              >
-                Your browser does not support this video format.
-              </video>
-            )
-          ) : (
-            <Image src={item.src} alt={item.alt} width={item.width ?? 1200} height={item.height ?? 800} sizes="(max-width: 720px) 90vw, 48rem" loading="eager" />
-          )}
-          <h2 id={titleId}>{item.caption ?? item.alt}</h2>
-        </div>
-        <span className="state-journal__focus-end" tabIndex={0} onFocus={() => closeRef.current?.focus()} />
-      </div>
+      <button className="state-journal__announcement" type="button" tabIndex={-1} onClick={onClose}>
+        Close media viewer
+      </button>
+      {video ? (
+        failed ? <p className="state-journal-viewer__error" role="status">This clip couldn’t be played.</p> : (
+          <video
+            className="state-journal-viewer__media"
+            ref={pauseOnDetach}
+            src={item.src}
+            poster={item.posterSrc ?? item.thumbnailSrc}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={item.alt}
+            aria-describedby={descriptionId}
+            tabIndex={0}
+            onLoadedMetadata={({ currentTarget }) => {
+              if (currentTarget.videoWidth && currentTarget.videoHeight) {
+                setIntrinsicRatio(currentTarget.videoWidth / currentTarget.videoHeight);
+              }
+            }}
+            onError={() => {
+              viewerRef.current?.focus({ preventScroll: true });
+              setFailed(true);
+            }}
+          >
+            Your browser does not support this video format.
+          </video>
+        )
+      ) : (
+        <Image
+          className="state-journal-viewer__media"
+          src={item.src}
+          alt={item.alt}
+          width={width}
+          height={height}
+          sizes="100vw"
+          loading="eager"
+          onLoad={({ currentTarget }) => {
+            if (currentTarget.naturalWidth && currentTarget.naturalHeight) {
+              setIntrinsicRatio(currentTarget.naturalWidth / currentTarget.naturalHeight);
+            }
+          }}
+        />
+      )}
+      {descriptionId && <span className="state-journal__announcement" id={descriptionId}>{item.caption}</span>}
+      <span className="state-journal__focus-end" tabIndex={0} onFocus={() => viewerRef.current?.focus({ preventScroll: true })} />
     </div>
   );
 }
@@ -436,7 +463,7 @@ export function StateDetailCard({
         <span className="state-journal__focus-end" tabIndex={0} onFocus={() => closeRef.current?.focus()} />
       </div>
 
-      {viewingMedia && <JournalMediaViewer item={viewingMedia} titleId={`${titleId}-media`} onClose={() => setViewingMedia(null)} />}
+      {viewingMedia && <JournalMediaViewer item={viewingMedia} captionId={`${titleId}-media-caption`} onClose={() => setViewingMedia(null)} />}
     </div>
   );
 }
