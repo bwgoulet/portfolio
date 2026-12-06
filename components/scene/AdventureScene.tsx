@@ -15,6 +15,7 @@ import {
   type CSSProperties,
   type ErrorInfo,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
   type ReactNode,
@@ -46,6 +47,7 @@ import { IntroductionLandmark } from "./IntroductionLandmark";
 import { IntroductionSpread } from "./IntroductionSpread";
 import { INTRODUCTION_CONTACT } from "./introductionData";
 import type { IntroductionHandle, IntroductionOrigin } from "./introductionPresentation";
+import { SceneLoadingOverlay, type SceneBundle } from "./SceneLoadingOverlay";
 
 const loadCabinInterior = () => import("./CabinInterior");
 const CabinInterior = dynamic(
@@ -72,7 +74,14 @@ const DARTBOARD_SECTORS = [
 const DARTS_PER_ROUND = 3;
 const SCENE_LOAD_TIMEOUT_MS = 20_000;
 
-type SceneBundle = "overview" | "cabin";
+const DESTINATION_NAMES: Record<Exclude<FocusTarget, "overview">, string> = {
+  billboard: "Projects",
+  tablets: "Experience",
+  cabinInterior: "Gallery",
+  cabinDartboard: "Darts",
+  introduction: "Introduction",
+  chasing50: "Chasing 50",
+};
 
 class SceneErrorBoundary extends Component<
   {
@@ -343,17 +352,8 @@ function FreeModeKeyboardPan({
   return null;
 }
 
-type AdventureSceneProps = {
-  onExperienceReady?: () => void;
-  onSimpleVersionRequested?: () => void;
-  onExperienceFailure?: (reason: string) => void;
-};
-
-export function AdventureScene({
-  onExperienceReady,
-  onSimpleVersionRequested,
-  onExperienceFailure,
-}: AdventureSceneProps = {}) {
+export function AdventureScene() {
+  const sceneRef = useRef<HTMLElement>(null);
   const billboardRef = useRef<Group>(null);
   const billboardNotesRef = useRef<BillboardNotesHandle>(null);
   const projectsTriggerRef = useRef<HTMLButtonElement>(null);
@@ -459,8 +459,6 @@ export function AdventureScene({
     ? undefined
     : { opacity: 0, pointerEvents: "none" };
   const shouldShowInitialLoadingOverlay = !isInitialSceneReady;
-  const shouldShowLoadingOverlay =
-    shouldShowInitialLoadingOverlay || shouldShowCabinLoadingSpinner;
   const activeLoadingBundle: SceneBundle | null = shouldShowInitialLoadingOverlay
     ? "overview"
     : shouldShowCabinLoadingSpinner
@@ -555,14 +553,10 @@ export function AdventureScene({
   }, [activeLoadingBundle, failedBundle, timedOutBundle]);
 
   useEffect(() => {
-    if (isInitialSceneReady) onExperienceReady?.();
-  }, [isInitialSceneReady, onExperienceReady]);
-
-  useEffect(() => {
     if (sceneAssetErrors.length >= 3) {
-      onExperienceFailure?.("Several 3D assets failed to load.");
+      setFailedBundle((current) => current ?? activeLoadingBundle ?? "overview");
     }
-  }, [onExperienceFailure, sceneAssetErrors]);
+  }, [activeLoadingBundle, sceneAssetErrors]);
 
   // The controls mount in the scene's HTML portals once the camera arrives.
   const registerProjectControl = useCallback((id: string, control: HTMLButtonElement | null) => {
@@ -1065,6 +1059,11 @@ export function AdventureScene({
     projectSelection,
   ]);
 
+  const handleReturnClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    if (event.detail === 0) sceneRef.current?.focus({ preventScroll: true });
+    handleBackNavigation();
+  };
+
   const handleSceneBackgroundDismiss = useCallback(() => {
     if (!canDismissSceneSelection || isCabinExitTransitionPending) return;
     handleBackNavigation();
@@ -1083,7 +1082,7 @@ export function AdventureScene({
 
       if (
         target.closest(".scene-canvas-shell") ||
-        target.closest(".scene-back") ||
+        target.closest(".scene-brand") ||
         target.closest(".scene-free-mode") ||
         target.closest(".note-detail")
       ) {
@@ -1133,8 +1132,16 @@ export function AdventureScene({
     scheduleCabinFadeReset,
   ]);
 
+  if (failedBundle) {
+    return (
+      <main id="scene-controls" tabIndex={-1}>
+        <SceneLoadingOverlay bundle={failedBundle} solid failure="failed" />
+      </main>
+    );
+  }
+
   return (
-    <main>
+    <main id="scene-controls" ref={sceneRef} tabIndex={-1}>
       <div
         className={`scene-stage ${
           isDetailDialogOpen ? "scene-stage--locked" : ""
@@ -1147,65 +1154,17 @@ export function AdventureScene({
             aria-hidden="true"
           />
         )}
-        {shouldShowLoadingOverlay && (
-          <div
-            className={`scene-loading-overlay ${
-              shouldShowInitialLoadingOverlay
-                ? "scene-loading-overlay--solid"
-                : ""
-            }`.trim()}
-            role="status"
-            aria-live="polite"
-          >
-            <div className="scene-loading-card">
-              <p className="scene-loading-label">
-                {activeLoadingBundle === "cabin"
-                  ? "Opening the cabin"
-                  : "Preparing the trail"}
-              </p>
-              {failedBundle || timedOutBundle ? (
-                <>
-                  <p className="scene-loading-status" role="alert">
-                    {failedBundle
-                      ? "We couldn’t load part of this scene."
-                      : "This is taking longer than expected."}
-                  </p>
-                  <button
-                    className="scene-loading-retry"
-                    type="button"
-                    onClick={() => window.location.reload()}
-                  >
-                    Retry
-                  </button>
-                </>
-              ) : (
-                <>
-                  <div
-                    className="scene-loading-progress"
-                    role="progressbar"
-                    aria-label={`${activeLoadingBundle} bundle progress`}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={loadingPercent}
-                  >
-                    <span style={{ width: `${loadingPercent}%` }} />
-                  </div>
-                  <p className="scene-loading-status">
-                    <span className="scene-loading-percentage">
-                      {loadingPercent}%
-                    </span>{" "}
-                    {activeLoadingBundle === "cabin"
-                      ? cabinAssetsTotal > 0
-                        ? `${cabinAssetsLoaded} of ${cabinAssetsTotal} cabin assets`
-                        : "Resolving cabin resources"
-                      : sceneAssetsTotal > 0
-                      ? `${sceneAssetsLoaded} of ${sceneAssetsTotal} trail assets`
-                      : "Resolving trail resources"}
-                  </p>
-                </>
-              )}
-            </div>
-          </div>
+        {activeLoadingBundle && (
+          <SceneLoadingOverlay
+            bundle={activeLoadingBundle}
+            solid={shouldShowInitialLoadingOverlay}
+            failure={timedOutBundle ? "timeout" : undefined}
+            progress={{
+              percent: loadingPercent,
+              loaded: activeLoadingBundle === "cabin" ? cabinAssetsLoaded : sceneAssetsLoaded,
+              total: activeLoadingBundle === "cabin" ? cabinAssetsTotal : sceneAssetsTotal,
+            }}
+          />
         )}
         <div
           className="scene-canvas-shell"
@@ -1446,16 +1405,6 @@ export function AdventureScene({
         </div>
       </div>
 
-      <header
-        className={`scene-brand ${
-          reducedMotion ? "motion-reduced" : "anim-enter"
-        }`}
-        aria-label="Site title"
-      >
-        <h1>Ben Goulet</h1>
-        <p>an interactive portfolio</p>
-      </header>
-
       {isInitialSceneReady && (
         <button
           type="button"
@@ -1517,15 +1466,31 @@ export function AdventureScene({
         </button>
       )}
 
-      {isInitialSceneReady && onSimpleVersionRequested && (
-        <button
-          className="scene-simple-version"
-          type="button"
-          onClick={onSimpleVersionRequested}
-        >
-          View simple version
-        </button>
-      )}
+      <header
+        className="scene-brand"
+        data-landmark={focusTarget !== "overview" || undefined}
+        hidden={isDetailDialogOpen || focusTarget === "cabinDartboard"}
+        aria-label={focusTarget === "overview" ? "Site title" : "Island navigation"}
+      >
+        {focusTarget === "overview" ? (
+          <>
+            <h1>Ben Goulet</h1>
+            <p>Interactive portfolio</p>
+          </>
+        ) : (
+          <>
+            <button
+              className="scene-back"
+              type="button"
+              disabled={isTransitioning || isCabinExitTransitionPending}
+              onClick={handleReturnClick}
+            >
+              <span aria-hidden="true">←</span> Back to island
+            </button>
+            <p>{DESTINATION_NAMES[focusTarget]}</p>
+          </>
+        )}
+      </header>
 
       {interactionState === "billboardCloseup" && projectSelection && selectedNote && (
         <ProjectSheet
@@ -1753,6 +1718,9 @@ export function AdventureScene({
             aria-label="Darts minigame"
             tabIndex={-1}
           >
+            <button className="scene-back" type="button" onClick={handleReturnClick}>
+              <span aria-hidden="true">←</span> Back to gallery
+            </button>
             <div className="darts-header">
               <h2>Darts — Round {dartRound}</h2>
               <p>
@@ -1849,22 +1817,6 @@ export function AdventureScene({
         </article>
       )}
 
-      {!isOverviewState &&
-        !isTransitioning &&
-        !isCabinExitTransitionPending && (
-          <button
-            className="scene-back"
-            aria-label={
-              projectSelection
-                ? "Return to project billboard"
-                : experienceSelection ? "Return to campfire"
-                  : introductionDialog ? "Return to backpack" : "Return to overview"
-            }
-            onClick={handleBackNavigation}
-          >
-            ←
-          </button>
-        )}
       {SHOW_FREE_MODE && canToggleFreeMode && (
         <div className="scene-free-mode-group">
           <button
