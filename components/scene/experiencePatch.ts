@@ -1,16 +1,12 @@
-import { CanvasTexture, SRGBColorSpace, Vector3, type Camera, type Mesh } from "three";
+import { CanvasTexture, SRGBColorSpace, type Camera, type Mesh } from "three";
+import { projectLandmarkPlane, type LandmarkPlaneAnchor } from "./landmarkProjection";
 
 const artworkWidth = 256;
 const artworkHeight = 192;
 export const EXPERIENCE_PATCH_WIDTH = 0.34;
 export const EXPERIENCE_PATCH_HEIGHT = EXPERIENCE_PATCH_WIDTH * artworkHeight / artworkWidth;
 
-type ScreenPoint = { x: number; y: number };
-export type PatchAnchor = {
-  center: ScreenPoint;
-  horizontal: ScreenPoint;
-  vertical: ScreenPoint;
-};
+export type PatchAnchor = LandmarkPlaneAnchor;
 
 export type ExperiencePatchOrigin = {
   artwork: HTMLCanvasElement;
@@ -78,36 +74,5 @@ export function createExperiencePatch(logo: HTMLImageElement, entryId: string) {
 }
 
 export function projectExperiencePatch(mesh: Mesh, camera: Camera, canvas: HTMLCanvasElement): PatchAnchor | null {
-  if (!mesh.parent || !canvas.isConnected || document.visibilityState === "hidden") return null;
-  const viewport = canvas.getBoundingClientRect();
-  if (!viewport.width || !viewport.height) return null;
-
-  mesh.updateWorldMatrix(true, false);
-  camera.updateWorldMatrix(true, false);
-  const project = (x: number, y: number) => new Vector3(x, y, 0).applyMatrix4(mesh.matrixWorld).project(camera);
-  const halfWidth = EXPERIENCE_PATCH_WIDTH / 2;
-  const halfHeight = EXPERIENCE_PATCH_HEIGHT / 2;
-  const corners = [
-    project(-halfWidth, halfHeight), project(halfWidth, halfHeight),
-    project(-halfWidth, -halfHeight), project(halfWidth, -halfHeight),
-  ];
-  if (corners.some(({ x, y, z }) => !Number.isFinite(x) || !Number.isFinite(y) || z < -1 || z > 1)) return null;
-
-  const points = corners.map(({ x, y }) => ({
-    x: viewport.left + (x + 1) * viewport.width / 2,
-    y: viewport.top + (1 - y) * viewport.height / 2,
-  }));
-  const xs = points.map(({ x }) => x);
-  const ys = points.map(({ y }) => y);
-  const visibleWidth = Math.min(window.innerWidth, viewport.right, Math.max(...xs)) - Math.max(0, viewport.left, Math.min(...xs));
-  const visibleHeight = Math.min(window.innerHeight, viewport.bottom, Math.max(...ys)) - Math.max(0, viewport.top, Math.min(...ys));
-  if (visibleWidth < 8 || visibleHeight < 8) return null;
-
-  const [topLeft, topRight, bottomLeft, bottomRight] = points;
-  // Average opposite edges so the travelling canvas starts at the projected patch.
-  return {
-    center: { x: (topLeft.x + topRight.x + bottomLeft.x + bottomRight.x) / 4, y: (topLeft.y + topRight.y + bottomLeft.y + bottomRight.y) / 4 },
-    horizontal: { x: (topRight.x - topLeft.x + bottomRight.x - bottomLeft.x) / 2, y: (topRight.y - topLeft.y + bottomRight.y - bottomLeft.y) / 2 },
-    vertical: { x: (bottomLeft.x - topLeft.x + bottomRight.x - topRight.x) / 2, y: (bottomLeft.y - topLeft.y + bottomRight.y - topRight.y) / 2 },
-  };
+  return projectLandmarkPlane(mesh, camera, canvas, EXPERIENCE_PATCH_WIDTH, EXPERIENCE_PATCH_HEIGHT);
 }

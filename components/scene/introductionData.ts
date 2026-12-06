@@ -3,3 +3,10 @@ export const INTRODUCTION_PARAGRAPHS = [
   "Currently, I'm focused on pursuing strong engineering opportunities in the Triangle or remote while finding my next opportunity. If you think I'd be a good fit for your project or team, feel free to reach out!",
   "Explore the island to view projects, experience, and more about me.",
 ] as const;
+
+export const INTRODUCTION_CONTACT = {
+  email: "bengoulet02@gmail.com",
+  phone: "(919) 770-9551",
+  phoneHref: "tel:+19197709551",
+  resumeHref: "/Ben%20Goulet%20-%20Software%20Engineer%20(1).pdf",
+} as const;

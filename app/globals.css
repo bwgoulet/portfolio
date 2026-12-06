@@ -1475,6 +1475,255 @@ main {
   margin-top: 0.7rem;
 }
 
+.scene-introduction-actions {
+  position: absolute;
+  z-index: 8;
+  inset: auto auto max(0.85rem, env(safe-area-inset-bottom)) 50%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+  width: min(24rem, calc(100% - 1.5rem));
+  padding: 0.35rem;
+  transform: translateX(-50%);
+  border: 1px solid #b5a082;
+  border-radius: 7px;
+  background: #3b372df5;
+}
+
+.scene-introduction-actions[hidden] {
+  display: none;
+}
+
+.scene-introduction-actions button {
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid #c8b08b;
+  border-radius: 4px;
+  background: #f0e5d1;
+  color: #363429;
+  font: 700 0.79rem/1.25 Inter, Avenir, Helvetica, Arial, sans-serif;
+  cursor: pointer;
+}
+
+.scene-introduction-actions button:hover,
+.scene-introduction-actions button:focus-visible,
+.scene-introduction-actions button[data-tag-highlight] {
+  outline: 2px solid #e9c791;
+  outline-offset: 1px;
+  background: #fff6e7;
+}
+
+.introduction-spread-overlay {
+  --intro-edge: clamp(0.5rem, 2.5vw, 2rem);
+  --intro-reveal: 0;
+  --intro-portrait: 0;
+  --intro-copy: 0;
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--intro-edge);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  cursor: pointer;
+}
+
+.introduction-spread__scrim {
+  position: absolute;
+  inset: 0;
+  background: #231c14b0;
+  opacity: var(--intro-reveal);
+  pointer-events: none;
+}
+
+.introduction-spread {
+  --intro-ink: #342e24;
+  --intro-accent: #3d5144;
+  --intro-rule: #d8c5a7;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(65rem, 100%);
+  min-height: 0;
+  max-height: min(48rem, calc(100vh - 2 * var(--intro-edge)));
+  max-height: min(48rem, calc(100dvh - 2 * var(--intro-edge)));
+  overflow: hidden;
+  border: 1px solid #c9b594;
+  border-radius: 7px;
+  background: #f6ebd8;
+  color: var(--intro-ink);
+  box-shadow: 0 14px 47px #1e180f7a;
+  opacity: var(--intro-reveal);
+  cursor: auto;
+}
+
+.introduction-spread__toolbar {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  padding: 0.25rem clamp(0.65rem, 2vw, 1rem);
+  border-bottom: 1px solid var(--intro-rule);
+  background: #efe2c9;
+}
+
+.introduction-spread__close {
+  min-height: 2.75rem;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--intro-ink);
+  font: 700 0.83rem/1.2 Inter, Avenir, Helvetica, Arial, sans-serif;
+  cursor: pointer;
+}
+
+.introduction-spread__close:hover {
+  border-color: var(--intro-rule);
+  background: #e7d8bb;
+}
+
+.introduction-spread__close span {
+  margin-left: 0.18rem;
+  font-size: 1.15em;
+}
+
+.introduction-spread :is(button, a):focus-visible {
+  outline: 2px solid #8b5923;
+  outline-offset: 2px;
+}
+
+.introduction-spread__body {
+  min-height: 0;
+  padding: clamp(1rem, 3.8vw, 3rem);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.introduction-spread__body:focus-visible {
+  outline: 2px solid #8b5923;
+  outline-offset: -3px;
+}
+
+.introduction-spread__layout {
+  display: grid;
+  grid-template-columns: minmax(11rem, 0.82fr) minmax(0, 1.55fr);
+  align-items: center;
+  gap: clamp(1rem, 3.5vw, 2.75rem);
+}
+
+.introduction-spread__portrait-mount {
+  position: relative;
+  width: min(100%, 17rem);
+  margin-inline: auto;
+  opacity: var(--intro-portrait);
+}
+
+.introduction-spread__print {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #f3e1be;
+  box-shadow: 1px 4px 12px #59432942;
+}
+
+.introduction-spread__portrait-mount > .introduction-spread__print {
+  position: absolute;
+  inset: 0;
+}
+
+.introduction-spread__print img {
+  position: absolute;
+  inset: 0;
+  width: 86.96%;
+  height: 91.33%;
+  margin: auto;
+  object-fit: contain;
+}
+
+.introduction-spread__note {
+  max-width: 62ch;
+  padding: clamp(1rem, 2.5vw, 2rem);
+  border-left: 1px dashed #a98a60;
+  background: #fff9ed;
+  opacity: var(--intro-copy);
+  overflow-wrap: anywhere;
+}
+
+.introduction-spread__note h2 {
+  margin: 0 0 0.8rem;
+  color: var(--intro-accent);
+  font: 700 clamp(2rem, 4.3vw, 3.2rem)/1.04 var(--vt-heading-family);
+  letter-spacing: -0.028em;
+}
+
+.introduction-spread__note p {
+  margin: 0;
+  font: 400 clamp(1rem, 1.45vw, 1.12rem)/1.65 var(--vt-heading-family);
+}
+
+.introduction-spread__note p + p {
+  margin-top: 0.8rem;
+}
+
+.introduction-spread__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+  margin-top: 1rem;
+  font-size: 0.88rem;
+}
+
+.introduction-spread__links a {
+  color: #344e40;
+  font-weight: 750;
+  text-underline-offset: 0.18em;
+}
+
+.introduction-spread__flight {
+  position: absolute;
+  z-index: 2;
+  visibility: hidden;
+  transform-origin: top left;
+  pointer-events: none;
+}
+
+.introduction-spread__flight canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+}
+
+.introduction-spread__focus-end {
+  position: absolute;
+  inset: auto auto 0 0;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 700px) {
+  .introduction-spread__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .introduction-spread__portrait-mount {
+    width: min(12rem, 65vw);
+  }
+
+  .introduction-spread__note {
+    width: min(100%, 62ch);
+    margin-inline: auto;
+  }
+}
+
+.resume-contact-overlay {
+  position: fixed;
+  z-index: 80;
+}
+
 .resume-contact-card {
   width: min(92vw, 620px);
   padding: clamp(1.5rem, 4vw, 2.5rem);
@@ -1485,6 +1734,10 @@ main {
       transparent 42%
     ),
     #0f1217;
+}
+
+.resume-contact-close {
+  min-height: 2.75rem;
 }
 
 .resume-contact-eyebrow {
@@ -1545,6 +1798,11 @@ main {
   letter-spacing: 0.08em;
 }
 
+.resume-contact-actions a strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .resume-contact-actions .resume-primary-action {
   justify-content: center;
   background: #dcefe9;
@@ -1556,6 +1814,16 @@ main {
 .resume-contact-actions .resume-primary-action span {
   color: inherit;
   font-size: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .resume-contact-actions a {
+    transition: none;
+  }
+
+  .resume-contact-actions a:is(:hover, :focus-visible) {
+    transform: none;
+  }
 }
 
 @media (max-width: 900px) {
