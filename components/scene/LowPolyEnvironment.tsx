@@ -8,7 +8,7 @@ import {
   type SceneQualityTier,
 } from "@/config/sceneConfig";
 import { VISUAL_TOKENS } from "@/config/visualTokens";
-import { Clone, Text, useGLTF, useTexture } from "@react-three/drei";
+import { Clone, useGLTF, useTexture } from "@react-three/drei";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
@@ -22,6 +22,19 @@ import {
 import type { Group } from "three";
 import type { InteractiveTarget } from "./types";
 import { EXPERIENCE_ENTRIES } from "./experienceData";
+import {
+  CLEARING_PINES,
+  FOREST_FLOOR_CENTER_Z,
+  FOREST_PINES,
+  createForestFloor,
+  createIslandBank,
+  type PinePlacement,
+} from "./forestFloor";
+import { LakeSurface } from "./LakeSurface";
+import { LandmarkTitle } from "./LandmarkTitle";
+import { LANDMARK_CLICK_SLOP, pointerRemainsOnTarget } from "./landmarkPointer";
+import { createMountainGeometry } from "./mountainGeometry";
+import { createBridgeGeometry, createTrailSignGeometry, TRAIL_SIGN_FACE_Z, TRAIL_SIGN_HEIGHT } from "./trailGeometry";
 import { UnitedStatesMap } from "./UnitedStatesMap";
 
 const environmentPalette = VISUAL_TOKENS.scene.environment;
@@ -273,14 +286,14 @@ function StoneTablets({
   };
 
   const handleSectionPointerLeave = (event: ThreeEvent<PointerEvent>) => {
-    event.stopPropagation();
+    if (pointerRemainsOnTarget(event)) return;
     onHoverChange(false);
     setInteractiveCursor(false);
   };
 
   const handleSectionClick = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation();
-    if (interactiveEnabled) onClick("tablets");
+    if (interactiveEnabled && event.delta <= LANDMARK_CLICK_SLOP) onClick("tablets");
   };
 
   return (
@@ -333,15 +346,14 @@ function StoneTablets({
           }
         };
         const handleStumpPointerLeave = (event: ThreeEvent<PointerEvent>) => {
-          event.stopPropagation();
-          if (!hasExperience) return;
+          if (!hasExperience || pointerRemainsOnTarget(event)) return;
           setHoveredTabletId((current) => (current === entry.id ? null : current));
           onHoverChange(false);
           setInteractiveCursor(false);
         };
         const handleStumpClick = (event: ThreeEvent<MouseEvent>) => {
           event.stopPropagation();
-          if (!hasExperience) return;
+          if (!hasExperience || event.delta > LANDMARK_CLICK_SLOP) return;
           if (interactiveEnabled) onClick("tablets");
           if (detailInteractiveEnabled) onDetailSelect(entry.id);
         };
@@ -423,111 +435,65 @@ function StoneTablets({
 }
 
 useGLTF.preload("/models/Pine.glb");
-useGLTF.preload("/models/Wooden Sign.glb");
 useGLTF.preload("/models/Mountain.glb");
 useGLTF.preload("/models/Bonfire.glb");
 useGLTF.preload("/models/Tree stump.glb");
 
 function MountainRopeBridge() {
-  const bridgeGltf = useGLTF("/models/rope bridge.glb");
-  const bridgeModel = useMemo(() => {
-    const bridgeScene = bridgeGltf.scene.clone(true);
-    forceDiffuseOnlyOnSceneMaterials(bridgeScene);
-    bridgeScene.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
-        child.castShadow = true;
-        child.receiveShadow = true;
-      }
-    });
-
-    bridgeScene.updateMatrixWorld(true);
-    const initialBounds = new THREE.Box3().setFromObject(bridgeScene);
-    const initialSize = initialBounds.getSize(new THREE.Vector3());
-    const dominantAxis = Math.max(initialSize.x, initialSize.z, 1);
-    const normalizedScale = 15 / dominantAxis;
-    bridgeScene.scale.setScalar(normalizedScale);
-    bridgeScene.updateMatrixWorld(true);
-
-    const bridgeBounds = new THREE.Box3().setFromObject(bridgeScene);
-    const bridgeCenter = bridgeBounds.getCenter(new THREE.Vector3());
-    bridgeScene.position.x -= bridgeCenter.x;
-    bridgeScene.position.z -= bridgeCenter.z;
-    bridgeScene.position.y -= bridgeBounds.min.y;
-    return bridgeScene;
-  }, [bridgeGltf.scene]);
+  const geometry = useMemo(createBridgeGeometry, []);
+  useEffect(() => () => geometry.dispose(), [geometry]);
 
   return (
-    <group position={[1.02, 0.52, -14.2]} rotation={[0, Math.PI / 2, 0]}>
-      <group rotation={[-Math.PI / 2, 0, 0]}>
-        <primitive object={bridgeModel} />
-      </group>
-    </group>
+    <mesh geometry={geometry} castShadow receiveShadow>
+      <meshStandardMaterial vertexColors roughness={0.92} />
+    </mesh>
   );
 }
 
 function MountainBackdrop() {
-  const mountainGltf = useGLTF("/models/Mountain.glb");
-
-  const mountainModel = useMemo(() => {
-    const mountainScene = mountainGltf.scene.clone(true);
-    mountainScene.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
-        child.castShadow = true;
-        child.receiveShadow = true;
-      }
-    });
-
-    mountainScene.updateMatrixWorld(true);
-    const initialBounds = new THREE.Box3().setFromObject(mountainScene);
-    const initialSize = initialBounds.getSize(new THREE.Vector3());
-    const dominantAxis = Math.max(initialSize.x, initialSize.z, 1);
-    const normalizedScale = 14 / dominantAxis;
-    mountainScene.scale.setScalar(normalizedScale);
-    mountainScene.updateMatrixWorld(true);
-
-    const mountainBounds = new THREE.Box3().setFromObject(mountainScene);
-    const mountainCenter = mountainBounds.getCenter(new THREE.Vector3());
-    mountainScene.position.x -= mountainCenter.x;
-    mountainScene.position.z -= mountainCenter.z;
-    mountainScene.position.y -= mountainBounds.min.y;
-
-    return mountainScene;
-  }, [mountainGltf.scene]);
+  const { scene } = useGLTF("/models/Mountain.glb");
+  const geometry = useMemo(() => createMountainGeometry(scene), [scene]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
 
   return (
-    <group position={SCENE_ANCHORS.mountain} rotation={[0, 0.16, 0]}>
-      <primitive object={mountainModel} />
-    </group>
+    <mesh geometry={geometry} position={SCENE_ANCHORS.mountain} rotation={[0, 0.16, 0]} castShadow receiveShadow>
+      <meshStandardMaterial vertexColors roughness={0.94} />
+    </mesh>
   );
 }
 
+const CLOUD_LAYOUT = [
+  { position: [-5.7, 7.95, -22], scale: [0.82, 0.38, 0.73], phase: 0, drift: 0.66 },
+  { position: [7, 8.7, -21], scale: [1.18, 0.52, 0.89], phase: 2.2, drift: 0.9 },
+  { position: [18.7, 6.83, -26], scale: [1.48, 0.55, 0.96], phase: 4.5, drift: 1.22 },
+  { position: [36.2, 11.48, -32], scale: [0.96, 0.35, 0.67], phase: 5.8, drift: 0.88 },
+] satisfies { position: [number, number, number]; scale: [number, number, number]; phase: number; drift: number }[];
+
 function Clouds({ reducedMotion }: { reducedMotion: boolean }) {
   const cloudGroupRef = useRef<Group>(null);
-  const cloudOffsets = useMemo(
-    () => [0, Math.PI * 0.8, Math.PI * 1.45, Math.PI * 2.15],
-    []
-  );
 
   useFrame(({ clock }) => {
     const group = cloudGroupRef.current;
-    if (!group) return;
+    if (!group || reducedMotion) return;
+    const elapsed = clock.getElapsedTime() * 0.06;
     group.children.forEach((cloud, index) => {
-      const offset = cloudOffsets[index] ?? 0;
-      if (reducedMotion) return;
-      const t = clock.getElapsedTime() * 0.06 + offset;
-      cloud.position.x = Math.sin(t) * 10.5;
-      cloud.position.z = -18.5 + index * 1.9 + Math.cos(t * 0.7) * 1.3;
-      cloud.position.y = 6.45 + Math.sin(t * 1.45) * 0.22;
+      const { position: [x, y, z], phase, drift } = CLOUD_LAYOUT[index];
+      const t = elapsed + phase;
+      cloud.position.set(
+        x + Math.sin(t) * drift,
+        y + Math.sin(t * 1.45) * 0.14,
+        z + Math.cos(t * 0.7) * 0.38,
+      );
     });
   });
 
   return (
     <group ref={cloudGroupRef}>
-      {cloudOffsets.map((offset, index) => (
+      {CLOUD_LAYOUT.map(({ phase, position, scale }) => (
         <group
-          key={offset}
-          position={[index * 4.8 - 8.2, 6.5, -19 + index * 2]}
-          scale={[1.24, 0.56, 0.86]}
+          key={phase}
+          position={position}
+          scale={scale}
         >
           <mesh position={[0, 0, 0]}>
             <dodecahedronGeometry args={[1.06, 0]} />
@@ -573,7 +539,6 @@ function Clouds({ reducedMotion }: { reducedMotion: boolean }) {
 
 function ExperienceEngraving({ hovered }: { hovered: boolean }) {
   const baseScale = hovered ? 0.55 : 0.5;
-  const textSize = hovered ? 0.218 : 0.196;
 
   return (
     <group
@@ -583,44 +548,16 @@ function ExperienceEngraving({ hovered }: { hovered: boolean }) {
     >
       <mesh position={[0, -0.14, 0]} castShadow receiveShadow>
         <boxGeometry args={[1.3, 0.26, 0.12]} />
-        <meshStandardMaterial color="#6e563d" flatShading />
+        <meshStandardMaterial color={VISUAL_TOKENS.typography.signFace} roughness={0.94} flatShading />
       </mesh>
-      <Text
-        position={[0, -0.11, 0.068]}
-        fontSize={textSize}
-        letterSpacing={0.03}
-        anchorX="center"
-        anchorY="middle"
-        color={hovered ? "#3a2a16" : "#2a1a10"}
-        outlineWidth={hovered ? 0.012 : 0.006}
-        outlineColor={hovered ? "#3a2a16" : "#2d210f"}
-      >
+      <LandmarkTitle position={[0, -0.13, 0.07]} size={[1.22, 0.23]} fontSize={0.218}>
         Experience
-      </Text>
-      <Text
-        position={[0.01, -0.1, 0.074]}
-        fontSize={textSize}
-        letterSpacing={0.03}
-        anchorX="center"
-        anchorY="middle"
-        color={hovered ? "#ffd8a5" : "#c79b62"}
-        fillOpacity={hovered ? 1 : 0.92}
-      >
-        Experience
-      </Text>
-      <mesh
-        position={[0, -0.12, 0.1]}
-        renderOrder={-1}
-      >
-        <boxGeometry args={[1.34, 0.32, 0.28]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
+      </LandmarkTitle>
     </group>
   );
 }
 
 type TrailheadChasing50SignProps = {
-  reducedMotion: boolean;
   interactiveEnabled: boolean;
   hovered: boolean;
   onHoverChange: (hovered: boolean) => void;
@@ -629,128 +566,80 @@ type TrailheadChasing50SignProps = {
 };
 
 function TrailheadChasing50Sign({
-  reducedMotion,
   interactiveEnabled,
   hovered,
   onHoverChange,
   onClick,
   signRef,
 }: TrailheadChasing50SignProps) {
-  const woodenSignGltf = useGLTF("/models/Wooden Sign.glb");
-  const woodenSignModel = useMemo(() => {
-    const signScene = woodenSignGltf.scene.clone(true);
-    forceDiffuseOnlyOnSceneMaterials(signScene);
-    signScene.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
-        child.castShadow = true;
-        child.receiveShadow = true;
-      }
-    });
-    signScene.updateMatrixWorld(true);
-    const signBounds = new THREE.Box3().setFromObject(signScene);
-    const signCenter = signBounds.getCenter(new THREE.Vector3());
-    signScene.position.x -= signCenter.x;
-    signScene.position.z -= signCenter.z;
-    signScene.position.y -= signBounds.min.y;
-    signScene.updateMatrixWorld(true);
-    return signScene;
-  }, [woodenSignGltf.scene]);
+  const geometry = useMemo(createTrailSignGeometry, []);
+  useEffect(() => () => geometry.dispose(), [geometry]);
   const signScale = hovered ? 1.15 : 1.12;
-
-  useFrame(({ clock }) => {
-    if (reducedMotion || !signRef.current) return;
-    const t = clock.getElapsedTime();
-    signRef.current.rotation.z = Math.sin(t * 0.18) * 0.012;
-    signRef.current.position.y = 1.2 + Math.sin(t * 0.22) * 0.02;
-  });
 
   return (
     <group
       ref={signRef}
       position={[-0.9, 1.2, -5.5]}
-      rotation={[0, 0.22, 0]}
+      rotation={[0, -0.04, 0]}
       scale={signScale}
+      onPointerMove={interactiveEnabled ? (event) => {
+        const aboveGround = isAboveIslandGround(event.point.y);
+        if (aboveGround) event.stopPropagation();
+        onHoverChange(aboveGround);
+        setInteractiveCursor(aboveGround);
+      } : undefined}
+      onPointerLeave={interactiveEnabled ? (event) => {
+        if (pointerRemainsOnTarget(event)) return;
+        onHoverChange(false);
+        setInteractiveCursor(false);
+      } : undefined}
+      onClick={interactiveEnabled ? (event) => {
+        if (!isAboveIslandGround(event.point.y)) return;
+        event.stopPropagation();
+        if (event.delta <= LANDMARK_CLICK_SLOP) onClick("chasing50");
+      } : undefined}
     >
-      <group
-        scale={0.55}
-        onPointerEnter={(event) => {
-          event.stopPropagation();
-          if (!isAboveIslandGround(event.point.y)) {
-            onHoverChange(false);
-            setInteractiveCursor(false);
-            return;
-          }
-          if (interactiveEnabled) onHoverChange(true);
-          setInteractiveCursor(interactiveEnabled);
-        }}
-        onPointerMove={(event) => {
-          event.stopPropagation();
-          if (!isAboveIslandGround(event.point.y)) {
-            onHoverChange(false);
-            setInteractiveCursor(false);
-            return;
-          }
-          if (interactiveEnabled) onHoverChange(true);
-          setInteractiveCursor(interactiveEnabled);
-        }}
-        onPointerLeave={(event) => {
-          event.stopPropagation();
-          onHoverChange(false);
-          setInteractiveCursor(false);
-        }}
-        onClick={(event) => {
-          event.stopPropagation();
-          if (!isAboveIslandGround(event.point.y)) return;
-          if (interactiveEnabled) onClick("chasing50");
-        }}
-      >
-        <primitive object={woodenSignModel} />
-      </group>
-      <Text
-        position={[0.11, 0.76, 0]}
-        fontSize={hovered ? 0.06 : 0.06}
-        font="https://fonts.gstatic.com/s/rye/v17/r05XGLJT86YDFg.ttf"
-        letterSpacing={0.035}
-        anchorX="center"
-        anchorY="middle"
-        color={hovered ? "#f7ebd2" : environmentPalette.signText}
-      >
+      <mesh geometry={geometry} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.92} />
+      </mesh>
+      <LandmarkTitle position={[0, TRAIL_SIGN_HEIGHT, TRAIL_SIGN_FACE_Z + 0.001]} size={[1.045, 0.29]} fontSize={0.216} painted>
         Chasing 50
-      </Text>
+      </LandmarkTitle>
     </group>
   );
 }
 
-function GrassGround({ geometryDetail }: { geometryDetail: number }) {
+function useForestFloorTexture() {
   const gl = useThree((state) => state.gl);
-  const mainIslandTexture = useTexture(
-    "/textures-optimized/aerial_grass_rock_diff_4k.jpg"
-  );
-  const mainIslandHalfCircleCenterZ = 10;
-
+  const texture = useTexture("/textures-optimized/forest-floor.webp");
   useEffect(() => {
-    const maxAnisotropy = gl.capabilities.getMaxAnisotropy();
-    mainIslandTexture.colorSpace = SRGBColorSpace;
-    mainIslandTexture.wrapS = RepeatWrapping;
-    mainIslandTexture.wrapT = RepeatWrapping;
-    mainIslandTexture.repeat.set(2.85, 2.85);
-    mainIslandTexture.anisotropy = maxAnisotropy;
-    mainIslandTexture.needsUpdate = true;
-  }, [gl, mainIslandTexture]);
+    texture.colorSpace = SRGBColorSpace;
+    texture.wrapS = RepeatWrapping;
+    texture.wrapT = RepeatWrapping;
+    texture.repeat.set(3.4, 3.4);
+    texture.anisotropy = gl.capabilities.getMaxAnisotropy();
+    texture.needsUpdate = true;
+  }, [gl, texture]);
+  return texture;
+}
+
+function GrassGround({
+  geometryDetail, pines, texture
+}: { geometryDetail: number; pines: PinePlacement[]; texture: THREE.Texture }) {
+  const geometry = useMemo(() => createForestFloor(geometryDetail, pines), [geometryDetail, pines]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
 
   return (
     <mesh
-      position={[0, 1, mainIslandHalfCircleCenterZ]}
+      geometry={geometry}
+      position={[0, 1, FOREST_FLOOR_CENTER_Z]}
       rotation={[0, -Math.PI / 2, 0]}
       scale={2}
       receiveShadow
     >
-      <cylinderGeometry
-        args={[8.9, 10.2, 0.25, Math.round(96 * geometryDetail), Math.max(2, Math.round(8 * geometryDetail)), false, Math.PI, Math.PI]}
-      />
       <meshStandardMaterial
-        map={mainIslandTexture}
-        color="#bfd19c"
+        map={texture}
+        vertexColors
         roughness={1}
         metalness={0}
       />
@@ -758,158 +647,19 @@ function GrassGround({ geometryDetail }: { geometryDetail: number }) {
   );
 }
 
-function IslandShorelineRim({ geometryDetail }: { geometryDetail: number }) {
-  const gl = useThree((state) => state.gl);
-  const islandTextureSource = useTexture(
-    "/textures-optimized/aerial_grass_rock_diff_4k.jpg"
-  );
-  const shorelineTexture = useMemo(
-    () => islandTextureSource.clone(),
-    [islandTextureSource]
-  );
-  const shorelineGeometry = useMemo(() => {
-    const angularSegments = Math.round(96 * geometryDetail);
-    const radialSegments = Math.max(5, Math.round(10 * geometryDetail));
-    const innerRadius = 8.86;
-    const outerRadius = 11.7;
-    const positions: number[] = [];
-    const uvs: number[] = [];
-    const indices: number[] = [];
-
-    for (let radialIndex = 0; radialIndex <= radialSegments; radialIndex += 1) {
-      const progress = radialIndex / radialSegments;
-      const easedProgress = THREE.MathUtils.smoothstep(progress, 0, 1);
-      const radius = THREE.MathUtils.lerp(innerRadius, outerRadius, progress);
-      const height = THREE.MathUtils.lerp(1.126, -0.055, easedProgress);
-
-      for (let angleIndex = 0; angleIndex <= angularSegments; angleIndex += 1) {
-        const angle = Math.PI + (angleIndex / angularSegments) * Math.PI;
-        // CylinderGeometry uses sine for X and cosine for Z; keeping that
-        // convention makes this inner edge trace the existing island exactly.
-        const localX = Math.sin(angle) * radius;
-        const localZ = Math.cos(angle) * radius;
-        // Match the quarter-turn used by the existing island without changing it.
-        const worldX = -localZ;
-        const worldZ = localX + 10;
-        positions.push(worldX, height, worldZ);
-        uvs.push((worldX + outerRadius) / (outerRadius * 2), (worldZ - 10 + outerRadius) / (outerRadius * 2));
-      }
-    }
-
-    const rowLength = angularSegments + 1;
-    for (let radialIndex = 0; radialIndex < radialSegments; radialIndex += 1) {
-      for (let angleIndex = 0; angleIndex < angularSegments; angleIndex += 1) {
-        const near = radialIndex * rowLength + angleIndex;
-        const far = near + rowLength;
-        indices.push(near, far + 1, far, near, near + 1, far + 1);
-      }
-    }
-
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
-    return geometry;
-  }, [geometryDetail]);
-
-  useEffect(() => {
-    shorelineTexture.colorSpace = SRGBColorSpace;
-    shorelineTexture.wrapS = RepeatWrapping;
-    shorelineTexture.wrapT = RepeatWrapping;
-    shorelineTexture.repeat.set(2.85, 2.85);
-    shorelineTexture.anisotropy = gl.capabilities.getMaxAnisotropy();
-    shorelineTexture.needsUpdate = true;
-  }, [gl, shorelineTexture]);
-
-  useEffect(
-    () => () => {
-      shorelineGeometry.dispose();
-      shorelineTexture.dispose();
-    },
-    [shorelineGeometry, shorelineTexture]
-  );
+function IslandShorelineRim({ geometryDetail, texture }: { geometryDetail: number; texture: THREE.Texture }) {
+  const shorelineGeometry = useMemo(() => createIslandBank(geometryDetail), [geometryDetail]);
+  useEffect(() => () => shorelineGeometry.dispose(), [shorelineGeometry]);
 
   return (
     <mesh geometry={shorelineGeometry} receiveShadow>
       <meshStandardMaterial
-        map={shorelineTexture}
-        color="#b8c892"
+        map={texture}
+        vertexColors
         roughness={1}
         metalness={0}
       />
     </mesh>
-  );
-}
-
-function OceanBackdrop() {
-  const waterNormalMap = useMemo(() => {
-    const size = 128;
-    const data = new Uint8Array(size * size * 4);
-
-    for (let y = 0; y < size; y += 1) {
-      for (let x = 0; x < size; x += 1) {
-        const waveX = Math.sin((x / size) * Math.PI * 12 + y * 0.09);
-        const waveY = Math.cos((y / size) * Math.PI * 15 + x * 0.07);
-        const index = (y * size + x) * 4;
-        data[index] = 128 + Math.round(waveX * 28);
-        data[index + 1] = 128 + Math.round(waveY * 22);
-        data[index + 2] = 245;
-        data[index + 3] = 255;
-      }
-    }
-
-    const texture = new THREE.DataTexture(data, size, size);
-    texture.wrapS = RepeatWrapping;
-    texture.wrapT = RepeatWrapping;
-    texture.repeat.set(14, 14);
-    texture.needsUpdate = true;
-    return texture;
-  }, []);
-
-  useFrame(({ clock }) => {
-    const elapsed = clock.getElapsedTime();
-    waterNormalMap.offset.set(elapsed * 0.008, elapsed * 0.004);
-  });
-
-  useEffect(() => () => waterNormalMap.dispose(), [waterNormalMap]);
-
-  return (
-    <group>
-      <mesh position={[0, -0.12, -8]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[90, 128]} />
-        <meshStandardMaterial
-          color={PALETTE.oceanDeep}
-          roughness={0.22}
-          metalness={0.12}
-          normalMap={waterNormalMap}
-          normalScale={new THREE.Vector2(0.24, 0.24)}
-        />
-      </mesh>
-      <mesh position={[0, -0.105, 2.5]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[18, 96]} />
-        <meshStandardMaterial
-          color={PALETTE.ocean}
-          roughness={0.3}
-          metalness={0.04}
-          normalMap={waterNormalMap}
-          normalScale={new THREE.Vector2(0.18, 0.18)}
-          transparent
-          opacity={0.82}
-        />
-      </mesh>
-      <mesh position={[0, -0.09, 3.8]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[8.4, 13.5, 96]} />
-        <meshStandardMaterial
-          color={PALETTE.oceanShallow}
-          roughness={0.42}
-          normalMap={waterNormalMap}
-          normalScale={new THREE.Vector2(0.12, 0.12)}
-          transparent
-          opacity={0.72}
-        />
-      </mesh>
-    </group>
   );
 }
 
@@ -953,6 +703,8 @@ export function LowPolyEnvironment({
   qualityTier,
 }: LowPolyEnvironmentProps) {
   const quality = SCENE_QUALITY_PRESETS[qualityTier];
+  const pines = quality.decorativeEffects ? FOREST_PINES : CLEARING_PINES;
+  const forestFloorTexture = useForestFloorTexture();
   const handleExperienceSectionHover = useCallback(
     (event: ThreeEvent<PointerEvent>) => {
       event.stopPropagation();
@@ -969,7 +721,7 @@ export function LowPolyEnvironment({
 
   const handleExperienceSectionLeave = useCallback(
     (event: ThreeEvent<PointerEvent>) => {
-      event.stopPropagation();
+      if (pointerRemainsOnTarget(event)) return;
       onTabletsHoverChange(false);
       setInteractiveCursor(false);
     },
@@ -979,14 +731,14 @@ export function LowPolyEnvironment({
   const handleExperienceSectionClick = useCallback(
     (event: ThreeEvent<MouseEvent>) => {
       event.stopPropagation();
-      if (tabletsInteractiveEnabled) onTabletsClick("tablets");
+      if (tabletsInteractiveEnabled && event.delta <= LANDMARK_CLICK_SLOP) onTabletsClick("tablets");
     },
     [onTabletsClick, tabletsInteractiveEnabled]
   );
 
   return (
     <group>
-      <OceanBackdrop />
+      <LakeSurface reducedMotion={reducedMotion} />
 
       <mesh
         position={[0, 0, 3.2]}
@@ -999,8 +751,8 @@ export function LowPolyEnvironment({
         <meshStandardMaterial color={PALETTE.islandSide} flatShading />
       </mesh>
 
-      <IslandShorelineRim geometryDetail={quality.geometryDetail} />
-      <GrassGround geometryDetail={quality.geometryDetail} />
+      <IslandShorelineRim geometryDetail={quality.geometryDetail} texture={forestFloorTexture} />
+      <GrassGround geometryDetail={quality.geometryDetail} pines={pines} texture={forestFloorTexture} />
 
       <MountainRopeBridge />
 
@@ -1015,7 +767,6 @@ export function LowPolyEnvironment({
         />
       </group>
       <TrailheadChasing50Sign
-        reducedMotion={reducedMotion}
         signRef={chasing50SignRef}
         interactiveEnabled={chasing50InteractiveEnabled}
         hovered={chasing50Hovered}
@@ -1023,16 +774,9 @@ export function LowPolyEnvironment({
         onClick={onChasing50Click}
       />
 
-      <Tree position={[-3.5, 1.13, -3.5]} scale={0.6} shadows={quality.shadows} />
-      <Tree position={[-0.8, 1.11, -2.7]} scale={1} shadows={quality.shadows} />
-      <Tree position={[2.6, 1.08, -2.35]} scale={0.8} shadows={quality.shadows} />
-      {quality.decorativeEffects && <>
-        <Tree position={[-7.5, 1.08, 1.8]} scale={0.7} shadows={quality.shadows} />
-        <Tree position={[-9.5, 1.08, -2]} scale={0.9} shadows={quality.shadows} />
-        <Tree position={[-6, 1.08, -2]} scale={1.1} shadows={quality.shadows} />
-        <Tree position={[9, 1.08, -2]} scale={1.1} shadows={quality.shadows} />
-        <Tree position={[8, 1.08, 2]} scale={1.1} shadows={quality.shadows} />
-      </>}
+      {pines.map(({ position, scale }) => (
+        <Tree key={position.join(",")} position={position} scale={scale} shadows={quality.shadows} />
+      ))}
 
       <mesh position={[2.75, 1.27, -1.65]} castShadow receiveShadow>
         <dodecahedronGeometry args={[0.5, 0]} />
@@ -1061,5 +805,3 @@ export function LowPolyEnvironment({
     </group>
   );
 }
-
-useGLTF.preload("/models/rope bridge.glb");

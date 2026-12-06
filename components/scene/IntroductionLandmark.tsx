@@ -1,7 +1,8 @@
 'use client';
 
-import { Text, useGLTF, useTexture } from '@react-three/drei';
-import { useFrame, useThree } from '@react-three/fiber';
+import { useGLTF, useTexture } from '@react-three/drei';
+import { LandmarkTitle } from './LandmarkTitle';
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
 import * as THREE from 'three';
@@ -14,6 +15,7 @@ import {
   type Group
 } from 'three';
 import { ISLAND_GROUND_INTERACTION_MIN_Y, SCENE_ANCHORS } from '@/config/sceneConfig';
+import { LANDMARK_CLICK_SLOP, pointerRemainsOnTarget } from './landmarkPointer';
 import type { InteractiveTarget } from './types';
 
 const setInteractiveCursor = (isPointer: boolean) => {
@@ -102,7 +104,6 @@ export const IntroductionLandmark = memo(function IntroductionLandmark({
   const imageWidth = 0.4;
   const imageHeight = imageWidth / (858 / 1356);
   const isBackpackHovered = hovered && !detailInteractiveEnabled;
-  const isKeyCardInteractive = detailInteractiveEnabled;
 
   const backpackModel = useMemo(() => {
     const model = backpackGltf.scene.clone(true);
@@ -173,40 +174,63 @@ export const IntroductionLandmark = memo(function IntroductionLandmark({
     engravingGroupRef.current.position.y = 1.2 + Math.sin(clock.getElapsedTime() * 0.66) * 0.008;
   });
 
+  const handleIntroductionHover = (event: ThreeEvent<PointerEvent>) => {
+    const aboveGround = isAboveIslandGround(event.point.y);
+    if (aboveGround) event.stopPropagation();
+    onHoverChange(aboveGround);
+    setInteractiveCursor(aboveGround);
+  };
+
+  const handleIntroductionLeave = (event: ThreeEvent<PointerEvent>) => {
+    if (pointerRemainsOnTarget(event)) return;
+    onHoverChange(false);
+    setInteractiveCursor(false);
+  };
+
+  const handleIntroductionClick = (event: ThreeEvent<MouseEvent>) => {
+    if (!isAboveIslandGround(event.point.y)) return;
+    event.stopPropagation();
+    if (event.delta > LANDMARK_CLICK_SLOP) return;
+    onHoverChange(false);
+    setInteractiveCursor(false);
+    onClick('introduction');
+  };
+
   return (
-    <group ref={landmarkRef} position={position} rotation={rotation} scale={scale}>
+    <group
+      ref={landmarkRef}
+      position={position}
+      rotation={rotation}
+      scale={scale}
+      onPointerMove={hoverEnabled && !detailInteractiveEnabled ? handleIntroductionHover : undefined}
+      onPointerLeave={hoverEnabled && !detailInteractiveEnabled ? handleIntroductionLeave : undefined}
+      onClick={interactiveEnabled && !detailInteractiveEnabled ? handleIntroductionClick : undefined}
+    >
       <group position={[-.15, 0, 1]} scale={isBackpackHovered ? 1.03 : 1}>
         <primitive object={backpackModel} />
         <group
           position={[0.07, 0.32, 0.4]}
           rotation={[0, 0, -1.55]}
           scale={0.25}
-          onPointerEnter={(event) => {
-            if (!isKeyCardInteractive || !isAboveIslandGround(event.point.y)) return;
+          onPointerMove={detailInteractiveEnabled ? (event) => {
+            if (!isAboveIslandGround(event.point.y)) return;
             event.stopPropagation();
             onHoverChange(false);
             onKeyCardHoverChange(true);
             setInteractiveCursor(true);
-          }}
-          onPointerMove={(event) => {
-            if (!isKeyCardInteractive || !isAboveIslandGround(event.point.y)) return;
-            event.stopPropagation();
-            onKeyCardHoverChange(true);
-            setInteractiveCursor(true);
-          }}
-          onPointerLeave={(event) => {
-            if (!isKeyCardInteractive) return;
-            event.stopPropagation();
+          } : undefined}
+          onPointerLeave={detailInteractiveEnabled ? () => {
             onKeyCardHoverChange(false);
             setInteractiveCursor(false);
-          }}
-          onClick={(event) => {
-            if (!isKeyCardInteractive || !isAboveIslandGround(event.point.y)) return;
+          } : undefined}
+          onClick={detailInteractiveEnabled ? (event) => {
+            if (!isAboveIslandGround(event.point.y)) return;
             event.stopPropagation();
+            if (event.delta > LANDMARK_CLICK_SLOP) return;
             onKeyCardHoverChange(false);
             setInteractiveCursor(false);
             onKeyCardClick();
-          }}
+          } : undefined}
         >
           <group scale={keyCardHovered ? 1.1 : 1}>
             <primitive object={keyCardModel} />
@@ -218,102 +242,21 @@ export const IntroductionLandmark = memo(function IntroductionLandmark({
         </group>
       </group>
 
-      {!detailInteractiveEnabled && (
-        <mesh
-          position={[0, 0.84, 0.24]}
-          onPointerEnter={(event) => {
-            event.stopPropagation();
-            if (!isAboveIslandGround(event.point.y)) {
-              onHoverChange(false);
-              setInteractiveCursor(false);
-              return;
-            }
-            if (!hoverEnabled) return;
-            onHoverChange(true);
-            setInteractiveCursor(true);
-          }}
-          onPointerMove={(event) => {
-            event.stopPropagation();
-            if (!isAboveIslandGround(event.point.y)) {
-              onHoverChange(false);
-              setInteractiveCursor(false);
-              return;
-            }
-            if (!hoverEnabled) return;
-            onHoverChange(true);
-            setInteractiveCursor(true);
-          }}
-          onPointerLeave={(event) => {
-            event.stopPropagation();
-            onHoverChange(false);
-            setInteractiveCursor(false);
-          }}
-          onClick={(event) => {
-            event.stopPropagation();
-            if (!isAboveIslandGround(event.point.y)) {
-              setInteractiveCursor(false);
-              return;
-            }
-            onHoverChange(false);
-            setInteractiveCursor(false);
-            if (interactiveEnabled) onClick('introduction');
-          }}
-        >
-          <capsuleGeometry args={[0.5, 0.88, 8, 12]} />
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-        </mesh>
-      )}
-
       <group ref={engravingGroupRef} position={[0, 1.2, 0.5]} rotation={[0.04, 0, 0]}>
-        <Text
-          position={[-.17, -0.45, 0.9]}
-          rotation={[0, 0, 0]}
-          fontSize={isBackpackHovered ? 0.088 : 0.078}
-          anchorX="center"
-          anchorY="middle"
-          color={isBackpackHovered ? '#ffffff' : '#dce2e9'}
-          outlineWidth={isBackpackHovered ? 0.01 : 0.008}
-          outlineColor={isBackpackHovered ? '#1a2430' : '#324353'}
-          fontWeight="700"
-        >
+        <LandmarkTitle position={[-0.17, -0.45, 0.9]} size={[0.61, 0.096]} fontSize={0.088}>
           Introduction
-        </Text>
+        </LandmarkTitle>
       </group>
 
-      <group position={[-.35, 0.32, 1.4]} rotation={[0.06, 0, 0]} scale={0.5}>
-        <mesh
-          onPointerEnter={(event) => {
-            event.stopPropagation();
-            if (!detailInteractiveEnabled || !isAboveIslandGround(event.point.y)) {
-              onHoverChange(false);
-              setInteractiveCursor(false);
-              return;
-            }
-            onHoverChange(true);
-            setInteractiveCursor(true);
-          }}
-          onPointerMove={(event) => {
-            event.stopPropagation();
-            if (!detailInteractiveEnabled || !isAboveIslandGround(event.point.y)) {
-              onHoverChange(false);
-              setInteractiveCursor(false);
-              return;
-            }
-            onHoverChange(true);
-            setInteractiveCursor(true);
-          }}
-          onPointerLeave={(event) => {
-            event.stopPropagation();
-            onHoverChange(false);
-            setInteractiveCursor(false);
-          }}
-          onClick={(event) => {
-            event.stopPropagation();
-            if (!detailInteractiveEnabled || !isAboveIslandGround(event.point.y)) return;
-            setInteractiveCursor(false);
-            onClick('introduction');
-          }}
-        >
+      <group
+        position={[-.35, 0.32, 1.4]}
+        rotation={[0.06, 0, 0]}
+        scale={0.5}
+        onPointerMove={detailInteractiveEnabled ? handleIntroductionHover : undefined}
+        onPointerLeave={detailInteractiveEnabled ? handleIntroductionLeave : undefined}
+        onClick={detailInteractiveEnabled ? handleIntroductionClick : undefined}
+      >
+        <mesh>
           <planeGeometry args={[imageWidth, imageHeight]} />
           <meshBasicMaterial
             map={introTexture}

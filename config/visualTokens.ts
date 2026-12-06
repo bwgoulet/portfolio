@@ -1,4 +1,16 @@
 export const VISUAL_TOKENS = {
+  typography: {
+    family: "Georgia, 'Times New Roman', serif",
+    weight: 700,
+    signInk: '#fff2d6',
+    signFace: '#382b21',
+    paintedSign: {
+      family: "'Segoe UI', Helvetica, Arial, sans-serif",
+      weight: 600,
+      signInk: '#f5e2be',
+      tracking: 0.045
+    }
+  },
   colorRoles: {
     surface: {
       base: '#2b1f2e',
@@ -64,30 +76,28 @@ export const VISUAL_TOKENS = {
   },
   scene: {
     billboard: {
+      frameEdge: '#927454',
+      backingHover: '#967a56',
       emissiveHover: '#433318',
       emissiveIdle: '#1f180f',
-      titlePrimaryHover: '#f8d899',
-      titlePrimaryIdle: '#7a592f',
-      titlePrimaryOutlineHover: '#3a2a16',
-      titlePrimaryOutlineIdle: '#2d210f',
-      titleSecondaryHover: '#ffd8a5',
-      titleSecondaryIdle: '#c79b62',
       noteEmissiveActive: '#534212',
       noteEmissiveIdle: '#32270d',
-      notePin: '#b9a277'
+      notePin: '#875034'
     },
     cabin: {
-      base: '#3e352f',
-      trim: '#6b5642',
+      base: '#575651',
+      siding: '#765a44',
+      trim: '#927658',
+      fascia: '#695346',
       chimney: '#534b4f',
-      porch: '#604a39',
-      windowGlow: '#d2bc90',
-      windowFrame: '#4a3528',
+      porch: '#7d6957',
+      windowGlass: '#ba8048',
+      windowGlow: '#ffc177',
+      signWood: '#73543a',
+      signFastener: '#413b33',
+      doorRecess: '#291e18',
       doorHover: '#6d4f2f',
-      doorIdle: '#17100a',
-      label: '#f6e6be',
-      labelSubtle: '#e7d3a0',
-      labelOutline: '#15100a'
+      doorIdle: '#17100a'
     },
     environment: {
       tabletBase: '#5a615f',
@@ -108,7 +118,6 @@ export const VISUAL_TOKENS = {
       engravingText: '#1a261f',
       signPost: '#4c382c',
       signBoard: '#7a5639',
-      signText: '#f6e5be',
       grassBase: '#356244',
       mossA: '#457255',
       mossB: '#406b50',
@@ -171,6 +180,8 @@ export const VISUAL_TOKENS = {
 export function getVisualTokenCssVariables() {
   const t = VISUAL_TOKENS;
   return {
+    '--vt-heading-family': t.typography.family,
+    '--vt-heading-weight': t.typography.weight,
     '--vt-surface-base': t.colorRoles.surface.base,
     '--vt-surface-text': t.colorRoles.surface.text,
     '--vt-surface-panel': t.colorRoles.surface.panel,

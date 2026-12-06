@@ -144,18 +144,17 @@ export const SCENE_ANCHORS = {
 export const ISLAND_GROUND_INTERACTION_MIN_Y = 1.12;
 
 export const PALETTE: Record<string, ColorRepresentation> = {
-  skyBottom: '#f2a071',
+  skyBottom: '#d7ab91',
   fog: '#d99a7c',
-  oceanDeep: '#176b91',
-  ocean: '#269bbb',
-  oceanShallow: '#63d4cf',
+  oceanDeep: '#385772',
+  oceanShallow: '#547c78',
   islandTop: '#46764f',
   islandSide: '#1f2926',
   rock: '#515d68',
   tablet: '#808486',
   tabletRune: '#c9d9d2',
   billboardFrame: '#645241',
-  billboardFace: '#d8c5a0',
+  billboardFace: '#80694c',
   cabinWall: '#5b4737',
   cabinRoof: '#3a2f34',
   cabinDoor: '#2b1f16',

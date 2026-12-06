@@ -842,6 +842,7 @@ export function AdventureScene({
     (target: InteractiveTarget) => {
       if (!isOverviewState || isTransitioning) return;
 
+      document.body.style.cursor = "auto";
       setIsFreeModeEnabled(false);
       setInteractionState("transitioning");
       setFocusTarget(target === "cabin" ? "cabinInterior" : target);
@@ -896,6 +897,18 @@ export function AdventureScene({
     setFocusTarget("cabinDartboard");
     setSelectedGalleryPhotoId(null);
   }, [interactionState, isFreeModeEnabled, isTransitioning]);
+
+  const canUseChasing50Sign =
+    !isFreeModeEnabled && (isOverviewState || interactionState === "chasing50Closeup");
+
+  const handleChasing50SignClick = useCallback(() => {
+    if (!canUseChasing50Sign) return;
+    if (interactionState === "chasing50Closeup") {
+      setIsChasing50DialogOpen(true);
+      return;
+    }
+    handleFocusClick("chasing50");
+  }, [canUseChasing50Sign, handleFocusClick, interactionState]);
 
   useEffect(
     () => () => {
@@ -1271,10 +1284,7 @@ export function AdventureScene({
                 }
                 tabletsRef={tabletsRef}
                 chasing50SignRef={chasing50SignRef}
-                chasing50InteractiveEnabled={
-                  !isFreeModeEnabled &&
-                  (isOverviewState || interactionState === "chasing50Closeup")
-                }
+                chasing50InteractiveEnabled={canUseChasing50Sign}
                 chasing50Hovered={
                   interactionState === "hoverChasing50" ||
                   isChasing50CloseupHovered
@@ -1286,13 +1296,7 @@ export function AdventureScene({
                   }
                   updateHover("chasing50", hovered);
                 }}
-                onChasing50Click={(target) => {
-                  if (interactionState === "chasing50Closeup") {
-                    setIsChasing50DialogOpen(true);
-                    return;
-                  }
-                  handleFocusClick(target);
-                }}
+                onChasing50Click={handleChasing50SignClick}
                 reducedMotion={reducedMotion}
               />
               <IntroductionLandmark
@@ -1382,6 +1386,22 @@ export function AdventureScene({
         <h1>Ben Goulet</h1>
         <p>an interactive portfolio</p>
       </header>
+
+      {isInitialSceneReady && (
+        <button
+          type="button"
+          className="skip-link"
+          tabIndex={canUseChasing50Sign && !isDetailDialogOpen ? 0 : -1}
+          aria-disabled={!canUseChasing50Sign}
+          onClick={(event) => {
+            if (!canUseChasing50Sign || isDetailDialogOpen) return;
+            if (interactionState === "chasing50Closeup") lastTriggerRef.current = event.currentTarget;
+            handleChasing50SignClick();
+          }}
+        >
+          Chasing 50
+        </button>
+      )}
 
       {isInitialSceneReady && onSimpleVersionRequested && (
         <button
