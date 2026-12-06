@@ -19,6 +19,7 @@ import {
 } from "three";
 import type { Group } from "three";
 import type { InteractiveTarget } from "./types";
+import { SceneObjectButton } from "./SceneObjectButton";
 import { EXPERIENCE_ENTRIES } from "./experienceData";
 import {
   createExperiencePatch,
@@ -150,10 +151,12 @@ function Tree({
 type CampfireExperienceProps = {
   interactiveEnabled: boolean;
   detailInteractiveEnabled: boolean;
+  showDetailControls: boolean;
   hovered: boolean;
   onHoverChange: (hovered: boolean) => void;
   onClick: (target: InteractiveTarget) => void;
   onDetailSelect: (entryId: string) => void;
+  onDetailControlRegister: (id: string, control: HTMLButtonElement | null) => void;
   activeEntryId: string | null;
   patchesRef: RefObject<ExperiencePatchesHandle | null>;
 };
@@ -161,10 +164,12 @@ type CampfireExperienceProps = {
 function CampfireExperience({
   interactiveEnabled,
   detailInteractiveEnabled,
+  showDetailControls,
   hovered,
   onHoverChange,
   onClick,
   onDetailSelect,
+  onDetailControlRegister,
   activeEntryId,
   patchesRef,
 }: CampfireExperienceProps) {
@@ -370,6 +375,16 @@ function CampfireExperience({
                       toneMapped={false}
                     />
                   </mesh>
+                  {showDetailControls && (
+                    <SceneObjectButton
+                      id={entry.id}
+                      label={entry.company}
+                      position={[0, 0, 0]}
+                      enabled={detailInteractiveEnabled}
+                      onActivate={() => onDetailSelect(entry.id)}
+                      onRegister={onDetailControlRegister}
+                    />
+                  )}
                 </group>
                 <mesh
                   position={[0, 0.18, 0.08]}
@@ -640,10 +655,12 @@ type LowPolyEnvironmentProps = {
   onStateSelect: (stateId: string, trigger: SVGPathElement) => void;
   tabletsInteractiveEnabled: boolean;
   tabletsDetailInteractiveEnabled: boolean;
+  showExperienceControls: boolean;
   tabletsHovered: boolean;
   onTabletsHoverChange: (hovered: boolean) => void;
   onTabletsClick: (target: InteractiveTarget) => void;
   onTabletDetailSelect: (entryId: string) => void;
+  onExperienceControlRegister: (id: string, control: HTMLButtonElement | null) => void;
   activeExperienceId: string | null;
   experiencePatchesRef: RefObject<ExperiencePatchesHandle | null>;
   tabletsRef: RefObject<Group | null>;
@@ -662,10 +679,12 @@ export function LowPolyEnvironment({
   onStateSelect,
   tabletsInteractiveEnabled,
   tabletsDetailInteractiveEnabled,
+  showExperienceControls,
   tabletsHovered,
   onTabletsHoverChange,
   onTabletsClick,
   onTabletDetailSelect,
+  onExperienceControlRegister,
   activeExperienceId,
   experiencePatchesRef,
   tabletsRef,
@@ -762,10 +781,12 @@ export function LowPolyEnvironment({
         <CampfireExperience
           interactiveEnabled={tabletsInteractiveEnabled}
           detailInteractiveEnabled={tabletsDetailInteractiveEnabled}
+          showDetailControls={showExperienceControls}
           hovered={tabletsHovered}
           onHoverChange={onTabletsHoverChange}
           onClick={onTabletsClick}
           onDetailSelect={onTabletDetailSelect}
+          onDetailControlRegister={onExperienceControlRegister}
           activeEntryId={activeExperienceId}
           patchesRef={experiencePatchesRef}
         />

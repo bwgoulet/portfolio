@@ -512,7 +512,8 @@ export function AdventureScene({
     interactionState === "hoverIntroduction" ||
     interactionState === "hoverChasing50";
   const canApproachLandmark = isOverviewState && !isFreeModeEnabled && !isDetailDialogOpen;
-  const canUseIntroductionActions = interactionState === "introductionCloseup" && !isFreeModeEnabled && !isDetailDialogOpen;
+  const showIntroductionControls = interactionState === "introductionCloseup" && !isFreeModeEnabled;
+  const canUseIntroductionActions = showIntroductionControls && !isDetailDialogOpen;
   const canToggleFreeMode =
     !isDetailDialogOpen &&
     !isTransitioning &&
@@ -562,6 +563,32 @@ export function AdventureScene({
       onExperienceFailure?.("Several 3D assets failed to load.");
     }
   }, [onExperienceFailure, sceneAssetErrors]);
+
+  // The controls mount in the scene's HTML portals once the camera arrives.
+  const registerProjectControl = useCallback((id: string, control: HTMLButtonElement | null) => {
+    projectControlsRef.current[id] = control;
+    if (id === PROJECT_NOTES[0].id && document.activeElement === projectsTriggerRef.current) {
+      control?.focus({ preventScroll: true });
+    }
+  }, []);
+
+  const registerExperienceControl = useCallback((id: string, control: HTMLButtonElement | null) => {
+    experienceControlsRef.current[id] = control;
+    if (id === EXPERIENCE_ENTRIES[0].id && document.activeElement === experienceTriggerRef.current) {
+      control?.focus({ preventScroll: true });
+    }
+  }, []);
+
+  const registerIntroductionControl = useCallback((id: string, control: HTMLButtonElement | null) => {
+    if (id === "resume") {
+      resumeTriggerRef.current = control;
+      return;
+    }
+    readIntroductionRef.current = control;
+    if (document.activeElement === introductionTriggerRef.current) {
+      control?.focus({ preventScroll: true });
+    }
+  }, []);
 
   const selectProject = useCallback((noteId: string) => {
     if (projectSelection || interactionState !== "billboardCloseup") return;
@@ -824,20 +851,8 @@ export function AdventureScene({
 
   useEffect(() => {
     if (isDetailDialogOpen) return;
-    lastTriggerRef.current?.focus();
+    lastTriggerRef.current?.focus({ preventScroll: true });
   }, [isDetailDialogOpen]);
-
-  useEffect(() => {
-    if (interactionState === "billboardCloseup" && document.activeElement === projectsTriggerRef.current) {
-      projectControlsRef.current[PROJECT_NOTES[0].id]?.focus({ preventScroll: true });
-    }
-    if (interactionState === "tabletsCloseup" && document.activeElement === experienceTriggerRef.current) {
-      experienceControlsRef.current[EXPERIENCE_ENTRIES[0].id]?.focus({ preventScroll: true });
-    }
-    if (interactionState === "introductionCloseup" && document.activeElement === introductionTriggerRef.current) {
-      readIntroductionRef.current?.focus({ preventScroll: true });
-    }
-  }, [interactionState]);
 
   const preloadCabin = useCallback(() => {
     void loadCabinInterior()
@@ -1068,9 +1083,6 @@ export function AdventureScene({
 
       if (
         target.closest(".scene-canvas-shell") ||
-        target.closest(".scene-project-notes") ||
-        target.closest(".scene-experience-patches") ||
-        target.closest(".scene-introduction-actions") ||
         target.closest(".scene-back") ||
         target.closest(".scene-free-mode") ||
         target.closest(".note-detail")
@@ -1326,12 +1338,14 @@ export function AdventureScene({
                 tabletsDetailInteractiveEnabled={
                   interactionState === "tabletsCloseup" && !experienceSelection
                 }
+                showExperienceControls={interactionState === "tabletsCloseup"}
                 tabletsHovered={interactionState === "hoverTablets"}
                 onTabletsHoverChange={(hovered) =>
                   updateHover("tablets", hovered)
                 }
                 onTabletsClick={handleFocusClick}
                 onTabletDetailSelect={selectExperience}
+                onExperienceControlRegister={registerExperienceControl}
                 activeExperienceId={experienceSelection?.id ?? null}
                 experiencePatchesRef={experiencePatchesRef}
                 tabletsRef={tabletsRef}
@@ -1357,6 +1371,7 @@ export function AdventureScene({
                 portraitLifted={introductionDialog?.kind === "introduction"}
                 interactiveEnabled={!isFreeModeEnabled && isOverviewState}
                 detailInteractiveEnabled={canUseIntroductionActions}
+                showDetailControls={showIntroductionControls}
                 hoverEnabled={!isFreeModeEnabled && isOverviewState}
                 hovered={
                   interactionState === "hoverIntroduction" ||
@@ -1378,7 +1393,9 @@ export function AdventureScene({
                   handleFocusClick("introduction");
                 }}
                 onKeyCardHoverChange={setIsKeyCardHovered}
+                onKeyCardFocusChange={setIsKeyCardFocused}
                 onKeyCardClick={openResume}
+                onDetailControlRegister={registerIntroductionControl}
               />
               <Billboard
                 billboardRef={billboardRef}
@@ -1389,6 +1406,7 @@ export function AdventureScene({
                 onHoverChange={(hovered) => updateHover("billboard", hovered)}
                 onClick={() => handleFocusClick("billboard")}
                 onNoteClick={selectProject}
+                onNoteControlRegister={registerProjectControl}
                 activeNoteId={projectSelection?.id ?? null}
                 hideThumbnails={cabinTransitionFadeState !== "idle"}
                 reducedMotion={reducedMotion}
@@ -1426,56 +1444,6 @@ export function AdventureScene({
             </SceneErrorBoundary>
           </Canvas>
         </div>
-        {interactionState === "billboardCloseup" && (
-          <nav className="scene-project-notes" aria-label="Billboard projects" hidden={projectSelection !== null}>
-            {PROJECT_NOTES.map((project) => (
-              <button
-                key={project.id}
-                ref={(control) => { projectControlsRef.current[project.id] = control; }}
-                type="button"
-                aria-haspopup="dialog"
-                onClick={() => selectProject(project.id)}
-              >
-                {project.title}
-              </button>
-            ))}
-          </nav>
-        )}
-        {interactionState === "tabletsCloseup" && (
-          <nav className="scene-experience-patches" aria-label="Campfire roles" hidden={experienceSelection !== null}>
-            {EXPERIENCE_ENTRIES.map((entry) => (
-              <button
-                key={entry.id}
-                ref={(control) => { experienceControlsRef.current[entry.id] = control; }}
-                type="button"
-                aria-haspopup="dialog"
-                onClick={() => selectExperience(entry.id)}
-              >
-                {entry.company}
-              </button>
-            ))}
-          </nav>
-        )}
-        {interactionState === "introductionCloseup" && (
-          <nav className="scene-introduction-actions" aria-label="Backpack" hidden={!canUseIntroductionActions}>
-            <button ref={readIntroductionRef} type="button" aria-haspopup="dialog" onClick={openIntroduction}>
-              Read Introduction
-            </button>
-            <button
-              ref={resumeTriggerRef}
-              type="button"
-              aria-haspopup="dialog"
-              data-tag-highlight={isKeyCardHovered || isKeyCardFocused || undefined}
-              onFocus={(event) => setIsKeyCardFocused(event.currentTarget.matches(":focus-visible"))}
-              onBlur={() => setIsKeyCardFocused(false)}
-              onPointerEnter={() => setIsKeyCardHovered(true)}
-              onPointerLeave={() => setIsKeyCardHovered(false)}
-              onClick={openResume}
-            >
-              Resume &amp; contact
-            </button>
-          </nav>
-        )}
       </div>
 
       <header

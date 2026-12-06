@@ -696,49 +696,44 @@ main {
   box-shadow: var(--vt-overlay-shadow-note);
 }
 
-.scene-project-notes {
+/* Pointer input stays on the scene meshes. */
+.scene-object-anchor,
+.scene-object-button {
+  pointer-events: none;
+}
+
+.scene-object-button {
+  position: relative;
+  display: block;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  opacity: 0;
+}
+
+.scene-object-button[tabindex="0"]:focus-visible {
+  opacity: 1;
+  outline: 2px solid #fff3d6;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #282215, 0 0 0 5px #282215;
+}
+
+.scene-object-button span {
   position: absolute;
-  z-index: 8;
-  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  top: calc(100% + 0.5rem);
   left: 50%;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.25rem;
-  width: min(46rem, calc(100% - 1.5rem));
-  padding: 0.3rem;
-  transform: translate(-50%, calc(100% + 2rem));
-  border: 1px solid #d4c09d;
-  border-radius: 8px;
-  background: #3a3328f5;
-  color: #f9efdd;
-}
-
-.scene-project-notes:focus-within {
+  width: max-content;
+  max-width: min(7.5rem, 26vw);
+  padding: 0.25rem 0.45rem;
   transform: translateX(-50%);
-}
-
-.scene-project-notes[hidden] {
-  display: none;
-}
-
-.scene-project-notes button {
-  min-width: 0;
-  min-height: 2.75rem;
-  padding: 0.3rem 0.25rem;
-  border: 1px solid #bda77e73;
   border-radius: 4px;
-  background: #f6eddd;
-  color: #362c20;
-  font: 700 0.8rem/1.2 Inter, Avenir, Helvetica, Arial, sans-serif;
+  background: #31291d;
+  color: #fff3d6;
+  font: 700 0.75rem/1.25 Inter, Avenir, Helvetica, Arial, sans-serif;
   overflow-wrap: anywhere;
-  cursor: pointer;
-}
-
-.scene-project-notes button:hover,
-.scene-project-notes button:focus-visible {
-  outline: 2px solid #f9da9c;
-  outline-offset: 1px;
-  background: #fffcf3;
 }
 
 .project-sheet-overlay {
@@ -1007,56 +1002,6 @@ main {
   }
 }
 
-@media (max-width: 720px), (orientation: portrait) and (max-width: 900px) {
-  .scene-project-notes {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    transform: translateX(-50%);
-  }
-}
-
-.scene-experience-patches {
-  position: absolute;
-  z-index: 8;
-  inset: auto auto max(0.75rem, env(safe-area-inset-bottom)) 50%;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.3rem;
-  width: min(51rem, calc(100% - 1.5rem));
-  padding: 0.35rem;
-  transform: translate(-50%, calc(100% + 2rem));
-  border: 1px solid #ab9b7c;
-  border-radius: 7px;
-  background: #383528f5;
-}
-
-.scene-experience-patches:focus-within {
-  transform: translateX(-50%);
-}
-
-.scene-experience-patches[hidden] {
-  display: none;
-}
-
-.scene-experience-patches button {
-  min-width: 0;
-  min-height: 2.75rem;
-  padding: 0.32rem 0.45rem;
-  border: 1px solid #baa98b;
-  border-radius: 4px;
-  background: #eee5d3;
-  color: #2c372e;
-  font: 700 0.76rem/1.2 Inter, Avenir, Helvetica, Arial, sans-serif;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-
-.scene-experience-patches button:hover,
-.scene-experience-patches button:focus-visible {
-  outline: 2px solid #e4c791;
-  outline-offset: 1px;
-  background: #fbf5e9;
-}
-
 .experience-sheet-overlay {
   --experience-edge: clamp(0.5rem, 2.4vw, 2rem);
   --experience-reveal: 0;
@@ -1321,13 +1266,6 @@ main {
   clip-path: inset(50%);
 }
 
-@media (max-width: 720px), (max-aspect-ratio: 1/1) {
-  .scene-experience-patches {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    transform: translateX(-50%);
-  }
-}
-
 @media (max-width: 540px) {
   .experience-sheet__close-label {
     display: none;
@@ -1473,45 +1411,6 @@ main {
 
 .introduction-detail-copy p + p {
   margin-top: 0.7rem;
-}
-
-.scene-introduction-actions {
-  position: absolute;
-  z-index: 8;
-  inset: auto auto max(0.85rem, env(safe-area-inset-bottom)) 50%;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.4rem;
-  width: min(24rem, calc(100% - 1.5rem));
-  padding: 0.35rem;
-  transform: translateX(-50%);
-  border: 1px solid #b5a082;
-  border-radius: 7px;
-  background: #3b372df5;
-}
-
-.scene-introduction-actions[hidden] {
-  display: none;
-}
-
-.scene-introduction-actions button {
-  min-width: 0;
-  min-height: 2.75rem;
-  padding: 0.3rem 0.4rem;
-  border: 1px solid #c8b08b;
-  border-radius: 4px;
-  background: #f0e5d1;
-  color: #363429;
-  font: 700 0.79rem/1.25 Inter, Avenir, Helvetica, Arial, sans-serif;
-  cursor: pointer;
-}
-
-.scene-introduction-actions button:hover,
-.scene-introduction-actions button:focus-visible,
-.scene-introduction-actions button[data-tag-highlight] {
-  outline: 2px solid #e9c791;
-  outline-offset: 1px;
-  background: #fff6e7;
 }
 
 .introduction-spread-overlay {

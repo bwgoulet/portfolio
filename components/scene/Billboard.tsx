@@ -10,6 +10,7 @@ import { Group, MeshStandardMaterial, Vector3, type Camera, type Mesh } from 'th
 import { MOTION_TIERS, PALETTE, SCENE_ANCHORS } from '@/config/sceneConfig';
 import { VISUAL_TOKENS } from '@/config/visualTokens';
 import { LandmarkTitle } from './LandmarkTitle';
+import { SceneObjectButton } from './SceneObjectButton';
 import { LANDMARK_CLICK_SLOP, pointerRemainsOnTarget } from './landmarkPointer';
 import { PROJECT_NOTES } from './projectNotes';
 
@@ -75,6 +76,7 @@ type BillboardProps = {
   onHoverChange: (hovered: boolean) => void;
   onClick: () => void;
   onNoteClick: (noteId: string) => void;
+  onNoteControlRegister: (id: string, control: HTMLButtonElement | null) => void;
   activeNoteId: string | null;
   hideThumbnails: boolean;
   billboardRef: RefObject<Group | null>;
@@ -89,6 +91,7 @@ export const Billboard = memo(function Billboard({
   onHoverChange,
   onClick,
   onNoteClick,
+  onNoteControlRegister,
   activeNoteId,
   hideThumbnails,
   billboardRef,
@@ -289,6 +292,16 @@ export const Billboard = memo(function Billboard({
                 />
               </div>
             </Html>
+            {notesInteractive && (
+              <SceneObjectButton
+                id={note.id}
+                label={note.title}
+                position={[0, 0, paperZ]}
+                enabled={!activeNoteId}
+                onActivate={() => onNoteClick(note.id)}
+                onRegister={onNoteControlRegister}
+              />
+            )}
             {notesInteractive && !activeNoteId && (
               <mesh
                 position={[0, 0, 0.03]}

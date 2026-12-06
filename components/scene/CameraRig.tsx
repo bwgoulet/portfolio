@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useThree } from '@react-three/fiber';
-import { PerspectiveCamera, Vector3 } from 'three';
+import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import { CAMERA_PRESETS, FocusTarget, MOTION_TIERS } from '@/config/sceneConfig';
 import { animateValue } from '@/lib/animation';
 
@@ -14,8 +14,21 @@ type CameraRigProps = {
   reducedMotion: boolean;
 };
 
+// Keep the close-up objects in frame at narrow aspect ratios so they remain tappable.
+const CLOSEUP_MIN_ASPECT: Partial<Record<FocusTarget, number>> = {
+  billboard: 1.12,
+  tablets: 1.48,
+  introduction: 0.6,
+};
+
 export function CameraRig({ targetKey, isTransitioning, onTransitionEnd, onTransitionProgress, reducedMotion }: CameraRigProps) {
   const camera = useThree((state) => state.camera as PerspectiveCamera);
+  const aspect = useThree(({ size }) => size.height ? size.width / size.height : 0);
+  const preset = CAMERA_PRESETS[targetKey];
+  const minAspect = CLOSEUP_MIN_ASPECT[targetKey];
+  const fov = minAspect && aspect > 0 && aspect < minAspect
+    ? MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(preset.fov) / 2) * minAspect / aspect))
+    : preset.fov;
   const lookAt = useRef(new Vector3(...CAMERA_PRESETS.overview.lookAt));
   const onTransitionEndRef = useRef(onTransitionEnd);
   const onTransitionProgressRef = useRef(onTransitionProgress);
@@ -29,14 +42,13 @@ export function CameraRig({ targetKey, isTransitioning, onTransitionEnd, onTrans
   }, [onTransitionEnd, onTransitionProgress]);
 
   useEffect(() => {
-    const preset = CAMERA_PRESETS[targetKey];
     const transitionStartTime = performance.now();
     const transitionDurationMs = MOTION_TIERS.macro.cameraDuration * 1000;
 
     if (!isTransitioning || reducedMotion) {
       camera.position.set(...preset.position);
       lookAt.current.set(...preset.lookAt);
-      camera.fov = preset.fov;
+      camera.fov = fov;
       camera.lookAt(lookAt.current);
       camera.updateProjectionMatrix();
       onTransitionProgressRef.current?.(targetKey, 1);
@@ -68,7 +80,7 @@ export function CameraRig({ targetKey, isTransitioning, onTransitionEnd, onTrans
     });
 
     const tweenFov = animateValue(camera, {
-      fov: preset.fov,
+      fov,
       duration: MOTION_TIERS.macro.cameraDuration,
       ease: MOTION_TIERS.macro.cameraEase,
       onUpdate: () => camera.updateProjectionMatrix(),
@@ -86,7 +98,7 @@ export function CameraRig({ targetKey, isTransitioning, onTransitionEnd, onTrans
       tweenFov.kill();
       if (settleTimer) clearTimeout(settleTimer);
     };
-  }, [camera, isTransitioning, reducedMotion, targetKey]);
+  }, [camera, fov, isTransitioning, preset, reducedMotion, targetKey]);
 
   return null;
 }
