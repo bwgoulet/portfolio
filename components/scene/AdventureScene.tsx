@@ -28,9 +28,10 @@ import { CameraRig } from "./CameraRig";
 import { LightingAtmosphere } from "./LightingAtmosphere";
 import { LowPolyEnvironment } from "./LowPolyEnvironment";
 import { InteractionState, InteractiveTarget } from "./types";
-import { CABIN_INTERIOR_ARTWORKS, GALLERY_PHOTOS } from "./cabinAssets";
-import type { GalleryMediaOrigin } from "./galleryPresentation";
+import { CABIN_INTERIOR_ARTWORKS, CONTROLLER_VIDEO, GALLERY_PHOTOS } from "./cabinAssets";
+import type { GalleryControllerPickup, GalleryMediaOrigin } from "./galleryPresentation";
 import { GalleryViewer } from "./GalleryViewer";
+import { HeldController } from "./HeldController";
 import { PROJECT_NOTES, PROJECT_NOTE_RECORD } from "./projectNotes";
 import { ProjectSheet } from "./ProjectSheet";
 import { EXPERIENCE_ENTRIES, EXPERIENCE_RECORD } from "./experienceData";
@@ -393,6 +394,10 @@ export function AdventureScene() {
     origin: GalleryMediaOrigin | null;
     closing: boolean;
   } | null>(null);
+  const [controllerSelection, setControllerSelection] = useState<{
+    pickup: GalleryControllerPickup;
+    closing: boolean;
+  } | null>(null);
   const [selectedStateId, setSelectedStateId] = useState<string | null>(null);
   const [introductionDialog, setIntroductionDialog] = useState<
     { kind: "introduction"; origin: IntroductionOrigin | null } | { kind: "resume" } | null
@@ -501,6 +506,7 @@ export function AdventureScene() {
     projectSelection !== null ||
     experienceSelection !== null ||
     gallerySelection !== null ||
+    controllerSelection !== null ||
     selectedStateId !== null ||
     introductionDialog !== null ||
     chasing50Journal !== null;
@@ -531,7 +537,7 @@ export function AdventureScene() {
   const selectedNote = projectSelection ? PROJECT_NOTE_RECORD[projectSelection.id] : null;
   const selectedExperience = experienceSelection ? EXPERIENCE_RECORD[experienceSelection.id] : null;
   const selectedGalleryPhoto = gallerySelection
-    ? ([...GALLERY_PHOTOS, ...CABIN_INTERIOR_ARTWORKS].find(
+    ? ([...GALLERY_PHOTOS, ...CABIN_INTERIOR_ARTWORKS, CONTROLLER_VIDEO].find(
         (photo) => photo.id === gallerySelection.id,
       ) ?? null)
     : null;
@@ -648,6 +654,23 @@ export function AdventureScene() {
   const openGalleryDetail = useCallback((id: string, origin: GalleryMediaOrigin | null, control: HTMLButtonElement | null) => {
     lastTriggerRef.current = control;
     setGallerySelection((current) => current ?? { id, origin, closing: false });
+  }, []);
+
+  const openController = useCallback((pickup: GalleryControllerPickup, control: HTMLButtonElement | null) => {
+    lastTriggerRef.current = control;
+    setControllerSelection((current) => current ?? { pickup, closing: false });
+  }, []);
+
+  const closeController = useCallback(() => {
+    setControllerSelection((current) => current && !current.closing ? { ...current, closing: true } : current);
+  }, []);
+
+  const dismissController = useCallback(() => {
+    setControllerSelection((current) => current?.closing ? null : current);
+  }, []);
+
+  const playControllerVideo = useCallback(() => {
+    setGallerySelection((current) => current ?? { id: CONTROLLER_VIDEO.id, origin: null, closing: false });
   }, []);
 
   const resumeOverlay = useOverlayDismiss(closeIntroductionDialog, modalRef);
@@ -885,6 +908,7 @@ export function AdventureScene() {
       setProjectSelection(null);
       setExperienceSelection(null);
       setGallerySelection(null);
+      setControllerSelection(null);
       setIntroductionDialog(null);
       setChasing50Journal(null);
 
@@ -983,6 +1007,7 @@ export function AdventureScene() {
     setProjectSelection(null);
     setExperienceSelection(null);
     setGallerySelection(null);
+    setControllerSelection(null);
     setIntroductionDialog(null);
     setChasing50Journal(null);
   }, []);
@@ -1009,6 +1034,7 @@ export function AdventureScene() {
       setInteractionState("transitioning");
       setFocusTarget("cabinInterior");
       setGallerySelection(null);
+      setControllerSelection(null);
       return;
     }
 
@@ -1376,9 +1402,10 @@ export function AdventureScene() {
                     visible={isCabinInteriorRevealed}
                     reducedMotion={reducedMotion}
                     photosInteractive={
-                      interactionState === "cabinCloseup" && !isFreeModeEnabled && !gallerySelection
+                      interactionState === "cabinCloseup" && !isFreeModeEnabled && !gallerySelection && !controllerSelection
                     }
                     onPhotoSelect={openGalleryDetail}
+                    onControllerSelect={openController}
                   />
                 </Suspense>
               )}
@@ -1561,6 +1588,18 @@ export function AdventureScene() {
           reducedMotion={reducedMotion}
           onClose={closeChasing50Journal}
           onExploreMap={exploreChasing50Map}
+        />
+      )}
+
+      {interactionState === "cabinCloseup" && controllerSelection && (
+        <HeldController
+          pickup={controllerSelection.pickup}
+          closing={controllerSelection.closing}
+          covered={gallerySelection !== null}
+          reducedMotion={reducedMotion}
+          onPlay={playControllerVideo}
+          onClose={closeController}
+          onDismiss={dismissController}
         />
       )}
 

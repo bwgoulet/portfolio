@@ -6,7 +6,7 @@ import { MOTION_TIERS } from "@/config/sceneConfig";
 import { animateValue } from "@/lib/animation";
 import { CABIN_DISPLAY_GRIDS, type GalleryDetail, type GalleryPhoto } from "./cabinAssets";
 import {
-  GALLERY_CRT_SCREEN, GALLERY_CRT_THUMBNAIL, GALLERY_GRID_GAP, GALLERY_PRINT_INSET,
+  GALLERY_CRT_SCREEN, GALLERY_GRID_GAP, GALLERY_PRINT_INSET,
   galleryGridTiles, type GalleryMediaOrigin,
 } from "./galleryPresentation";
 import type { LandmarkPlaneAnchor } from "./landmarkProjection";
@@ -53,7 +53,7 @@ function GalleryFrame({ entry }: { entry: GalleryDetail }) {
   );
 }
 
-function GalleryVideo({ src, title, embedUrl }: { src: string; title: string; embedUrl?: string }) {
+function GalleryVideo({ src, title, poster, embedUrl }: { src: string; title: string; poster?: string; embedUrl?: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
 
@@ -74,7 +74,7 @@ function GalleryVideo({ src, title, embedUrl }: { src: string; title: string; em
       <video
         ref={videoRef}
         className="gallery-video-player"
-        poster={GALLERY_CRT_THUMBNAIL}
+        poster={poster}
         aria-label={title}
         controls
         playsInline
@@ -101,8 +101,9 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
   onDismiss: () => void;
 }) {
   const videoSrc = "videoSrc" in entry ? entry.videoSrc : undefined;
+  const videoPoster = "videoPoster" in entry ? entry.videoPoster : undefined;
   const kind = videoSrc ? "video" : CABIN_DISPLAY_GRIDS.some(({ id }) => id === entry.id) ? "frame" : "print";
-  const aspect = videoSrc ? VIDEO_ASPECT : "size" in entry
+  const aspect = videoSrc ? ("videoAspect" in entry ? entry.videoAspect : undefined) ?? VIDEO_ASPECT : "size" in entry
     ? (entry.size[0] - 2 * GALLERY_PRINT_INSET) / (entry.size[1] - 2 * GALLERY_PRINT_INSET)
     : 1;
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -231,10 +232,10 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
           <div className="gallery-object-face" ref={faceRef}>
             {videoSrc ? (
               showingControls ? (
-                <GalleryVideo src={videoSrc} title={entry.title} embedUrl={"videoEmbedUrl" in entry ? entry.videoEmbedUrl : undefined} />
-              ) : (
-                <Image className="gallery-screen-poster" src={GALLERY_CRT_THUMBNAIL} alt="" width={256} height={144} unoptimized loading="eager" />
-              )
+                <GalleryVideo src={videoSrc} title={entry.title} poster={videoPoster} embedUrl={"videoEmbedUrl" in entry ? entry.videoEmbedUrl : undefined} />
+              ) : videoPoster ? (
+                <Image className="gallery-screen-poster" src={videoPoster} alt="" width={256} height={144} unoptimized loading="eager" />
+              ) : null
             ) : kind === "frame" ? (
               <GalleryFrame entry={entry} />
             ) : (

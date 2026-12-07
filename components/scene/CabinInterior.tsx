@@ -25,8 +25,10 @@ import {
   GALLERY_FRAME_SIZE,
   GALLERY_GRID_MAT,
   GALLERY_PRINT_INSET,
+  type GalleryControllerPickup,
   type GalleryMediaOrigin,
 } from "./galleryPresentation";
+import { createControllerPickup } from "./galleryController";
 import { projectLandmarkPlane } from "./landmarkProjection";
 import { SceneObjectButton } from "./SceneObjectButton";
 
@@ -57,6 +59,8 @@ const DESK_SCALE = 0.016;
 const CRT_Z = -0.385;
 const DESK_SHELF_DEPTH = 0.16;
 const DESK_SHELF_THICKNESS = 0.032;
+const CONTROLLER_STAND_X = -0.165;
+const CONTROLLER_STAND_TOP = 0.035;
 
 const TAPE_START_Z = -0.65;
 const TAPE_INSERTED_Z = -0.115;
@@ -98,10 +102,31 @@ const forceDiffuseOnlyOnSceneMaterials = (scene: THREE.Object3D) => {
   });
 };
 
+function ShelfBook({ size: [width, height, depth], color, position, yaw = 0 }: {
+  size: [number, number, number];
+  color: string;
+  position: [number, number, number];
+  yaw?: number;
+}) {
+  return (
+    <group position={position} rotation={[0, yaw, 0]}>
+      <mesh>
+        <boxGeometry args={[width, height, depth]} />
+        <meshStandardMaterial color={color} />
+      </mesh>
+      <mesh position={[width * 0.035, 0, depth / 2 + 0.0005]}>
+        <planeGeometry args={[width * 0.81, height * 0.7]} />
+        <meshStandardMaterial color="#d8c6a7" roughness={1} />
+      </mesh>
+    </group>
+  );
+}
+
 type CabinInteriorProps = {
   visible: boolean;
   photosInteractive: boolean;
   onPhotoSelect: (photoId: string, origin: GalleryMediaOrigin | null, control: HTMLButtonElement | null) => void;
+  onControllerSelect: (pickup: GalleryControllerPickup, control: HTMLButtonElement | null) => void;
   reducedMotion: boolean;
   qualityTier: SceneQualityTier;
 };
@@ -127,6 +152,7 @@ export const CabinInterior = memo(function CabinInterior({
   visible,
   photosInteractive,
   onPhotoSelect,
+  onControllerSelect,
   reducedMotion,
   qualityTier,
 }: CabinInteriorProps) {
@@ -200,7 +226,10 @@ export const CabinInterior = memo(function CabinInterior({
     controllerScene.position.x -= controllerCenter.x;
     controllerScene.position.z -= controllerCenter.z;
     controllerScene.position.y -= controllerCenter.y;
-    return { scene: controllerScene, size: controllerSize };
+    const button = controllerScene.getObjectsByProperty("isMesh", true).find((object): object is THREE.Mesh =>
+      object instanceof THREE.Mesh && !Array.isArray(object.material) && object.material.name === "Verde.001",
+    );
+    return { scene: controllerScene, size: controllerSize, button };
   }, [gameCubeControllerGltf.scene, quality.shadows]);
   const crtScale = useMemo(() => {
     if (crtModel.size.y <= Number.EPSILON) return 1;
@@ -212,6 +241,7 @@ export const CabinInterior = memo(function CabinInterior({
     const desiredControllerWidth = 0.18;
     return desiredControllerWidth / gameCubeControllerModel.size.x;
   }, [gameCubeControllerModel.size.x]);
+  const controllerShelfY = CONTROLLER_STAND_TOP + gameCubeControllerModel.size.z * gameCubeControllerScale / 2;
   const galleryTextureSources = useMemo(
     () => Array.from(new Set(GALLERY_PHOTOS.map((photo) => photo.textureSrc))),
     [],
@@ -243,6 +273,7 @@ export const CabinInterior = memo(function CabinInterior({
   const cabinInteriorRef = useRef<THREE.Group | null>(null);
   const crtRef = useRef<THREE.Group | null>(null);
   const tapeRef = useRef<THREE.Group | null>(null);
+  const controllerRef = useRef<THREE.Group | null>(null);
   const hoveredPhotoIdRef = useRef<string | null>(null);
   const [woodFloorTexture, wallTexture, tableTexture] = useTexture([
     "/textures-optimized/wood_floor_worn_diff_4k.jpg",
@@ -357,8 +388,8 @@ export const CabinInterior = memo(function CabinInterior({
     });
   };
 
-  const setArtworkHover = (object: THREE.Object3D, hovered: boolean) => {
-    const scale = hovered ? 1.03 : 1;
+  const setArtworkHover = (object: THREE.Object3D, hovered: boolean, baseScale = 1) => {
+    const scale = hovered ? baseScale * 1.03 : baseScale;
     setInteractiveCursor(hovered);
     if (reducedMotion) return;
     gsap.killTweensOf(object.scale);
@@ -428,6 +459,16 @@ export const CabinInterior = memo(function CabinInterior({
 
   function activatePhoto(photo: GalleryPhoto) {
     activateMedia(photo.id, photo.size[0] + 0.016, photo.size[1] + 0.016, photo);
+  }
+
+  function activateController() {
+    const holder = controllerRef.current;
+    if (!photosInteractive || !holder) return;
+    gsap.killTweensOf(holder.scale);
+    setInteractiveCursor(false);
+    const pickup = createControllerPickup(holder, gameCubeControllerScale, gameCubeControllerModel.size.x,
+      gameCubeControllerModel.button, camera, gl.domElement);
+    if (pickup) onControllerSelect(pickup, galleryControls.current.controller ?? null);
   }
 
   const isDisplayGridHit = <TEvent extends Event>(
@@ -593,23 +634,57 @@ export const CabinInterior = memo(function CabinInterior({
           <boxGeometry args={[0.66, 0.025, 0.014]} />
           <meshStandardMaterial color={cabinInterior.shelfWood} />
         </mesh>
-        <group position={[-0.11, DESK_SHELF_THICKNESS / 2, 0.075]} scale={gameCubeControllerScale}>
+        <mesh position={[CONTROLLER_STAND_X, (DESK_SHELF_THICKNESS / 2 + CONTROLLER_STAND_TOP) / 2, 0.076]}>
+          <boxGeometry args={[0.21, CONTROLLER_STAND_TOP - DESK_SHELF_THICKNESS / 2, 0.108]} />
+          <meshStandardMaterial color={cabinInterior.shelfWood} roughness={1} />
+        </mesh>
+        <mesh position={[CONTROLLER_STAND_X, 0.054, 0.041]}>
+          <boxGeometry args={[0.112, 0.052, 0.022]} />
+          <meshStandardMaterial color={cabinInterior.shelfWood} roughness={1} />
+        </mesh>
+        <group
+          ref={controllerRef}
+          position={[CONTROLLER_STAND_X, controllerShelfY, 0.038]}
+          rotation={[Math.PI / 2, -0.25, 0, "YXZ"]}
+          scale={gameCubeControllerScale}
+        >
           <primitive object={gameCubeControllerModel.scene} />
+          <mesh
+            position={[0, gameCubeControllerModel.size.y / 2, 0]}
+            onPointerEnter={(event) => {
+              if (!photosInteractive || !controllerRef.current) return;
+              event.stopPropagation();
+              setArtworkHover(controllerRef.current, true, gameCubeControllerScale);
+            }}
+            onPointerLeave={() => {
+              if (photosInteractive && controllerRef.current) setArtworkHover(controllerRef.current, false, gameCubeControllerScale);
+            }}
+            onClick={(event) => {
+              if (!photosInteractive) return;
+              event.stopPropagation();
+              activateController();
+            }}
+          >
+            <boxGeometry args={[gameCubeControllerModel.size.x + 0.25, gameCubeControllerModel.size.y + 0.15, gameCubeControllerModel.size.z + 0.17]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+          </mesh>
         </group>
+        <SceneObjectButton
+          id="controller"
+          label="Pick up GameCube controller"
+          position={[CONTROLLER_STAND_X, controllerShelfY, 0.12]}
+          enabled={photosInteractive}
+          onActivate={activateController}
+          onRegister={registerGalleryControl}
+        />
         {[-0.245, 0.245].map((x) => (
           <mesh key={x} position={[x, -0.04, 0.022]}>
             <boxGeometry args={[0.045, 0.055, 0.046]} />
             <meshStandardMaterial color={cabinInterior.shelfWood} />
           </mesh>
         ))}
-        <mesh position={[0.19, 0.029, 0.051]} rotation={[0, 0.035, 0]}>
-          <boxGeometry args={[0.14, 0.026, 0.08]} />
-          <meshStandardMaterial color={cabinInterior.decorBookA} />
-        </mesh>
-        <mesh position={[0.18, 0.053, 0.05]} rotation={[0, -0.09, 0]}>
-          <boxGeometry args={[0.11, 0.022, 0.074]} />
-          <meshStandardMaterial color={cabinInterior.decorBookB} />
-        </mesh>
+        <ShelfBook position={[0.19, 0.029, 0.051]} yaw={0.035} size={[0.14, 0.026, 0.08]} color={cabinInterior.decorBookA} />
+        <ShelfBook position={[0.18, 0.053, 0.05]} yaw={-0.09} size={[0.11, 0.022, 0.074]} color={cabinInterior.decorBookB} />
       </group>
 
       <group position={[0.832, 1.35, -0.43]} rotation={[0, -Math.PI / 2, 0]}>
@@ -721,14 +796,8 @@ export const CabinInterior = memo(function CabinInterior({
           <boxGeometry args={[0.634, 0.045, 0.11]} />
           <meshStandardMaterial color={cabinInterior.shelfWood} flatShading />
         </mesh>
-        <mesh position={[-0.15, 0.1025, 0]}>
-          <boxGeometry args={[0.08, 0.16, 0.08]} />
-          <meshStandardMaterial color={cabinInterior.decorBookA} flatShading />
-        </mesh>
-        <mesh position={[-0.06, 0.0925, 0]}>
-          <boxGeometry args={[0.07, 0.14, 0.08]} />
-          <meshStandardMaterial color={cabinInterior.decorBookB} flatShading />
-        </mesh>
+        <ShelfBook position={[-0.15, 0.1025, 0]} size={[0.08, 0.16, 0.08]} color={cabinInterior.decorBookA} />
+        <ShelfBook position={[-0.06, 0.0925, 0]} size={[0.07, 0.14, 0.08]} color={cabinInterior.decorBookB} />
         <mesh position={[0.12, 0.1025, 0]}>
           <cylinderGeometry args={[0.04, 0.05, 0.16, 10]} />
           <meshStandardMaterial color={cabinInterior.decorVase} flatShading />
@@ -737,14 +806,8 @@ export const CabinInterior = memo(function CabinInterior({
           <sphereGeometry args={[0.05, 8, 8]} />
           <meshStandardMaterial color={"#628e5e"} flatShading />
         </mesh>
-        <mesh position={[-0.08, -0.1975, 0]}>
-          <boxGeometry args={[0.1, 0.2, 0.08]} />
-          <meshStandardMaterial color={cabinInterior.decorBookB} flatShading />
-        </mesh>
-        <mesh position={[0.04, -0.2175, 0]}>
-          <boxGeometry args={[0.09, 0.24, 0.08]} />
-          <meshStandardMaterial color={cabinInterior.decorBookA} flatShading />
-        </mesh>
+        <ShelfBook position={[-0.08, -0.1975, 0]} size={[0.1, 0.2, 0.08]} color={cabinInterior.decorBookB} />
+        <ShelfBook position={[0.04, -0.2175, 0]} size={[0.09, 0.24, 0.08]} color={cabinInterior.decorBookA} />
       </group>
 
       {GALLERY_PHOTOS.map((photo, index) => (

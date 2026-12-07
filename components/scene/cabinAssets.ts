@@ -1,3 +1,5 @@
+import { GALLERY_PRINT_INSET } from "./galleryPresentation";
+
 export type GalleryPhoto = {
   id: string;
   position: [number, number, number];
@@ -18,13 +20,22 @@ export type GalleryDetail = Pick<
   descriptionList?: string[];
   videoEmbedUrl?: string;
   videoSrc?: string;
+  videoPoster?: string;
+  videoAspect?: number;
 };
+
+function wallPrintSize(width: number, height: number): GalleryPhoto["size"] {
+  const aspect = width / height;
+  const printHeight = Math.sqrt(0.02 / aspect);
+  const mat = 2 * GALLERY_PRINT_INSET;
+  return [printHeight * aspect + mat, printHeight + mat];
+}
 
 export const GALLERY_PHOTOS: GalleryPhoto[] = [
   {
     id: "photo-01",
-    position: [-0.5, 1.55, -0.759],
-    size: [0.196, 0.136],
+    position: [-0.5, 1.556, -0.759],
+    size: wallPrintSize(256, 170),
     rotation: -0.08,
     pinOffsetX: -0.02,
     imageSrc: "/gallery/hacknc_jump.jpeg",
@@ -34,8 +45,8 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-02",
-    position: [0.287, 0.905, -0.759],
-    size: [0.134, 0.173],
+    position: [0.31, 0.89, -0.759],
+    size: wallPrintSize(192, 256),
     rotation: -0.035,
     pinOffsetX: 0.018,
     imageSrc: "/gallery/beatduke.jpg",
@@ -45,8 +56,8 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-03",
-    position: [-0.245, 1.655, -0.759],
-    size: [0.204, 0.123],
+    position: [-0.223, 1.643, -0.759],
+    size: wallPrintSize(256, 144),
     rotation: 0.035,
     pinOffsetX: -0.015,
     imageSrc: "/gallery/pywteam.jpg",
@@ -56,8 +67,8 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-04",
-    position: [-0.108, 0.885, -0.759],
-    size: [0.134, 0.173],
+    position: [-0.075, 0.862, -0.759],
+    size: wallPrintSize(192, 256),
     rotation: 0.055,
     pinOffsetX: 0.016,
     imageSrc: "/gallery/fanclub.jpg",
@@ -67,8 +78,8 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-05",
-    position: [0.263, 1.6, -0.759],
-    size: [0.19, 0.115],
+    position: [0.23, 1.626, -0.759],
+    size: wallPrintSize(256, 144),
     rotation: -0.045,
     pinOffsetX: -0.018,
     imageSrc: "/gallery/hgod.jpg",
@@ -78,8 +89,8 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-06",
-    position: [0.49, 1.535, -0.759],
-    size: [0.133, 0.171],
+    position: [0.49, 1.545, -0.759],
+    size: wallPrintSize(192, 256),
     rotation: 0.05,
     pinOffsetX: 0.02,
     imageSrc: "/gallery/crater lake.jpg",
@@ -89,8 +100,8 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-07",
-    position: [-0.5, 1.02, -0.759],
-    size: [0.174, 0.121],
+    position: [-0.5, 1.046, -0.759],
+    size: wallPrintSize(256, 170),
     rotation: -0.045,
     pinOffsetX: 0.014,
     imageSrc: "/gallery/hellopio.jpg",
@@ -100,8 +111,8 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-08",
-    position: [-0.294, 1, -0.759],
-    size: [0.128, 0.165],
+    position: [-0.275, 1.067, -0.759],
+    size: wallPrintSize(192, 256),
     rotation: 0.025,
     pinOffsetX: -0.016,
     imageSrc: "/gallery/lily.jpg",
@@ -111,8 +122,8 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-09",
-    position: [0.098, 0.944, -0.759],
-    size: [0.131, 0.169],
+    position: [0.111, 0.997, -0.759],
+    size: wallPrintSize(192, 256),
     rotation: -0.065,
     pinOffsetX: 0.016,
     imageSrc: "/gallery/tarheel10.jpg",
@@ -122,8 +133,8 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-10",
-    position: [0, 1.305, -0.759],
-    size: [0.428, 0.326],
+    position: [-0.025, 1.354, -0.759],
+    size: wallPrintSize(256, 192),
     rotation: -0.01,
     pinOffsetX: -0.014,
     imageSrc: "/gallery/grad.jpg",
@@ -133,8 +144,8 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-11",
-    position: [0.482, 1.112, -0.759],
-    size: [0.183, 0.133],
+    position: [0.482, 1.114, -0.759],
+    size: wallPrintSize(256, 179),
     rotation: 0.055,
     pinOffsetX: 0.015,
     imageSrc: "/gallery/acting.jpg",
@@ -206,10 +217,21 @@ export const CABIN_INTERIOR_ARTWORKS: GalleryDetail[] = [
     title: "carolina in my mind",
     description:
       "A short film I made around the time I graduated from UNC.",
-    videoSrc: "/gallery/carolina-in-my-mind.mp4",
+    videoSrc: "/gallery/Carolina%20In%20My%20Mind.mp4",
+    videoPoster: "/gallery/thumbs/vidthumb.webp",
     videoEmbedUrl: "https://www.youtube.com/embed/LED7Pzxuee8",
   },
 ];
+
+export const CONTROLLER_VIDEO: GalleryDetail = {
+  id: "gamecube-watchtower",
+  title: "Along the Watchtower",
+  description: "",
+  imageSrc: "",
+  textureSrc: "",
+  videoSrc: "/gallery/along%20the%20watchtower.mp4",
+  videoAspect: 2628 / 2160,
+};
 
 export const CABIN_DISPLAY_GRIDS = CABIN_INTERIOR_ARTWORKS.filter(({ id }) =>
   id === "artwork-mirror-cube-upper" || id === "artwork-mirror-cube-lower",

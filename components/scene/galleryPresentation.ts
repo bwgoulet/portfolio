@@ -17,6 +17,14 @@ export type GalleryMediaOrigin = {
   insertTape?: (onInserted: () => void) => () => void;
 };
 
+export type GalleryControllerPickup = {
+  move: (held: boolean, reducedMotion: boolean, onComplete: () => void) => () => void;
+  resize: () => void;
+  getButtonPosition: () => { x: number; y: number } | null;
+  press: (onComplete: () => void) => () => void;
+  restore: () => void;
+};
+
 export function galleryGridTiles(id: string) {
   const games = id === "artwork-mirror-cube-lower";
   const columns = games ? [[2, 198], [282, 478], [562, 754]] : [[0, 260], [260, 520], [520, 780]];

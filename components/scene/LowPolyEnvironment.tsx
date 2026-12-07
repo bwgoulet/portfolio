@@ -31,12 +31,11 @@ import {
   CLEARING_PINES,
   FOREST_FLOOR_CENTER_Z,
   FOREST_PINES,
-  LAKE_LEVEL,
   createForestFloor,
   createIslandBank,
   type PinePlacement,
 } from "./forestFloor";
-import { createDistantHeadland, createIslandGreenery } from "./islandDetails";
+import { createIslandGreenery } from "./islandDetails";
 import { LakeSurface } from "./LakeSurface";
 import { LandmarkTitle } from "./LandmarkTitle";
 import { LANDMARK_CLICK_SLOP, pointerRemainsOnTarget } from "./landmarkPointer";
@@ -449,21 +448,17 @@ function MountainBackdrop() {
 
 function IslandDetails() {
   const greenery = useMemo(createIslandGreenery, []);
-  const headland = useMemo(() => createDistantHeadland(LAKE_LEVEL, PALETTE.skyBottom), []);
-  useEffect(() => () => {
-    greenery.dispose();
-    headland.dispose();
-  }, [greenery, headland]);
+  useEffect(() => () => greenery.dispose(), [greenery]);
 
   return (
-    <>
-      <mesh geometry={greenery} receiveShadow>
-        <meshStandardMaterial vertexColors flatShading roughness={0.96} side={THREE.DoubleSide} />
-      </mesh>
-      <mesh geometry={headland}>
-        <meshBasicMaterial vertexColors fog={false} toneMapped={false} />
-      </mesh>
-    </>
+    <mesh geometry={greenery} receiveShadow>
+      <meshStandardMaterial
+        vertexColors
+        flatShading
+        roughness={0.96}
+        side={THREE.DoubleSide}
+      />
+    </mesh>
   );
 }
 

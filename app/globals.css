@@ -1506,6 +1506,54 @@ main {
   content: "";
 }
 
+.gallery-controller-overlay {
+  position: fixed;
+  z-index: 79;
+  background: radial-gradient(ellipse at center, transparent 18%, #13151641 58%, #090b0ddb 100%);
+  backdrop-filter: none;
+}
+
+.gallery-controller-panel {
+  width: min(68vw, 43vh);
+  aspect-ratio: 1.24;
+  outline: none;
+  pointer-events: none;
+}
+
+.gallery-controller-panel[data-held] {
+  cursor: auto;
+  pointer-events: auto;
+}
+
+.gallery-controller-a {
+  position: fixed;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: #f6ffef;
+  font: 800 0.9rem/1 system-ui, sans-serif;
+  text-shadow: 0 1px 3px #10261e;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+
+.gallery-controller-a:hover,
+.gallery-controller-a:focus-visible {
+  border-color: #ccebd3;
+  outline: 2px solid #203b2d;
+}
+
+.gallery-controller-a:active span { transform: scale(0.86); }
+
+@media (prefers-reduced-motion: reduce) {
+  .gallery-controller-a:active span { transform: none; }
+}
+
 .gallery-object-viewer {
   --gallery-max-width: 44rem;
   --gallery-caption-space: min(5rem, calc(var(--gallery-height) * 0.24));
