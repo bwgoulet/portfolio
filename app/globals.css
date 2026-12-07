@@ -1559,14 +1559,12 @@ main {
 }
 
 .gallery-poker-case-hit,
-.gallery-dealer-button,
-.gallery-poker-note-trigger {
+.gallery-dealer-button {
   position: fixed;
   pointer-events: auto;
 }
 
-.gallery-dealer-button,
-.gallery-poker-note-trigger {
+.gallery-dealer-button {
   min-width: 44px;
   min-height: 44px;
   padding: 0;
@@ -1591,51 +1589,6 @@ main {
 
 .gallery-dealer-button:focus-visible .gallery-dealer-rim {
   border: 2px solid #35261d;
-}
-
-.gallery-poker-note-trigger { border-radius: 3px; }
-
-.gallery-poker-note-trigger:hover,
-.gallery-poker-note-trigger:focus-visible {
-  outline: 2px solid #f6e6c7;
-  outline-offset: 2px;
-}
-
-.gallery-poker-note-mount {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  width: min(88vw, 24rem, calc((100vh - 6rem) * 1.5));
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-
-.gallery-poker-note-paper {
-  position: absolute;
-  inset: 0;
-  padding: clamp(1rem, 5vw, 2rem);
-  overflow: auto;
-  overscroll-behavior: contain;
-  overflow-wrap: anywhere;
-  background: #f0e3c3;
-  color: #302820;
-  box-shadow: 0 10px 32px #160f0b80;
-  font: italic clamp(1.15rem, 4vw, 1.5rem)/1.5 "Segoe Print", "Bradley Hand", "Comic Sans MS", Georgia, serif;
-  white-space: pre-wrap;
-  opacity: 0;
-  transform-origin: top left;
-  pointer-events: none;
-}
-
-.gallery-poker-note-paper[data-readable] { pointer-events: auto; }
-.gallery-poker-note-paper:focus-visible { outline: 2px solid #614b38; outline-offset: -4px; }
-
-.gallery-poker-note-return {
-  position: absolute;
-  top: calc(100% + 0.75rem);
-  left: 50%;
-  transform: translateX(-50%);
-  pointer-events: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {

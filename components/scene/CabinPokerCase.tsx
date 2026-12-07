@@ -5,32 +5,36 @@ import { useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import {
   BoxGeometry, CanvasTexture, Color, Object3D, SRGBColorSpace, Vector2,
-  type Group, type InstancedMesh, type Mesh, type MeshStandardMaterial, type Vector3Tuple,
+  type Group, type InstancedMesh, type MeshStandardMaterial, type Vector3Tuple,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   createPokerPickup, POKER_CASE_DEPTH as depth, POKER_CASE_WIDTH as width,
   POKER_DEALER_BACK_TEXT, POKER_DEALER_RADIUS, POKER_DEALER_SEGMENTS, POKER_DEALER_THICKNESS,
-  POKER_HINGE_HEIGHT, POKER_LID_ANGLE, POKER_LID_NOTE_TEXT, POKER_NOTE_HEIGHT, POKER_NOTE_WIDTH,
+  POKER_HINGE_HEIGHT, POKER_LID_ANGLE,
   type GalleryPokerPickup,
 } from "./galleryPoker";
 import { SceneObjectButton } from "./SceneObjectButton";
 
 const RESTING_YAW = Math.PI / 4;
 const RESTING_SCALE = 0.8;
-const DEALER_POSITION: Vector3Tuple = [0, 0.018, 0.012];
-const BLIND_RADIUS = 0.0145;
+const BLIND_RADIUS = 0.016;
 const BLIND_THICKNESS = 0.003;
+const BLIND_FACE_LIFT = 0.0002;
+const BLIND_LAYER_HEIGHT = BLIND_THICKNESS + BLIND_FACE_LIFT;
+const CHIP_RECESS_FLOOR = 0.0135;
+const FIRST_BLIND_Y = CHIP_RECESS_FLOOR + BLIND_THICKNESS / 2;
+const DEALER_POSITION: Vector3Tuple = [0, CHIP_RECESS_FLOOR + 2 * BLIND_LAYER_HEIGHT + POKER_DEALER_THICKNESS / 2, 0.012];
 const BLIND_CHIPS: { label: string; color: string; position: Vector3Tuple; yaw: number }[] = [
-  { label: "BIG BLIND", color: "#b4c9b0", position: [-0.013, 0.0205, -0.021], yaw: -0.19 },
-  { label: "SMALL BLIND", color: "#dbb47e", position: [0.014, 0.0235, -0.018], yaw: 0.15 },
+  { label: "BIG BLIND", color: "#b4c9b0", position: [-0.0075, FIRST_BLIND_Y, 0.001], yaw: -0.19 },
+  { label: "SMALL BLIND", color: "#dbb47e", position: [0.0075, FIRST_BLIND_Y + BLIND_LAYER_HEIGHT, 0.0025], yaw: 0.15 },
 ];
-const DEALER_RECESS = [
-  new Vector2(POKER_DEALER_RADIUS + 0.005, 0.013),
-  new Vector2(POKER_DEALER_RADIUS + 0.005, 0.019),
-  new Vector2(POKER_DEALER_RADIUS + 0.0012, 0.019),
-  new Vector2(POKER_DEALER_RADIUS + 0.0012, 0.0135),
-  new Vector2(0, 0.0135),
+const CHIP_RECESS = [
+  new Vector2(0.031, 0.013),
+  new Vector2(0.031, 0.016),
+  new Vector2(0.0296, 0.016),
+  new Vector2(0.0296, CHIP_RECESS_FLOOR),
+  new Vector2(0, CHIP_RECESS_FLOOR),
 ];
 const LID_Z = -depth / 2;
 const CHIP_ROWS = [
@@ -44,6 +48,14 @@ const CHIP_SPACING = 0.0047;
 const TRAY_DIVIDERS = [-0.0635, -0.033, 0.033, 0.0635];
 const SILVER = "#bec9cb";
 const FELT = "#242c2b";
+const BILL_WIDTH = 0.086;
+const BILL_DEPTH = 0.044;
+const BILL_THICKNESS = 0.0008;
+const BILL_LAYERS = [
+  { x: 0.0022, z: -0.0015, color: "#d9cfad" },
+  { x: -0.002, z: 0.0014, color: "#e7ddbb" },
+  { x: 0, z: 0, color: "#f0e9ce" },
+];
 
 function wrapCanvasText(context: CanvasRenderingContext2D, text: string, width: number) {
   return text.trim().split(/\s+/).reduce<string[]>((lines, word) => {
@@ -87,20 +99,65 @@ function chipFace(text: string, paper = "#f9f6ea") {
   return texture;
 }
 
-function lidNoteTexture() {
+function cashBillTexture() {
   const canvas = document.createElement("canvas");
-  canvas.width = 384;
-  canvas.height = 256;
+  canvas.width = 320;
+  canvas.height = 160;
   const context = canvas.getContext("2d");
   if (context) {
-    context.fillStyle = "#f0e3c3";
+    context.fillStyle = "#f0e9ce";
     context.fillRect(0, 0, canvas.width, canvas.height);
-    context.font = 'italic 42px "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive';
-    context.fillStyle = "#302820";
-    context.textBaseline = "top";
-    wrapCanvasText(context, POKER_LID_NOTE_TEXT, 318).slice(0, 4).forEach((line, index) => {
-      context.fillText(line, 32, 33 + index * 48, 318);
-    });
+    context.fillStyle = "#dce0c2";
+    context.fillRect(8, 8, 304, 144);
+    context.strokeStyle = "#526c54";
+    context.lineWidth = 2;
+    context.strokeRect(8, 8, 304, 144);
+    context.lineWidth = 1;
+    context.strokeRect(15, 15, 290, 130);
+    for (let x = 22; x < 300; x += 12) {
+      for (const y of [12, 148]) {
+        context.beginPath();
+        context.ellipse(x, y, 7, 2, 0, 0, 2 * Math.PI);
+        context.stroke();
+      }
+    }
+    for (const x of [76, 214]) {
+      for (const y of [67, 74, 81, 88, 95]) {
+        context.strokeRect(x, y, 30, 1);
+      }
+    }
+
+    context.fillStyle = "#a9b58f";
+    context.lineWidth = 3;
+    context.beginPath();
+    context.ellipse(160, 80, 39, 53, 0, 0, 2 * Math.PI);
+    context.fill();
+    context.stroke();
+    context.save();
+    context.clip();
+    context.fillStyle = "#49604a";
+    context.beginPath();
+    context.moveTo(121, 138);
+    context.bezierCurveTo(124, 117, 136, 111, 149, 108);
+    context.lineTo(149, 94);
+    context.bezierCurveTo(134, 80, 136, 57, 147, 48);
+    context.bezierCurveTo(164, 36, 180, 49, 178, 68);
+    context.lineTo(187, 80);
+    context.lineTo(179, 84);
+    context.bezierCurveTo(180, 96, 175, 100, 166, 99);
+    context.lineTo(168, 109);
+    context.bezierCurveTo(183, 112, 195, 122, 199, 138);
+    context.closePath();
+    context.fill();
+    context.restore();
+
+    context.fillStyle = "#3f5945";
+    context.font = "bold 28px Georgia, serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    for (const x of [36, 284]) {
+      for (const y of [33, 128]) context.fillText("20", x, y);
+    }
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
@@ -149,6 +206,42 @@ function Trim({ size, position, color = SILVER }: {
   );
 }
 
+function ClippedCash() {
+  const texture = useMemo(cashBillTexture, []);
+  useEffect(() => () => texture.dispose(), [texture]);
+  const stackThickness = BILL_THICKNESS * BILL_LAYERS.length;
+
+  return (
+    <group position={[-0.047, -0.005, 0.061]} rotation={[0, -0.13, 0]}>
+      {BILL_LAYERS.map(({ x, z, color }, index) => (
+        <Trim
+          key={color}
+          size={[BILL_WIDTH, BILL_THICKNESS, BILL_DEPTH]}
+          position={[x, -(index + 0.5) * BILL_THICKNESS, z]}
+          color={color}
+        />
+      ))}
+      <mesh position={[0, -stackThickness - 0.0001, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[BILL_WIDTH, BILL_DEPTH]} />
+        <meshBasicMaterial map={texture} toneMapped={false} />
+      </mesh>
+      <group position={[0.006, 0, BILL_DEPTH / 2 + 0.0016]}>
+        {[-stackThickness - 0.0006, 0.0006].map((y) => (
+          <mesh key={y} position={[0, y, -0.0026]}>
+            <boxGeometry args={[0.021, 0.0012, 0.0088]} />
+            <meshStandardMaterial color="#b5bdbe" metalness={0.45} roughness={0.36} />
+          </mesh>
+        ))}
+        <mesh position={[0, -stackThickness / 2, 0.0011]}>
+          <boxGeometry args={[0.021, stackThickness + 0.0024, 0.002]} />
+          <meshStandardMaterial color="#b5bdbe" metalness={0.45} roughness={0.36} />
+        </mesh>
+        <Trim size={[0.016, 0.0003, 0.0015]} position={[0, -stackThickness - 0.0013, -0.002]} color="#626b6c" />
+      </group>
+    </group>
+  );
+}
+
 function caseHitGeometry() {
   const base = new BoxGeometry(width, 0.035, depth + 0.016).translate(0, 0.0175, 0.008);
   const lid = new BoxGeometry(width, 0.01, depth).translate(0, 0, depth / 2)
@@ -167,7 +260,6 @@ export function CabinPokerCase({ position, interactive, onSelect }: {
 }) {
   const holder = useRef<Group>(null);
   const dealer = useRef<Group>(null);
-  const note = useRef<Mesh>(null);
   const shell = useRef<MeshStandardMaterial>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const hovering = useRef(false);
@@ -176,11 +268,10 @@ export function CabinPokerCase({ position, interactive, onSelect }: {
   const hitGeometry = useMemo(caseHitGeometry, []);
   const faces = useMemo(() => [chipFace("DEALER"), chipFace(POKER_DEALER_BACK_TEXT)], []);
   const blindFaces = useMemo(() => BLIND_CHIPS.map(({ label, color }) => chipFace(label, color)), []);
-  const noteTexture = useMemo(lidNoteTexture, []);
   useEffect(() => () => hitGeometry.dispose(), [hitGeometry]);
   useEffect(() => () => {
-    [...faces, ...blindFaces, noteTexture].forEach((texture) => texture.dispose());
-  }, [blindFaces, faces, noteTexture]);
+    [...faces, ...blindFaces].forEach((texture) => texture.dispose());
+  }, [blindFaces, faces]);
 
   const setHover = useCallback((hovered: boolean) => {
     if (hovering.current === hovered) return;
@@ -194,9 +285,9 @@ export function CabinPokerCase({ position, interactive, onSelect }: {
   useEffect(() => () => setHover(false), [interactive, setHover]);
 
   function activate() {
-    if (!interactive || !holder.current || !dealer.current || !note.current || !hitGeometry.boundingBox) return;
+    if (!interactive || !holder.current || !dealer.current || !hitGeometry.boundingBox) return;
     setHover(false);
-    const pickup = createPokerPickup(holder.current, dealer.current, note.current, hitGeometry.boundingBox, camera, canvas);
+    const pickup = createPokerPickup(holder.current, dealer.current, hitGeometry.boundingBox, camera, canvas);
     if (pickup) onSelect(pickup, trigger.current);
   }
 
@@ -226,29 +317,7 @@ export function CabinPokerCase({ position, interactive, onSelect }: {
             <meshStandardMaterial color={SILVER} metalness={0.23} roughness={0.48} emissive="#75868b" emissiveIntensity={0.16} />
           </RoundedBox>
           <Trim size={[width - 0.015, 0.002, depth - 0.015]} position={[0, -0.004, depth / 2]} color={FELT} />
-          <group position={[-0.048, -0.006, 0.064]} rotation={[0, -0.15, 0]}>
-            {["#718165", "#b0ad8b", "#8c9c77", "#bbbd94"].map((color, index) => (
-              <Trim
-                key={color}
-                size={[0.063, 0.0008, 0.038]}
-                position={[index * -0.0011, index * -0.0008, index * 0.001]}
-                color={color}
-              />
-            ))}
-            <Trim size={[0.052, 0.0005, 0.027]} position={[-0.003, -0.003, 0.003]} color="#8d996f" />
-            <Trim size={[0.013, 0.0006, 0.035]} position={[-0.029, -0.0032, 0.002]} color="#bfc5a0" />
-          </group>
-          <mesh ref={note} position={[0.033, -0.0075, 0.061]} rotation={[Math.PI / 2, 0.11, 0, "YXZ"]}>
-            <planeGeometry args={[POKER_NOTE_WIDTH, POKER_NOTE_HEIGHT]} />
-            <meshBasicMaterial map={noteTexture} toneMapped={false} />
-          </mesh>
-          <group position={[-0.012, -0.01, 0.078]} rotation={[0, 0.08, 0]}>
-            <mesh>
-              <boxGeometry args={[0.027, 0.0035, 0.008]} />
-              <meshStandardMaterial color="#b5bdbe" metalness={0.45} roughness={0.36} />
-            </mesh>
-            <Trim size={[0.018, 0.001, 0.002]} position={[0, -0.002, 0.0015]} color="#626b6c" />
-          </group>
+          <ClippedCash />
         </group>
 
         <ChipRows />
@@ -256,7 +325,7 @@ export function CabinPokerCase({ position, interactive, onSelect }: {
           <Trim key={x} size={[0.003, 0.007, depth - 0.014]} position={[x, 0.015, 0]} color="#303a39" />
         ))}
         <mesh position={[DEALER_POSITION[0], 0, DEALER_POSITION[2]]}>
-          <latheGeometry args={[DEALER_RECESS, POKER_DEALER_SEGMENTS]} />
+          <latheGeometry args={[CHIP_RECESS, POKER_DEALER_SEGMENTS]} />
           <meshStandardMaterial color="#121918" roughness={1} />
         </mesh>
         {BLIND_CHIPS.map(({ label, color, position, yaw }, index) => (
@@ -265,7 +334,7 @@ export function CabinPokerCase({ position, interactive, onSelect }: {
               <cylinderGeometry args={[BLIND_RADIUS, BLIND_RADIUS, BLIND_THICKNESS, POKER_DEALER_SEGMENTS]} />
               <meshStandardMaterial color={color} roughness={0.76} />
             </mesh>
-            <mesh position={[0, BLIND_THICKNESS / 2 + 0.0002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <mesh position={[0, BLIND_THICKNESS / 2 + BLIND_FACE_LIFT, 0]} rotation={[-Math.PI / 2, 0, 0]}>
               <circleGeometry args={[BLIND_RADIUS, POKER_DEALER_SEGMENTS]} />
               <meshBasicMaterial map={blindFaces[index]} toneMapped={false} />
             </mesh>

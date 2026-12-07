@@ -1,11 +1,7 @@
-import { Euler, MathUtils, Quaternion, Vector3, type Box3, type Camera, type Group, type Mesh } from "three";
+import { Euler, MathUtils, Quaternion, Vector3, type Box3, type Camera, type Group } from "three";
 import { animateValue } from "@/lib/animation";
-import { projectLandmarkPlane } from "./landmarkProjection";
 
 export const POKER_DEALER_BACK_TEXT = "See you at the table!";
-export const POKER_LID_NOTE_TEXT = "I play cash games with friends.";
-export const POKER_NOTE_WIDTH = 0.084;
-export const POKER_NOTE_HEIGHT = 0.056;
 export const POKER_CASE_WIDTH = 0.204;
 export const POKER_CASE_DEPTH = 0.112;
 export const POKER_LID_ANGLE = -Math.PI * 0.95;
@@ -17,8 +13,10 @@ export const POKER_DEALER_SEGMENTS = 32;
 const HELD_DISTANCE = 0.74;
 const HELD_TILT = new Quaternion().setFromEuler(new Euler(Math.PI * 0.42, 0, 0));
 const DEALER_REVEAL = new Vector3(0, 0.15, -0.03);
+const DEALER_LIFT_HEIGHT = 0.06;
+const DEALER_LIFT_END = 0.28;
 
-export function createPokerPickup(holder: Group, dealer: Group, note: Mesh, bounds: Box3, camera: Camera, canvas: HTMLCanvasElement) {
+export function createPokerPickup(holder: Group, dealer: Group, bounds: Box3, camera: Camera, canvas: HTMLCanvasElement) {
   if (!holder.parent) return null;
   const mount = holder.parent;
 
@@ -51,10 +49,13 @@ export function createPokerPickup(holder: Group, dealer: Group, note: Mesh, boun
 
   function paintDealer() {
     const { progress, hover } = dealerMotion;
-    dealer.position.lerpVectors(dealerHome, DEALER_REVEAL, MathUtils.smoothstep(progress, 0.15, 1));
-    dealer.position.y = MathUtils.lerp(dealerHome.y, DEALER_REVEAL.y, progress) + 0.006 * hover;
-    dealer.rotation.x = Math.PI * MathUtils.smoothstep(progress, 0.16, 0.9);
-    dealer.scale.setScalar(1 + 1.15 * MathUtils.smoothstep(progress, 0.28, 1) + 0.07 * hover);
+    // Local +Y is the tray normal. Finish lifting before moving or turning the chip across the tray.
+    const lift = MathUtils.smoothstep(progress, 0, DEALER_LIFT_END);
+    const turn = MathUtils.smoothstep(progress, DEALER_LIFT_END, 1);
+    dealer.position.lerpVectors(dealerHome, DEALER_REVEAL, turn);
+    dealer.position.y += DEALER_LIFT_HEIGHT * lift * (1 - turn) + 0.006 * hover;
+    dealer.rotation.x = Math.PI * turn;
+    dealer.scale.setScalar(1 + 1.15 * turn + 0.07 * hover);
   }
 
   function hoverDealer(hovered: boolean, reducedMotion: boolean) {
@@ -72,10 +73,6 @@ export function createPokerPickup(holder: Group, dealer: Group, note: Mesh, boun
       ease: "power2.out",
       onUpdate: paintDealer,
     });
-  }
-
-  function getNoteAnchor() {
-    return projectLandmarkPlane(note, camera, canvas, POKER_NOTE_WIDTH, POKER_NOTE_HEIGHT);
   }
 
   return {
@@ -152,28 +149,16 @@ export function createPokerPickup(holder: Group, dealer: Group, note: Mesh, boun
       const chip = dealerMotion.progress === 0
         ? projectBounds(holder, rim.map((point) => point.add(dealerHome)))
         : projectBounds(dealer, rim);
-      const noteAnchor = getNoteAnchor();
       return {
         case: projectBounds(holder, corners),
         chip: { ...chip, left: chip.left + chip.width / 2, top: chip.top + chip.height / 2 },
-        note: noteAnchor ? {
-          left: noteAnchor.center.x,
-          top: noteAnchor.center.y,
-          width: Math.abs(noteAnchor.horizontal.x) + Math.abs(noteAnchor.vertical.x),
-          height: Math.abs(noteAnchor.horizontal.y) + Math.abs(noteAnchor.vertical.y),
-        } : null,
       };
-    },
-    getNoteAnchor,
-    setNoteLifted(lifted: boolean) {
-      note.visible = !lifted;
     },
     restore() {
       hoverTween?.kill();
       applyPose(home);
       Object.assign(dealerMotion, { progress: 0, hover: 0 });
       paintDealer();
-      note.visible = true;
     },
   };
 }
