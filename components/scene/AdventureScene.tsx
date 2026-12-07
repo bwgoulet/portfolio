@@ -37,6 +37,8 @@ import { ExperienceRoleSheet } from "./ExperienceRoleSheet";
 import type { ExperiencePatchOrigin, ExperiencePatchesHandle } from "./experiencePatch";
 import { STATE_STORIES } from "./stateEntries";
 import { StateDetailCard } from "./StateDetailCard";
+import { Chasing50Journal } from "./Chasing50Journal";
+import type { Chasing50BookHandle, Chasing50BookOrigin } from "./chasing50Cover";
 import {
   CAMERA_PRESETS,
   FocusTarget,
@@ -368,7 +370,10 @@ export function AdventureScene() {
   const introductionTriggerRef = useRef<HTMLButtonElement>(null);
   const readIntroductionRef = useRef<HTMLButtonElement>(null);
   const resumeTriggerRef = useRef<HTMLButtonElement>(null);
-  const chasing50SignRef = useRef<Group>(null);
+  const chasing50BookRef = useRef<Chasing50BookHandle>(null);
+  const chasing50ApproachRef = useRef<HTMLButtonElement>(null);
+  const chasing50TriggerRef = useRef<HTMLButtonElement>(null);
+  const chasing50MapRef = useRef<HTMLElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const lastTriggerRef = useRef<HTMLElement | SVGElement | null>(null);
   const noteTitleId = useId();
@@ -399,7 +404,7 @@ export function AdventureScene() {
     useState(false);
   const [isKeyCardHovered, setIsKeyCardHovered] = useState(false);
   const [isKeyCardFocused, setIsKeyCardFocused] = useState(false);
-  const [isChasing50DialogOpen, setIsChasing50DialogOpen] = useState(false);
+  const [chasing50Journal, setChasing50Journal] = useState<{ origin: Chasing50BookOrigin | null } | null>(null);
   const [isChasing50CloseupHovered, setIsChasing50CloseupHovered] =
     useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -501,7 +506,7 @@ export function AdventureScene() {
     selectedGalleryPhotoId !== null ||
     selectedStateId !== null ||
     introductionDialog !== null ||
-    isChasing50DialogOpen;
+    chasing50Journal !== null;
   const isOverviewState =
     interactionState === "idleOverview" ||
     interactionState === "hoverBillboard" ||
@@ -639,9 +644,14 @@ export function AdventureScene() {
     setSelectedGalleryPhotoId(null);
   }, []);
 
-  const closeChasing50Dialog = useCallback(() => {
-    setIsChasing50DialogOpen(false);
+  const closeChasing50Journal = useCallback(() => {
+    setChasing50Journal(null);
   }, []);
+
+  const exploreChasing50Map = useCallback(() => {
+    lastTriggerRef.current = chasing50MapRef.current ?? chasing50TriggerRef.current;
+    closeChasing50Journal();
+  }, [closeChasing50Journal]);
 
   const resetDartsRound = useCallback(() => {
     setDartScore(0);
@@ -900,7 +910,7 @@ export function AdventureScene() {
       setExperienceSelection(null);
       setSelectedGalleryPhotoId(null);
       setIntroductionDialog(null);
-      setIsChasing50DialogOpen(false);
+      setChasing50Journal(null);
 
       if (target === "cabin") {
         cabinProgressBaselineRef.current = {
@@ -944,17 +954,27 @@ export function AdventureScene() {
     setSelectedGalleryPhotoId(null);
   }, [interactionState, isFreeModeEnabled, isTransitioning]);
 
-  const canUseChasing50Sign =
-    !isFreeModeEnabled && (isOverviewState || interactionState === "chasing50Closeup");
+  const showChasing50BookControl = interactionState === "chasing50Closeup" && !isFreeModeEnabled;
+  const canUseChasing50Sign = canApproachLandmark || (showChasing50BookControl && !isDetailDialogOpen);
+
+  const registerChasing50Control = useCallback((_id: string, control: HTMLButtonElement | null) => {
+    chasing50TriggerRef.current = control;
+    if (control && document.activeElement === chasing50ApproachRef.current) {
+      control.focus({ preventScroll: true });
+    }
+  }, []);
 
   const handleChasing50SignClick = useCallback(() => {
     if (!canUseChasing50Sign) return;
-    if (interactionState === "chasing50Closeup") {
-      setIsChasing50DialogOpen(true);
+    if (showChasing50BookControl) {
+      lastTriggerRef.current = chasing50TriggerRef.current ?? chasing50ApproachRef.current;
+      const origin = chasing50BookRef.current?.capture() ?? null;
+      setChasing50Journal((current) => current ?? { origin });
+      document.body.style.cursor = "auto";
       return;
     }
     handleFocusClick("chasing50");
-  }, [canUseChasing50Sign, handleFocusClick, interactionState]);
+  }, [canUseChasing50Sign, handleFocusClick, showChasing50BookControl]);
 
   useEffect(
     () => () => {
@@ -1000,7 +1020,7 @@ export function AdventureScene() {
     setExperienceSelection(null);
     setSelectedGalleryPhotoId(null);
     setIntroductionDialog(null);
-    setIsChasing50DialogOpen(false);
+    setChasing50Journal(null);
   }, []);
 
   const handleBackNavigation = useCallback(() => {
@@ -1283,9 +1303,8 @@ export function AdventureScene() {
               />
               <LowPolyEnvironment
                 mapVisible={!isCabinInteriorTarget}
-                mapInteractiveEnabled={
-                  interactionState === "chasing50Closeup" && !isFreeModeEnabled
-                }
+                mapInteractiveEnabled={showChasing50BookControl && !chasing50Journal}
+                mapRef={chasing50MapRef}
                 onStateSelect={(stateId, trigger) => {
                   lastTriggerRef.current = trigger;
                   setSelectedStateId(stateId);
@@ -1308,20 +1327,21 @@ export function AdventureScene() {
                 activeExperienceId={experienceSelection?.id ?? null}
                 experiencePatchesRef={experiencePatchesRef}
                 tabletsRef={tabletsRef}
-                chasing50SignRef={chasing50SignRef}
-                chasing50InteractiveEnabled={canUseChasing50Sign}
-                chasing50Hovered={
-                  interactionState === "hoverChasing50" ||
-                  isChasing50CloseupHovered
-                }
-                onChasing50HoverChange={(hovered) => {
-                  if (interactionState === "chasing50Closeup") {
-                    setIsChasing50CloseupHovered(hovered);
-                    return;
-                  }
-                  updateHover("chasing50", hovered);
+                chasing50Trailhead={{
+                  bookRef: chasing50BookRef,
+                  interactive: canUseChasing50Sign,
+                  showBookControl: showChasing50BookControl,
+                  hovered: interactionState === "hoverChasing50" || isChasing50CloseupHovered,
+                  onRegisterControl: registerChasing50Control,
+                  onHoverChange: (hovered) => {
+                    if (showChasing50BookControl) {
+                      setIsChasing50CloseupHovered(hovered);
+                      return;
+                    }
+                    updateHover("chasing50", hovered);
+                  },
+                  onSelect: handleChasing50SignClick,
                 }}
-                onChasing50Click={handleChasing50SignClick}
                 reducedMotion={reducedMotion}
               />
               <IntroductionLandmark
@@ -1454,12 +1474,11 @@ export function AdventureScene() {
         <button
           type="button"
           className="skip-link"
-          tabIndex={canUseChasing50Sign && !isDetailDialogOpen ? 0 : -1}
-          aria-disabled={!canUseChasing50Sign}
-          onClick={(event) => {
-            if (!canUseChasing50Sign || isDetailDialogOpen) return;
-            if (interactionState === "chasing50Closeup") lastTriggerRef.current = event.currentTarget;
-            handleChasing50SignClick();
+          ref={chasing50ApproachRef}
+          tabIndex={canApproachLandmark ? 0 : -1}
+          aria-disabled={!canApproachLandmark}
+          onClick={() => {
+            if (canApproachLandmark) handleChasing50SignClick();
           }}
         >
           Chasing 50
@@ -1585,49 +1604,13 @@ export function AdventureScene() {
         </div>
       )}
 
-      {interactionState === "chasing50Closeup" && isChasing50DialogOpen && (
-        <article
-          className={`note-detail ${detailCardStateClass(false)}`}
-          aria-live="polite"
-          onClick={closeChasing50Dialog}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              closeChasing50Dialog();
-            }
-          }}
-        >
-          <div
-            className={`detail-content-card introduction-detail-card ${detailCardStateClass(
-              false,
-            )}`}
-            ref={modalRef}
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="chasing50-title"
-            tabIndex={-1}
-          >
-            <div className="introduction-detail-layout">
-              <Image
-                src="/elcap.jpg"
-                alt="Chasing 50 thumbnail"
-                width={520}
-                height={460}
-              />
-              <section className="introduction-detail-copy">
-                <h2 id="chasing50-title">Chasing 50</h2>
-                <p>
-                  {"I love travelling and climbing, and have wanted to travel across the country for years now. This summer I got into peakbagging, and shortly after I learned about highpointing. It's a fascinating and diverse journey; your next state might be a short walk to Jerimoth Hill, a drive 4 hours to the 'remote' Mt. Sunflower, or a multi-week expedition to Denali's chilling peak. So, I've taken up the personal project of reaching the highest point in all 50 states! I'll be tackling the northeast this fall, enjoying the foliage, and updating the map for the first time - you can track my chase for 50 here!"}
-                </p>
-                <p></p>
-                <p></p>
-              </section>
-            </div>
-          </div>
-        </article>
+      {showChasing50BookControl && chasing50Journal && (
+        <Chasing50Journal
+          origin={chasing50Journal.origin}
+          reducedMotion={reducedMotion}
+          onClose={closeChasing50Journal}
+          onExploreMap={exploreChasing50Map}
+        />
       )}
 
       {interactionState === "cabinCloseup" && selectedGalleryPhoto && (

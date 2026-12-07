@@ -19,6 +19,7 @@ const CLOSEUP_MIN_ASPECT: Partial<Record<FocusTarget, number>> = {
   billboard: 1.12,
   tablets: 1.48,
   introduction: 0.6,
+  chasing50: 1.45,
 };
 
 export function CameraRig({ targetKey, isTransitioning, onTransitionEnd, onTransitionProgress, reducedMotion }: CameraRigProps) {

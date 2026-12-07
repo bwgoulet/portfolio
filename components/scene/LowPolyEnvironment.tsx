@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ISLAND_GROUND_INTERACTION_MIN_Y,
   PALETTE,
   SCENE_ANCHORS,
   SCENE_QUALITY_PRESETS,
@@ -40,16 +39,14 @@ import { LakeSurface } from "./LakeSurface";
 import { LandmarkTitle } from "./LandmarkTitle";
 import { LANDMARK_CLICK_SLOP, pointerRemainsOnTarget } from "./landmarkPointer";
 import { createMountainGeometry } from "./mountainGeometry";
-import { createBridgeGeometry, createTrailSignGeometry, TRAIL_SIGN_FACE_Z, TRAIL_SIGN_HEIGHT } from "./trailGeometry";
+import { createBridgeGeometry } from "./trailGeometry";
 import { UnitedStatesMap } from "./UnitedStatesMap";
+import { Chasing50Trailhead, type Chasing50TrailheadProps } from "./Chasing50Trailhead";
 
 const environmentPalette = VISUAL_TOKENS.scene.environment;
 const setInteractiveCursor = (isPointer: boolean) => {
   document.body.style.cursor = isPointer ? "pointer" : "auto";
 };
-
-const isAboveIslandGround = (worldY: number) =>
-  worldY >= ISLAND_GROUND_INTERACTION_MIN_Y;
 
 const clearTextureSlot = (material: THREE.Material, slot: string) => {
   if (!(slot in material)) return;
@@ -543,58 +540,6 @@ function ExperienceEngraving({ hovered }: { hovered: boolean }) {
   );
 }
 
-type TrailheadChasing50SignProps = {
-  interactiveEnabled: boolean;
-  hovered: boolean;
-  onHoverChange: (hovered: boolean) => void;
-  onClick: (target: InteractiveTarget) => void;
-  signRef: RefObject<Group | null>;
-};
-
-function TrailheadChasing50Sign({
-  interactiveEnabled,
-  hovered,
-  onHoverChange,
-  onClick,
-  signRef,
-}: TrailheadChasing50SignProps) {
-  const geometry = useMemo(createTrailSignGeometry, []);
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  const signScale = hovered ? 1.15 : 1.12;
-
-  return (
-    <group
-      ref={signRef}
-      position={[-0.9, 1.2, -5.5]}
-      rotation={[0, -0.04, 0]}
-      scale={signScale}
-      onPointerMove={interactiveEnabled ? (event) => {
-        const aboveGround = isAboveIslandGround(event.point.y);
-        if (aboveGround) event.stopPropagation();
-        onHoverChange(aboveGround);
-        setInteractiveCursor(aboveGround);
-      } : undefined}
-      onPointerLeave={interactiveEnabled ? (event) => {
-        if (pointerRemainsOnTarget(event)) return;
-        onHoverChange(false);
-        setInteractiveCursor(false);
-      } : undefined}
-      onClick={interactiveEnabled ? (event) => {
-        if (!isAboveIslandGround(event.point.y)) return;
-        event.stopPropagation();
-        if (event.delta <= LANDMARK_CLICK_SLOP) onClick("chasing50");
-      } : undefined}
-    >
-      <mesh geometry={geometry} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors roughness={0.92} />
-      </mesh>
-      <LandmarkTitle position={[0, TRAIL_SIGN_HEIGHT, TRAIL_SIGN_FACE_Z + 0.001]} size={[1.045, 0.29]} fontSize={0.216} painted>
-        Chasing 50
-      </LandmarkTitle>
-    </group>
-  );
-}
-
 function useForestFloorTexture() {
   const gl = useThree((state) => state.gl);
   const texture = useTexture("/textures-optimized/forest-floor.webp");
@@ -652,6 +597,7 @@ function IslandShorelineRim({ geometryDetail, texture }: { geometryDetail: numbe
 type LowPolyEnvironmentProps = {
   mapVisible: boolean;
   mapInteractiveEnabled: boolean;
+  mapRef: RefObject<HTMLElement | null>;
   onStateSelect: (stateId: string, trigger: SVGPathElement) => void;
   tabletsInteractiveEnabled: boolean;
   tabletsDetailInteractiveEnabled: boolean;
@@ -664,11 +610,7 @@ type LowPolyEnvironmentProps = {
   activeExperienceId: string | null;
   experiencePatchesRef: RefObject<ExperiencePatchesHandle | null>;
   tabletsRef: RefObject<Group | null>;
-  chasing50SignRef: RefObject<Group | null>;
-  chasing50InteractiveEnabled: boolean;
-  chasing50Hovered: boolean;
-  onChasing50HoverChange: (hovered: boolean) => void;
-  onChasing50Click: (target: InteractiveTarget) => void;
+  chasing50Trailhead: Chasing50TrailheadProps;
   reducedMotion: boolean;
   qualityTier: SceneQualityTier;
 };
@@ -676,6 +618,7 @@ type LowPolyEnvironmentProps = {
 export function LowPolyEnvironment({
   mapVisible,
   mapInteractiveEnabled,
+  mapRef,
   onStateSelect,
   tabletsInteractiveEnabled,
   tabletsDetailInteractiveEnabled,
@@ -688,11 +631,7 @@ export function LowPolyEnvironment({
   activeExperienceId,
   experiencePatchesRef,
   tabletsRef,
-  chasing50SignRef,
-  chasing50InteractiveEnabled,
-  chasing50Hovered,
-  onChasing50HoverChange,
-  onChasing50Click,
+  chasing50Trailhead,
   reducedMotion,
   qualityTier,
 }: LowPolyEnvironmentProps) {
@@ -760,13 +699,7 @@ export function LowPolyEnvironment({
           hovered={tabletsHovered && tabletsInteractiveEnabled}
         />
       </group>
-      <TrailheadChasing50Sign
-        signRef={chasing50SignRef}
-        interactiveEnabled={chasing50InteractiveEnabled}
-        hovered={chasing50Hovered}
-        onHoverChange={onChasing50HoverChange}
-        onClick={onChasing50Click}
-      />
+      <Chasing50Trailhead {...chasing50Trailhead} />
 
       {pines.map(({ position, scale }) => (
         <Tree key={position.join(",")} position={position} scale={scale} shadows={quality.shadows} />
@@ -795,6 +728,7 @@ export function LowPolyEnvironment({
       <MountainBackdrop />
       {mapVisible && (
         <UnitedStatesMap
+          mapRef={mapRef}
           interactive={mapInteractiveEnabled}
           onStateSelect={onStateSelect}
           onMapPointerMove={() => setInteractiveCursor(false)}

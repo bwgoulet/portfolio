@@ -1850,6 +1850,168 @@ main {
   }
 }
 
+.chasing50-cover-overlay {
+  background: transparent;
+  backdrop-filter: none;
+}
+
+.chasing50-cover-overlay::before {
+  position: absolute;
+  inset: 0;
+  background: var(--vt-overlay-scrim);
+  opacity: var(--chasing50-cover-reveal, 0);
+  pointer-events: none;
+  content: "";
+}
+
+.chasing50-cover-dialog,
+.chasing50-cover-turn {
+  --chasing50-cover-width: min(26rem, 100%, calc((var(--journal-viewport) - 2 * var(--journal-edge) - 6.5rem) * var(--chasing50-cover-ratio)));
+}
+
+.chasing50-cover-dialog {
+  position: relative;
+  width: var(--chasing50-cover-width);
+}
+
+.chasing50-cover-dialog .state-journal__close {
+  inset: auto 0 calc(100% + 0.45rem) auto;
+  border: 1px solid #758575;
+  border-radius: 5px;
+  background: #324a3a;
+  opacity: var(--chasing50-cover-reveal, 0);
+}
+
+.chasing50-cover {
+  position: relative;
+  container-type: inline-size;
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--chasing50-cover-ratio);
+  padding: 0;
+  border: 0;
+  border-radius: 5px 8px 8px 5px;
+  background: var(--chasing50-cover-green);
+  color: var(--chasing50-cover-ink);
+  box-shadow:
+    inset 0.35rem 0 #233a2e,
+    inset 0 0 0 1px #96a89173,
+    2px 3px #e9dcc0,
+    3px 5px #c8b897,
+    4px 7px #ede1c7,
+    5px 10px #273d31,
+    var(--vt-overlay-shadow-elevated);
+  transform-origin: top left;
+}
+
+button.chasing50-cover {
+  cursor: pointer;
+}
+
+.chasing50-cover-dialog button:focus-visible {
+  outline: 2px solid #fff1d4;
+  outline-offset: 4px;
+}
+
+.chasing50-cover__title {
+  position: absolute;
+  top: var(--chasing50-title-center);
+  inset-inline: 0;
+  transform: translateY(-50%);
+  text-align: center;
+  font: 700 var(--chasing50-title-size)/1 Georgia, serif;
+}
+
+.chasing50-cover__photo {
+  position: absolute;
+  box-shadow: 0 0 0 1px #eee0c395;
+}
+
+.chasing50-cover__photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.chasing50-cover__corner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: end;
+  width: 3rem;
+  height: 3rem;
+  padding: 0.25rem 0.45rem;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  background: linear-gradient(135deg, #ad9771, #fff0cc);
+  color: #354032;
+  font: 700 1.1rem/1.2 Inter, Avenir, Helvetica, Arial, sans-serif;
+}
+
+button.chasing50-cover:is(:hover, :focus-visible) .chasing50-cover__corner {
+  background: #fff0cc;
+}
+
+.chasing50-cover-turn {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  padding: var(--journal-edge);
+  perspective: 68rem;
+  pointer-events: none;
+}
+
+.chasing50-cover-turn .chasing50-cover {
+  --journal-turn-angle: -116deg;
+  width: var(--chasing50-cover-width);
+  transform-origin: left center;
+  animation: state-journal-turn 280ms cubic-bezier(0.38, 0.05, 0.38, 1) both;
+}
+
+.chasing50-intro-copy {
+  max-width: 47ch;
+}
+
+.chasing50-intro-map {
+  display: grid;
+  justify-items: center;
+  gap: 1.25rem;
+  width: min(100%, 28rem);
+}
+
+.chasing50-map-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: #ece1ca;
+  stroke: #847a5e;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.chasing50-map-preview [data-complete] {
+  fill: #648062;
+}
+
+.chasing50-explore-map {
+  min-height: 2.75rem;
+  padding: 0.55rem 1rem;
+  border: 1px solid #526b51;
+  border-radius: 5px;
+  background: #324a3a;
+  color: #fff3da;
+  font: 700 0.9rem/1.25 Inter, Avenir, Helvetica, Arial, sans-serif;
+  cursor: pointer;
+}
+
+.chasing50-explore-map:hover {
+  background: #45614b;
+}
+
 .state-journal {
   --journal-paper: #faf3e4;
   --journal-green: #334c3b;
@@ -1868,6 +2030,12 @@ main {
   color: #303329;
   box-shadow: inset 0 0 0 1px #6e5540, var(--vt-overlay-shadow-elevated);
   cursor: auto;
+}
+
+.state-journal[data-intro] {
+  border-color: #586c55;
+  background: #324a3a;
+  box-shadow: inset 0 0 0 1px #526b51, var(--vt-overlay-shadow-elevated);
 }
 
 .state-journal[data-incomplete] {
@@ -2457,7 +2625,8 @@ main {
     animation: none;
   }
 
-  .state-journal__turn-layer {
+  .state-journal__turn-layer,
+  .chasing50-cover-turn {
     display: none;
   }
 }
