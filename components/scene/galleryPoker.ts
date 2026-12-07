@@ -75,7 +75,9 @@ export function createPokerPickup(holder: Group, dealer: Group, bounds: Box3, ca
           onComplete();
         },
       });
-      return () => tween.kill();
+      return () => {
+  tween.kill();
+};
     },
     flip(revealed: boolean, reducedMotion: boolean, onComplete: () => void) {
       const progress = Number(revealed);
@@ -92,7 +94,9 @@ export function createPokerPickup(holder: Group, dealer: Group, bounds: Box3, ca
         onUpdate: () => paintDealer(dealerMotion.progress),
         onComplete,
       });
-      return () => tween.kill();
+      return () => {
+  tween.kill();
+};
     },
     resize() {
       applyPose(heldPose());
