@@ -90,7 +90,7 @@ function createRippleTexture() {
   return texture;
 }
 
-export function LakeSurface({ reducedMotion }: { reducedMotion: boolean }) {
+export function LakeSurface({ active, reducedMotion }: { active: boolean; reducedMotion: boolean }) {
   const uniforms = useMemo(() => ({
     ripples: { value: createRippleTexture() },
     elapsed: { value: 0 },
@@ -106,7 +106,7 @@ export function LakeSurface({ reducedMotion }: { reducedMotion: boolean }) {
     if (reducedMotion) uniforms.elapsed.value = 0;
   }, [reducedMotion, uniforms]);
   useFrame(({ clock }) => {
-    if (!reducedMotion) uniforms.elapsed.value = clock.getElapsedTime();
+    if (active && !reducedMotion) uniforms.elapsed.value = clock.getElapsedTime();
   });
 
   return (

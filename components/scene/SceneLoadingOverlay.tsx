@@ -25,7 +25,7 @@ export function SceneLoadingOverlay({
     >
       <div className="scene-loading-card">
         <p className="scene-loading-label">
-          {bundle === "cabin" ? "Opening the cabin" : "Preparing the trail"}
+          {bundle === "cabin" ? "Entering the cabin" : "Preparing the trail"}
         </p>
         {failure ? (
           <>
@@ -42,7 +42,7 @@ export function SceneLoadingOverlay({
               Retry
             </button>
           </>
-        ) : progress && (
+        ) : progress ? (
           <>
             <div
               className="scene-loading-progress"
@@ -63,6 +63,10 @@ export function SceneLoadingOverlay({
                   : "Resolving trail resources"}
             </p>
           </>
+        ) : (
+          <div className="scene-loading-progress scene-loading-progress--indeterminate" role="progressbar" aria-label="Preparing the Gallery cabin">
+            <span />
+          </div>
         )}
       </div>
     </div>

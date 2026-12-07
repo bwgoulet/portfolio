@@ -7,6 +7,7 @@ import { CanvasTexture, LinearFilter } from "three";
 import { STATE_STORIES } from "./stateEntries";
 
 type UnitedStatesMapProps = {
+  visible: boolean;
   mapRef: RefObject<HTMLElement | null>;
   interactive: boolean;
   onStateSelect: (stateId: string, trigger: SVGPathElement) => void;
@@ -115,6 +116,7 @@ function MapTexture({ hoveredState }: { hoveredState: string | null }) {
 }
 
 export function UnitedStatesMap({
+  visible,
   mapRef,
   interactive,
   onStateSelect,
@@ -132,7 +134,7 @@ export function UnitedStatesMap({
   };
 
   return (
-    <group position={[0.25, 4, -20.5]} rotation={[0, 0.02, 0]}>
+    <group visible={visible} position={[0.25, 4, -20.5]} rotation={[0, 0.02, 0]}>
       <MapTexture hoveredState={hoveredState} />
       <Html
         transform

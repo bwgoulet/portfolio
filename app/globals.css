@@ -125,6 +125,20 @@ main {
   transition: width 180ms ease-out;
 }
 
+.scene-loading-progress--indeterminate span {
+  width: 35%;
+  animation: scene-loading-slide 1.15s ease-in-out infinite alternate;
+}
+
+@keyframes scene-loading-slide {
+  from { transform: translateX(-35%); }
+  to { transform: translateX(220%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-loading-progress--indeterminate span { animation: none; }
+}
+
 .scene-loading-status {
   margin-top: 0.7rem !important;
   color: rgba(225, 235, 242, 0.78) !important;
@@ -1494,6 +1508,7 @@ main {
 
 .gallery-controller-overlay,
 .gallery-poker-overlay,
+.gallery-vhs-overlay,
 .luggage-tag-overlay {
   position: fixed;
   z-index: 79;
@@ -1835,6 +1850,49 @@ main {
 
 .gallery-video-player {
   border: 0;
+}
+
+.gallery-vhs-overlay[data-phase="inserting"],
+.gallery-vhs-overlay[data-phase="returning"] {
+  background: radial-gradient(ellipse at center, transparent 45%, #0c0c0e88 100%);
+}
+
+.gallery-vhs-dialog {
+  position: absolute;
+  inset: 0;
+  outline: none;
+  pointer-events: none;
+}
+
+.gallery-vhs-hit {
+  position: fixed;
+  pointer-events: auto;
+  cursor: auto;
+}
+
+.gallery-vhs-play {
+  position: fixed;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.gallery-vhs-play span { pointer-events: none; }
+
+.gallery-vhs-play:hover span { background: #f3dfba26; }
+
+.gallery-vhs-play:focus-visible { outline: none; }
+
+.gallery-vhs-play:focus-visible span {
+  outline: 2px solid #f3dfba;
+  outline-offset: 2px;
 }
 
 .gallery-object-caption {
