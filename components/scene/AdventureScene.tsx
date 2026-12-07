@@ -51,9 +51,10 @@ import {
 } from "@/config/sceneConfig";
 import { IntroductionLandmark } from "./IntroductionLandmark";
 import { IntroductionSpread } from "./IntroductionSpread";
-import { INTRODUCTION_CONTACT } from "./introductionData";
+import { HeldLuggageTag } from "./HeldLuggageTag";
 import type { IntroductionHandle, IntroductionOrigin } from "./introductionPresentation";
-import { OverlayCloseButton, OverlayFocusGuard, useOverlayDismiss } from "./overlayDismissal";
+import type { LuggageTagPickup } from "./luggageTagPickup";
+import { OverlayCloseButton, OverlayFocusGuard } from "./overlayDismissal";
 import { SceneLoadingOverlay, type SceneBundle } from "./SceneLoadingOverlay";
 
 const loadCabinInterior = () => import("./CabinInterior");
@@ -403,12 +404,10 @@ export function AdventureScene() {
   const [pokerPickup, setPokerPickup] = useState<GalleryPokerPickup | null>(null);
   const [selectedStateId, setSelectedStateId] = useState<string | null>(null);
   const [introductionDialog, setIntroductionDialog] = useState<
-    { kind: "introduction"; origin: IntroductionOrigin | null } | { kind: "resume" } | null
+    { kind: "introduction"; origin: IntroductionOrigin | null } | { kind: "resume"; pickup: LuggageTagPickup; closing: boolean } | null
   >(null);
   const [isIntroductionCloseupHovered, setIsIntroductionCloseupHovered] =
     useState(false);
-  const [isKeyCardHovered, setIsKeyCardHovered] = useState(false);
-  const [isKeyCardFocused, setIsKeyCardFocused] = useState(false);
   const [chasing50Journal, setChasing50Journal] = useState<{ origin: Chasing50BookOrigin | null } | null>(null);
   const [isChasing50CloseupHovered, setIsChasing50CloseupHovered] =
     useState(false);
@@ -630,21 +629,27 @@ export function AdventureScene() {
     if (!canUseIntroductionActions) return;
     const origin = introductionHandleRef.current?.capture() ?? null;
     lastTriggerRef.current = readIntroductionRef.current;
-    setIsKeyCardHovered(false);
-    setIsKeyCardFocused(false);
     setIntroductionDialog((current) => current ?? { kind: "introduction", origin });
   }, [canUseIntroductionActions]);
 
-  const openResume = useCallback(() => {
-    if (!canUseIntroductionActions) return;
+  const openResume = useCallback((pickup: LuggageTagPickup) => {
+    if (!canUseIntroductionActions) {
+      pickup.restore();
+      return;
+    }
     lastTriggerRef.current = resumeTriggerRef.current;
-    setIsKeyCardHovered(false);
-    setIsKeyCardFocused(false);
-    setIntroductionDialog((current) => current ?? { kind: "resume" });
+    setIntroductionDialog((current) => current ?? { kind: "resume", pickup, closing: false });
   }, [canUseIntroductionActions]);
 
   const closeIntroductionDialog = useCallback(() => {
-    setIntroductionDialog(null);
+    setIntroductionDialog((current) => {
+      if (current?.kind !== "resume") return null;
+      return current.closing ? current : { ...current, closing: true };
+    });
+  }, []);
+
+  const dismissResume = useCallback(() => {
+    setIntroductionDialog((current) => current?.kind === "resume" && current.closing ? null : current);
   }, []);
 
   const closeGalleryDetail = useCallback(() => {
@@ -685,8 +690,6 @@ export function AdventureScene() {
   const dismissPokerCase = useCallback(() => {
     setPokerPickup(null);
   }, []);
-
-  const resumeOverlay = useOverlayDismiss(closeIntroductionDialog, modalRef);
 
   const closeChasing50Journal = useCallback(() => {
     setChasing50Journal(null);
@@ -997,8 +1000,6 @@ export function AdventureScene() {
   useEffect(() => {
     if (interactionState !== "introductionCloseup") {
       setIsIntroductionCloseupHovered(false);
-      setIsKeyCardHovered(false);
-      setIsKeyCardFocused(false);
     }
   }, [interactionState]);
 
@@ -1362,7 +1363,7 @@ export function AdventureScene() {
                   interactionState === "hoverIntroduction" ||
                   isIntroductionCloseupHovered
                 }
-                keyCardHovered={isKeyCardHovered || isKeyCardFocused}
+                reducedMotion={reducedMotion}
                 onHoverChange={(hovered) => {
                   if (interactionState === "introductionCloseup") {
                     setIsIntroductionCloseupHovered(hovered);
@@ -1377,9 +1378,7 @@ export function AdventureScene() {
                   }
                   handleFocusClick("introduction");
                 }}
-                onKeyCardHoverChange={setIsKeyCardHovered}
-                onKeyCardFocusChange={setIsKeyCardFocused}
-                onKeyCardClick={openResume}
+                onTagSelect={openResume}
                 onDetailControlRegister={registerIntroductionControl}
               />
               <Billboard
@@ -1554,49 +1553,13 @@ export function AdventureScene() {
       )}
 
       {introductionDialog?.kind === "resume" && (
-        <div
-          className={`note-detail resume-contact-overlay ${detailCardStateClass(false)}`}
-          {...resumeOverlay.backdropProps}
-        >
-          <div
-            className={`detail-content-card introduction-detail-card resume-contact-card ${detailCardStateClass(false)}`}
-            ref={modalRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="resume-contact-title"
-            tabIndex={-1}
-            onKeyDown={resumeOverlay.onDialogKeyDown}
-          >
-            <OverlayFocusGuard start />
-            <OverlayCloseButton onClose={closeIntroductionDialog} />
-            <p className="resume-contact-eyebrow">Resume &amp; contact</p>
-            <h2 id="resume-contact-title">Let&apos;s connect.</h2>
-            <p className="resume-contact-intro">
-              View my official resume or reach out directly. I&apos;m always
-              happy to talk about engineering opportunities and interesting
-              projects.
-            </p>
-            <div className="resume-contact-actions">
-              <a href={INTRODUCTION_CONTACT.emailHref}>
-                <span>Email</span>
-                <strong>{INTRODUCTION_CONTACT.email}</strong>
-              </a>
-              <a href={INTRODUCTION_CONTACT.phoneHref}>
-                <span>Phone</span>
-                <strong>{INTRODUCTION_CONTACT.phone}</strong>
-              </a>
-              <a
-                className="resume-primary-action"
-                href={INTRODUCTION_CONTACT.resumeHref}
-                target="_blank"
-                rel="noreferrer"
-              >
-                View official resume <span aria-hidden="true">↗</span>
-              </a>
-            </div>
-            <OverlayFocusGuard />
-          </div>
-        </div>
+        <HeldLuggageTag
+          pickup={introductionDialog.pickup}
+          closing={introductionDialog.closing}
+          reducedMotion={reducedMotion}
+          onClose={closeIntroductionDialog}
+          onDismiss={dismissResume}
+        />
       )}
 
       {showChasing50BookControl && chasing50Journal && (

@@ -26,6 +26,8 @@ import {
 import { LANDMARK_CLICK_SLOP, pointerRemainsOnTarget } from './landmarkPointer';
 import { projectLandmarkPlane } from './landmarkProjection';
 import { SceneObjectButton } from './SceneObjectButton';
+import { IntroductionLuggageTag } from './IntroductionLuggageTag';
+import type { LuggageTagPickup } from './luggageTagPickup';
 import type { InteractiveTarget } from './types';
 
 const setInteractiveCursor = (isPointer: boolean) => {
@@ -79,11 +81,9 @@ type IntroductionLandmarkProps = {
   showDetailControls: boolean;
   hoverEnabled?: boolean;
   hovered: boolean;
-  keyCardHovered: boolean;
+  reducedMotion: boolean;
   onHoverChange: (hovered: boolean) => void;
-  onKeyCardHoverChange: (hovered: boolean) => void;
-  onKeyCardFocusChange: (focused: boolean) => void;
-  onKeyCardClick: () => void;
+  onTagSelect: (pickup: LuggageTagPickup) => void;
   onDetailControlRegister: (id: string, control: HTMLButtonElement | null) => void;
   onClick: (target: InteractiveTarget) => void;
   landmarkRef: RefObject<Group | null>;
@@ -100,11 +100,9 @@ export const IntroductionLandmark = memo(function IntroductionLandmark({
   showDetailControls,
   hoverEnabled = interactiveEnabled,
   hovered,
-  keyCardHovered,
+  reducedMotion,
   onHoverChange,
-  onKeyCardHoverChange,
-  onKeyCardFocusChange,
-  onKeyCardClick,
+  onTagSelect,
   onDetailControlRegister,
   onClick,
   landmarkRef,
@@ -121,7 +119,6 @@ export const IntroductionLandmark = memo(function IntroductionLandmark({
   const noteArtwork = useMemo(createIntroductionNote, []);
   const introTexture = useTexture(introImage.src);
   const backpackGltf = useGLTF('/models/Backpack.glb');
-  const keyCardGltf = useGLTF('/models/Pickup Key Card.glb');
   const gl = useThree((state) => state.gl);
   const camera = useThree((state) => state.camera);
   const isBackpackHovered = hovered && interactiveEnabled;
@@ -143,42 +140,9 @@ export const IntroductionLandmark = memo(function IntroductionLandmark({
     return model;
   }, [backpackGltf.scene]);
 
-  const keyCardModel = useMemo(() => {
-    const model = keyCardGltf.scene.clone(true);
-    forceDiffuseOnlyOnSceneMaterials(model);
-    model.traverse((child) => {
-      if (!(child instanceof THREE.Mesh)) return;
-      child.castShadow = true;
-      child.receiveShadow = true;
-      // A GLTF can contain several overlapping meshes. Let the single, stable
-      // hit area below own pointer events instead of firing once per mesh.
-      child.raycast = () => undefined;
-    });
-    model.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(model);
-    const center = bounds.getCenter(new THREE.Vector3());
-    model.position.x -= center.x;
-    model.position.z -= center.z;
-    model.position.y -= bounds.min.y;
-    return model;
-  }, [keyCardGltf.scene]);
-
-  const keyCardHitArea = useMemo(() => {
-    keyCardModel.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(keyCardModel);
-    return {
-      center: bounds.getCenter(new THREE.Vector3()),
-      size: bounds.getSize(new THREE.Vector3()).multiplyScalar(1.1)
-    };
-  }, [keyCardModel]);
-
   useEffect(() => {
     updateBackpackHoverState(backpackModel, isBackpackHovered);
   }, [backpackModel, isBackpackHovered]);
-
-  useEffect(() => {
-    updateBackpackHoverState(keyCardModel, keyCardHovered);
-  }, [keyCardHovered, keyCardModel]);
 
   useEffect(() => {
     const maxAnisotropy = gl.capabilities.getMaxAnisotropy();
@@ -253,49 +217,14 @@ export const IntroductionLandmark = memo(function IntroductionLandmark({
             onRegister={onDetailControlRegister}
           />
         )}
-        <group
-          position={[0.07, 0.32, 0.4]}
-          rotation={[0, 0, -1.55]}
-          scale={0.25}
-          onPointerMove={detailInteractiveEnabled ? (event) => {
-            if (!isAboveIslandGround(event.point.y)) return;
-            event.stopPropagation();
-            onHoverChange(false);
-            onKeyCardHoverChange(true);
-            setInteractiveCursor(true);
-          } : undefined}
-          onPointerLeave={detailInteractiveEnabled ? () => {
-            onKeyCardHoverChange(false);
-            setInteractiveCursor(false);
-          } : undefined}
-          onClick={detailInteractiveEnabled ? (event) => {
-            if (!isAboveIslandGround(event.point.y)) return;
-            event.stopPropagation();
-            if (event.delta > LANDMARK_CLICK_SLOP) return;
-            onKeyCardHoverChange(false);
-            setInteractiveCursor(false);
-            onKeyCardClick();
-          } : undefined}
-        >
-          <group scale={keyCardHovered ? 1.1 : 1}>
-            <primitive object={keyCardModel} />
-          </group>
-          <mesh position={keyCardHitArea.center}>
-            <boxGeometry args={[keyCardHitArea.size.x, keyCardHitArea.size.y, keyCardHitArea.size.z]} />
-            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-          </mesh>
-          {showDetailControls && (
-            <SceneObjectButton
-              id="resume"
-              label="Resume & contact"
-              position={keyCardHitArea.center.toArray()}
-              enabled={detailInteractiveEnabled}
-              onActivate={onKeyCardClick}
-              onRegister={onDetailControlRegister}
-              onFocusChange={onKeyCardFocusChange}
-            />
-          )}
-        </group>
+        <IntroductionLuggageTag
+          enabled={detailInteractiveEnabled}
+          showControl={showDetailControls}
+          reducedMotion={reducedMotion}
+          onSelect={onTagSelect}
+          onRegister={onDetailControlRegister}
+          onHoverBag={onHoverChange}
+        />
         <mesh position={[-0.02, 0.72, 0.408]} rotation={[0.04, 0, 0]}>
           <planeGeometry args={[0.65, 0.151]} />
           <meshBasicMaterial alphaTest={0.45} toneMapped={false} side={DoubleSide}>
@@ -339,4 +268,3 @@ export const IntroductionLandmark = memo(function IntroductionLandmark({
 });
 
 useGLTF.preload('/models/Backpack.glb');
-useGLTF.preload('/models/Pickup Key Card.glb');
