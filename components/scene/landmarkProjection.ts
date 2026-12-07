@@ -7,6 +7,18 @@ export type LandmarkPlaneAnchor = {
   vertical: ScreenPoint;
 };
 
+export function fitLandmarkAnchor(anchor: LandmarkPlaneAnchor, bounds: DOMRect) {
+  const { center, horizontal, vertical } = anchor;
+  return {
+    xx: horizontal.x / bounds.width,
+    xy: horizontal.y / bounds.width,
+    yx: vertical.x / bounds.height,
+    yy: vertical.y / bounds.height,
+    x: center.x - (horizontal.x + vertical.x) / 2 - bounds.left,
+    y: center.y - (horizontal.y + vertical.y) / 2 - bounds.top,
+  };
+}
+
 export function projectLandmarkPlane(
   mesh: Mesh,
   camera: Camera,

@@ -9,7 +9,7 @@ import {
   GALLERY_CRT_SCREEN, GALLERY_GRID_GAP, GALLERY_PRINT_INSET,
   galleryGridTiles, type GalleryMediaOrigin,
 } from "./galleryPresentation";
-import type { LandmarkPlaneAnchor } from "./landmarkProjection";
+import { fitLandmarkAnchor } from "./landmarkProjection";
 import { OverlayCloseButton, OverlayFocusGuard, useOverlayDismiss } from "./overlayDismissal";
 
 const VIDEO_ASPECT = 16 / 9;
@@ -22,18 +22,6 @@ const galleryMotion = {
   frame: { rise: 5, open: 0.38, close: 0.31, ease: "power2.inOut" },
   video: { rise: 0, open: 0.29, close: 0.24, ease: "power2.out" },
 } as const;
-
-function fitAnchor(anchor: LandmarkPlaneAnchor, bounds: DOMRect) {
-  const { center, horizontal, vertical } = anchor;
-  return {
-    xx: horizontal.x / bounds.width,
-    xy: horizontal.y / bounds.width,
-    yx: vertical.x / bounds.height,
-    yy: vertical.y / bounds.height,
-    x: center.x - (horizontal.x + vertical.x) / 2 - bounds.left,
-    y: center.y - (horizontal.y + vertical.y) / 2 - bounds.top,
-  };
-}
 
 function GalleryFrame({ entry }: { entry: GalleryDetail }) {
   return (
@@ -176,7 +164,7 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
       }
       if (!started.current) {
         started.current = true;
-        Object.assign(motion, anchor ? { ...fitAnchor(anchor, bounds), opacity: 1 } : restingPose);
+        Object.assign(motion, anchor ? { ...fitLandmarkAnchor(anchor, bounds), opacity: 1 } : restingPose);
       }
       paint();
       tween = animateValue(motion, {
@@ -195,7 +183,7 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
         const bounds = mount.getBoundingClientRect();
         const anchor = lifted.current && bounds.width && bounds.height && origin?.getAnchor();
         tween = animateValue(motion, {
-          ...(anchor ? { ...fitAnchor(anchor, bounds), progress: 0, opacity: 1 } : { opacity: 0 }),
+          ...(anchor ? { ...fitLandmarkAnchor(anchor, bounds), progress: 0, opacity: 1 } : { opacity: 0 }),
           scrim: 0,
           duration: anchor ? timing.close : MOTION_TIERS.macro.overlayFadeDuration,
           ease: "power2.inOut",
@@ -266,7 +254,7 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
         </div>
         {framedPrint ? (
           <div className="gallery-object-caption gallery-artwork-controls" inert={!showingControls}>
-            <button className="gallery-artwork-toggle" type="button" onClick={() => setTurnedOver((turned) => !turned)}>
+            <button className="gallery-object-action" type="button" onClick={() => setTurnedOver((turned) => !turned)}>
               {backVisible ? "Show artwork" : "Turn over"}
             </button>
           </div>

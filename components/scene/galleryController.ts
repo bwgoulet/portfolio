@@ -1,4 +1,4 @@
-import { Box3, Euler, Quaternion, Vector3, type Camera, type Group, type Mesh } from "three";
+import { Box3, Euler, Quaternion, Vector3, type Camera, type Group, type Mesh, type Vector3Tuple } from "three";
 import { animateValue } from "@/lib/animation";
 import type { GalleryControllerPickup } from "./galleryPresentation";
 
@@ -6,13 +6,13 @@ const HELD_DISTANCE = 0.78;
 const FACE_CAMERA = new Quaternion().setFromEuler(new Euler(Math.PI / 2, 0, 0));
 
 export function createControllerPickup(
-  holder: Group, homeScale: number, modelWidth: number, button: Mesh | undefined,
+  holder: Group, homePosition: Vector3Tuple, homeScale: number, modelWidth: number, button: Mesh | undefined,
   camera: Camera, canvas: HTMLCanvasElement,
 ): GalleryControllerPickup | null {
   const mount = holder.parent;
   if (!mount || modelWidth <= 0) return null;
 
-  const home = { position: holder.position.clone(), rotation: holder.quaternion.clone(), scale: homeScale };
+  const home = { position: new Vector3(...homePosition), rotation: holder.quaternion.clone(), scale: homeScale };
   const buttonHome = button?.position.clone();
 
   function heldPose() {

@@ -70,6 +70,7 @@ const DESK_SHELF_DEPTH = 0.16;
 const DESK_SHELF_THICKNESS = 0.032;
 const CONTROLLER_STAND_X = -0.165;
 const CONTROLLER_STAND_TOP = 0.035;
+const CONTROLLER_SHELF_ROTATION: [number, number, number, "YXZ"] = [Math.PI / 2, -0.25, 0, "YXZ"];
 
 const TAPE_START_Z = -0.65;
 const TAPE_INSERTED_Z = -0.115;
@@ -253,6 +254,10 @@ export const CabinInterior = memo(function CabinInterior({
     return desiredControllerWidth / gameCubeControllerModel.size.x;
   }, [gameCubeControllerModel.size.x]);
   const controllerShelfY = CONTROLLER_STAND_TOP + gameCubeControllerModel.size.z * gameCubeControllerScale / 2;
+  const controllerShelfPosition = useMemo<THREE.Vector3Tuple>(
+    () => [CONTROLLER_STAND_X, controllerShelfY, 0.038],
+    [controllerShelfY],
+  );
   const galleryTextureSources = useMemo(
     () => Array.from(new Set(GALLERY_PHOTOS.map((photo) => photo.textureSrc))),
     [],
@@ -287,6 +292,8 @@ export const CabinInterior = memo(function CabinInterior({
   const crtRef = useRef<THREE.Group | null>(null);
   const tapeRef = useRef<THREE.Group | null>(null);
   const controllerRef = useRef<THREE.Group | null>(null);
+  const controllerHovering = useRef(false);
+  const controllerHoverTween = useRef<ReturnType<typeof animateValue> | null>(null);
   const hoveredPhotoIdRef = useRef<string | null>(null);
   const [woodFloorTexture, wallTexture, tableTexture] = useTexture([
     "/textures-optimized/wood_floor_worn_diff_4k.jpg",
@@ -296,6 +303,24 @@ export const CabinInterior = memo(function CabinInterior({
   const gl = useThree((state) => state.gl);
   const camera = useThree((state) => state.camera);
   const maxAnisotropy = gl.capabilities.getMaxAnisotropy();
+
+  useEffect(() => {
+    const holder = controllerRef.current;
+    return () => {
+      if (controllerHoverTween.current) {
+        controllerHoverTween.current.kill();
+        controllerHoverTween.current = null;
+        if (holder) {
+          holder.position.y = controllerShelfY;
+          holder.scale.setScalar(gameCubeControllerScale);
+        }
+      }
+      if (controllerHovering.current) {
+        controllerHovering.current = false;
+        setInteractiveCursor(false);
+      }
+    };
+  }, [controllerShelfY, gameCubeControllerScale, photosInteractive, reducedMotion]);
 
   useEffect(() => () => displayGridGeometry.forEach((geometry) => geometry.dispose()), [displayGridGeometry]);
 
@@ -478,14 +503,38 @@ export const CabinInterior = memo(function CabinInterior({
     activateMedia(photo.id, ...photo.size, photo);
   }
 
+  function setControllerHover(hovered: boolean) {
+    const holder = controllerRef.current;
+    if (!photosInteractive || !holder || controllerHovering.current === hovered) return;
+    controllerHovering.current = hovered;
+    setInteractiveCursor(hovered);
+    if (reducedMotion) return;
+    controllerHoverTween.current?.kill();
+    const motion = { y: holder.position.y, scale: holder.scale.x };
+    controllerHoverTween.current = animateValue(motion, {
+      y: controllerShelfY + (hovered ? 0.014 : 0),
+      scale: gameCubeControllerScale * (hovered ? 1.07 : 1),
+      duration: 0.18,
+      ease: "power2.out",
+      onUpdate: () => {
+        holder.position.y = motion.y;
+        holder.scale.setScalar(motion.scale);
+      },
+    });
+  }
+
   function activateController() {
     const holder = controllerRef.current;
     if (!photosInteractive || !holder) return;
-    gsap.killTweensOf(holder.scale);
-    setInteractiveCursor(false);
-    const pickup = createControllerPickup(holder, gameCubeControllerScale, gameCubeControllerModel.size.x,
+    const pickup = createControllerPickup(holder, controllerShelfPosition, gameCubeControllerScale, gameCubeControllerModel.size.x,
       gameCubeControllerModel.button, camera, gl.domElement);
-    if (pickup) onControllerSelect(pickup, galleryControls.current.controller ?? null);
+    if (!pickup) return;
+
+    controllerHoverTween.current?.kill();
+    controllerHoverTween.current = null;
+    controllerHovering.current = false;
+    setInteractiveCursor(false);
+    onControllerSelect(pickup, galleryControls.current.controller ?? null);
   }
 
   const isDisplayGridHit = <TEvent extends Event>(
@@ -668,20 +717,22 @@ export const CabinInterior = memo(function CabinInterior({
         </mesh>
         <group
           ref={controllerRef}
-          position={[CONTROLLER_STAND_X, controllerShelfY, 0.038]}
-          rotation={[Math.PI / 2, -0.25, 0, "YXZ"]}
+          position={controllerShelfPosition}
+          rotation={CONTROLLER_SHELF_ROTATION}
           scale={gameCubeControllerScale}
         >
           <primitive object={gameCubeControllerModel.scene} />
+        </group>
+        <group position={controllerShelfPosition} rotation={CONTROLLER_SHELF_ROTATION} scale={gameCubeControllerScale}>
           <mesh
             position={[0, gameCubeControllerModel.size.y / 2, 0]}
             onPointerEnter={(event) => {
-              if (!photosInteractive || !controllerRef.current) return;
+              if (!photosInteractive || event.nativeEvent.pointerType !== "mouse") return;
               event.stopPropagation();
-              setArtworkHover(controllerRef.current, true, gameCubeControllerScale);
+              setControllerHover(true);
             }}
-            onPointerLeave={() => {
-              if (photosInteractive && controllerRef.current) setArtworkHover(controllerRef.current, false, gameCubeControllerScale);
+            onPointerLeave={(event) => {
+              if (event.nativeEvent.pointerType === "mouse") setControllerHover(false);
             }}
             onClick={(event) => {
               if (!photosInteractive) return;
@@ -690,7 +741,7 @@ export const CabinInterior = memo(function CabinInterior({
             }}
           >
             <boxGeometry args={[gameCubeControllerModel.size.x + 0.25, gameCubeControllerModel.size.y + 0.15, gameCubeControllerModel.size.z + 0.17]} />
-            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+            <meshBasicMaterial visible={false} />
           </mesh>
         </group>
         <SceneObjectButton
