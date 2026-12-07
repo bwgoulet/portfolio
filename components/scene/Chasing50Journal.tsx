@@ -6,49 +6,52 @@ import { MOTION_TIERS } from "@/config/sceneConfig";
 import { animateValue } from "@/lib/animation";
 import {
   CHASING50_COVER_COLOR,
-  CHASING50_COVER_INK,
   CHASING50_COVER_RATIO,
+  CHASING50_COVER_SPINE,
+  CHASING50_PAGE_COLOR,
+  CHASING50_PAGE_EDGE_COLOR,
   CHASING50_PHOTO,
   CHASING50_PHOTO_IMAGE,
-  CHASING50_TITLE,
-  CHASING50_TITLE_CENTER,
-  CHASING50_TITLE_SIZE,
   type Chasing50BookOrigin,
 } from "./chasing50Cover";
+import { OverlayCloseButton, OverlayFocusGuard, useOverlayDismiss } from "./overlayDismissal";
 import { Chasing50IntroBook } from "./StateDetailCard";
 
 const coverStyle = {
   "--chasing50-cover-ratio": CHASING50_COVER_RATIO,
   "--chasing50-cover-green": CHASING50_COVER_COLOR,
-  "--chasing50-cover-ink": CHASING50_COVER_INK,
-  "--chasing50-title-size": `${CHASING50_TITLE_SIZE * 100}cqi`,
-  "--chasing50-title-center": `${CHASING50_TITLE_CENTER * 100}%`,
+  "--chasing50-spine-color": CHASING50_COVER_SPINE.color,
+  "--chasing50-spine-width": `${CHASING50_COVER_SPINE.width * 100}%`,
+  "--chasing50-spine-seam-color": CHASING50_COVER_SPINE.seamColor,
+  "--chasing50-spine-seam-width": `${CHASING50_COVER_SPINE.seamWidth * 100}%`,
+  "--chasing50-page-color": CHASING50_PAGE_COLOR,
+  "--chasing50-page-edge-color": CHASING50_PAGE_EDGE_COLOR,
+  "--chasing50-photo-border-width": `${CHASING50_PHOTO.borderWidth * 100}cqi`,
+  "--chasing50-photo-border-color": CHASING50_PHOTO.borderColor,
+  "--chasing50-photo-corner-size": `${CHASING50_PHOTO.cornerSize * 100}%`,
+  "--chasing50-photo-corner-color": CHASING50_PHOTO.cornerColor,
 } as CSSProperties;
 
 function CoverArtwork({ decorative = false }: { decorative?: boolean }) {
   return (
-    <>
-      <span className="chasing50-cover__title">{CHASING50_TITLE}</span>
-      <span
-        className="chasing50-cover__photo"
-        style={{
-          left: `${CHASING50_PHOTO.left * 100}%`,
-          top: `${CHASING50_PHOTO.top * 100}%`,
-          width: `${CHASING50_PHOTO.width * 100}%`,
-          height: `${CHASING50_PHOTO.height * 100}%`,
-        }}
-      >
-        <Image
-          src={CHASING50_PHOTO_IMAGE.src}
-          alt={decorative ? "" : CHASING50_PHOTO_IMAGE.alt}
-          width={CHASING50_PHOTO_IMAGE.width}
-          height={CHASING50_PHOTO_IMAGE.height}
-          unoptimized
-          loading="eager"
-        />
-      </span>
-      <span className="chasing50-cover__corner" aria-hidden="true">↗</span>
-    </>
+    <span
+      className="chasing50-cover__photo"
+      style={{
+        left: `${CHASING50_PHOTO.left * 100}%`,
+        top: `${CHASING50_PHOTO.top * 100}%`,
+        width: `${CHASING50_PHOTO.width * 100}%`,
+        height: `${CHASING50_PHOTO.height * 100}%`,
+      }}
+    >
+      <Image
+        src={CHASING50_PHOTO_IMAGE.src}
+        alt={decorative ? "" : CHASING50_PHOTO_IMAGE.alt}
+        width={CHASING50_PHOTO_IMAGE.width}
+        height={CHASING50_PHOTO_IMAGE.height}
+        unoptimized
+        loading="eager"
+      />
+    </span>
   );
 }
 
@@ -64,9 +67,10 @@ function CoverView({
   onClose: () => void;
 }) {
   const overlayRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const coverRef = useRef<HTMLButtonElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
   const hasSettled = useRef(false);
+  const { backdropProps, onDialogKeyDown } = useOverlayDismiss(onClose, dialogRef);
 
   useLayoutEffect(() => {
     coverRef.current?.focus({ preventScroll: true });
@@ -124,36 +128,33 @@ function CoverView({
     <div
       className="note-detail state-journal-overlay chasing50-cover-overlay"
       ref={overlayRef}
-      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+      {...backdropProps}
     >
       <div
         className="chasing50-cover-dialog"
+        ref={dialogRef}
         style={coverStyle}
         role="dialog"
         aria-modal="true"
         aria-label="Chasing 50 journal"
+        tabIndex={-1}
         onKeyDown={(event) => {
+          onDialogKeyDown(event);
+          if (event.defaultPrevented) return;
           const turnForward = event.key === "ArrowRight" &&
             !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
-          if (event.key === "Escape" || turnForward) {
+          if (turnForward) {
             event.preventDefault();
-            if (!event.repeat) (event.key === "Escape" ? onClose : onOpen)();
-          } else if (event.key === "Tab") {
-            const first = event.shiftKey ? closeRef.current : coverRef.current;
-            const last = event.shiftKey ? coverRef.current : closeRef.current;
-            if (event.target === first) {
-              event.preventDefault();
-              last?.focus();
-            }
+            if (!event.repeat) onOpen();
           }
         }}
       >
-        <button className="state-journal__close" type="button" ref={closeRef} onClick={onClose}>
-          Close <span aria-hidden="true">×</span>
-        </button>
+        <OverlayFocusGuard start />
+        <OverlayCloseButton onClose={onClose} />
         <button className="chasing50-cover" type="button" ref={coverRef} onClick={onOpen} aria-label="Open Chasing 50 journal">
           <CoverArtwork />
         </button>
+        <OverlayFocusGuard />
       </div>
     </div>
   );

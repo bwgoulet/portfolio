@@ -3,13 +3,22 @@ import type { LandmarkPlaneAnchor } from "./landmarkProjection";
 
 export const CHASING50_TITLE = "Chasing 50";
 export const CHASING50_COVER_COLOR = "#324a3a";
-export const CHASING50_COVER_INK = "#f4e6c9";
+export const CHASING50_PAGE_COLOR = "#f4e6c9";
+export const CHASING50_PAGE_EDGE_COLOR = "#cbbd9f";
 export const CHASING50_COVER_WIDTH = 0.48;
 export const CHASING50_COVER_HEIGHT = 0.60;
 export const CHASING50_COVER_RATIO = CHASING50_COVER_WIDTH / CHASING50_COVER_HEIGHT;
-export const CHASING50_PHOTO = { left: 0.16, top: 0.25, width: 0.68, height: 0.66 };
-export const CHASING50_TITLE_SIZE = 0.12;
-export const CHASING50_TITLE_CENTER = 0.135;
+export const CHASING50_COVER_SPINE = { width: 0.1, color: "#273d31", seamWidth: 0.005, seamColor: "#536655" };
+export const CHASING50_PHOTO = {
+  left: 0.19,
+  top: 0.15,
+  width: 0.67,
+  height: 0.7,
+  borderWidth: 0.005,
+  borderColor: "#dfd2af",
+  cornerSize: 0.13,
+  cornerColor: "#a89b7c",
+};
 
 // Both covers use the same optimized derivative of the existing climbing photo.
 export const { props: CHASING50_PHOTO_IMAGE } = getImageProps({

@@ -1,3 +1,5 @@
+import { GALLERY_PRINT_INSET } from "./galleryPresentation";
+
 export type GalleryPhoto = {
   id: string;
   position: [number, number, number];
@@ -17,14 +19,24 @@ export type GalleryDetail = Pick<
 > & {
   descriptionList?: string[];
   videoEmbedUrl?: string;
+  videoSrc?: string;
+  videoPoster?: string;
+  videoAspect?: number;
 };
+
+function wallPrintSize(width: number, height: number): GalleryPhoto["size"] {
+  const aspect = width / height;
+  const printHeight = Math.sqrt(0.02 / aspect);
+  const mat = 2 * GALLERY_PRINT_INSET;
+  return [printHeight * aspect + mat, printHeight + mat];
+}
 
 export const GALLERY_PHOTOS: GalleryPhoto[] = [
   {
     id: "photo-01",
-    position: [-0.7, 1.56, -0.759],
-    size: [0.17, 0.12],
-    rotation: -0.09,
+    position: [-0.465, 1.515, -0.759],
+    size: wallPrintSize(256, 170),
+    rotation: -0.08,
     pinOffsetX: -0.02,
     imageSrc: "/gallery/hacknc_jump.jpeg",
     textureSrc: "/gallery/thumbs/hacknc_jump.webp",
@@ -33,9 +45,9 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-02",
-    position: [-0.47, 0.6, -0.759],
-    size: [0.11, 0.17],
-    rotation: 0.06,
+    position: [0.343, 1.529, -0.759],
+    size: wallPrintSize(192, 256),
+    rotation: -0.035,
     pinOffsetX: 0.018,
     imageSrc: "/gallery/beatduke.jpg",
     textureSrc: "/gallery/thumbs/beatduke.webp",
@@ -44,9 +56,9 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-03",
-    position: [-0.2, 1.4, -0.759],
-    size: [0.18, 0.12],
-    rotation: -0.03,
+    position: [0.075, 1.505, -0.759],
+    size: wallPrintSize(256, 144),
+    rotation: 0.035,
     pinOffsetX: -0.015,
     imageSrc: "/gallery/pywteam.jpg",
     textureSrc: "/gallery/thumbs/pywteam.webp",
@@ -55,9 +67,9 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-04",
-    position: [0, 0.85, -0.759],
-    size: [0.115, 0.17],
-    rotation: 0.08,
+    position: [-0.371, 1.037, -0.759],
+    size: wallPrintSize(192, 256),
+    rotation: 0.055,
     pinOffsetX: 0.016,
     imageSrc: "/gallery/fanclub.jpg",
     textureSrc: "/gallery/thumbs/fanclub.webp",
@@ -66,9 +78,9 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-05",
-    position: [0.4, 1.6, -0.759],
-    size: [0.17, 0.12],
-    rotation: -0.05,
+    position: [0.21, 1.256, -0.759],
+    size: wallPrintSize(256, 144),
+    rotation: -0.045,
     pinOffsetX: -0.018,
     imageSrc: "/gallery/hgod.jpg",
     textureSrc: "/gallery/thumbs/hgod.webp",
@@ -77,9 +89,9 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-06",
-    position: [0.7, 1.5, -0.759],
-    size: [0.11, 0.165],
-    rotation: 0.04,
+    position: [-0.2, 1.536, -0.759],
+    size: wallPrintSize(192, 256),
+    rotation: 0.05,
     pinOffsetX: 0.02,
     imageSrc: "/gallery/crater lake.jpg",
     textureSrc: "/gallery/thumbs/crater-lake.webp",
@@ -88,9 +100,9 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-07",
-    position: [-0.64, 1.2, -0.759],
-    size: [0.17, 0.12],
-    rotation: 0.07,
+    position: [-0.255, 1.278, -0.759],
+    size: wallPrintSize(256, 170),
+    rotation: -0.045,
     pinOffsetX: 0.014,
     imageSrc: "/gallery/hellopio.jpg",
     textureSrc: "/gallery/thumbs/hellopio.webp",
@@ -99,9 +111,9 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-08",
-    position: [-0.34, 1.04, -0.759],
-    size: [0.11, 0.17],
-    rotation: -0.07,
+    position: [-0.027, 1.293, -0.759],
+    size: wallPrintSize(192, 256),
+    rotation: 0.025,
     pinOffsetX: -0.016,
     imageSrc: "/gallery/lily.jpg",
     textureSrc: "/gallery/thumbs/lily.webp",
@@ -110,9 +122,9 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-09",
-    position: [0.15, 1.3, -0.759],
-    size: [0.105, 0.16],
-    rotation: 0.05,
+    position: [0.151, 1.026, -0.759],
+    size: wallPrintSize(192, 256),
+    rotation: -0.065,
     pinOffsetX: 0.016,
     imageSrc: "/gallery/tarheel10.jpg",
     textureSrc: "/gallery/thumbs/tarheel10.webp",
@@ -121,9 +133,9 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-10",
-    position: [0.2, 0.5, -0.759],
-    size: [0.17, 0.12],
-    rotation: -0.06,
+    position: [-0.111, 1.057, -0.759],
+    size: wallPrintSize(256, 192),
+    rotation: -0.01,
     pinOffsetX: -0.014,
     imageSrc: "/gallery/grad.jpg",
     textureSrc: "/gallery/thumbs/grad.webp",
@@ -132,9 +144,9 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-11",
-    position: [-0.7, 0.86, -0.759],
-    size: [0.16, 0.115],
-    rotation: 0.06,
+    position: [0.423, 1.052, -0.759],
+    size: wallPrintSize(256, 179),
+    rotation: 0.055,
     pinOffsetX: 0.015,
     imageSrc: "/gallery/acting.jpg",
     textureSrc: "/gallery/thumbs/acting.webp",
@@ -205,16 +217,30 @@ export const CABIN_INTERIOR_ARTWORKS: GalleryDetail[] = [
     title: "carolina in my mind",
     description:
       "A short film I made around the time I graduated from UNC.",
+    videoSrc: "https://uyycswytqalawbch.public.blob.vercel-storage.com/Carolina%20In%20My%20Mind.mp4",
+    videoPoster: "/gallery/thumbs/vidthumb.webp",
     videoEmbedUrl: "https://www.youtube.com/embed/LED7Pzxuee8",
   },
 ];
+
+export const CONTROLLER_VIDEO: GalleryDetail = {
+  id: "gamecube-watchtower",
+  title: "Along the Watchtower",
+  description: "",
+  imageSrc: "",
+  textureSrc: "",
+  videoSrc: "https://uyycswytqalawbch.public.blob.vercel-storage.com/along%20the%20watchtower.mp4",
+  videoAspect: 2628 / 2160,
+};
+
+export const CABIN_DISPLAY_GRIDS = CABIN_INTERIOR_ARTWORKS.filter(({ id }) =>
+  id === "artwork-mirror-cube-upper" || id === "artwork-mirror-cube-lower",
+);
 
 export const CABIN_INTERIOR_MODEL_ASSETS = [
   "/models/Chair.glb",
   "/models/Table.glb",
   "/models/CRT.glb",
-  "/models/Dartboard.glb",
-  "/models/Mirror Cube.glb",
   "/models/Game Cube Controller.glb",
 ] as const;
 
@@ -226,7 +252,7 @@ export const CABIN_INTERIOR_TEXTURE_ASSETS = [
   ...Array.from(
     new Set([
       ...GALLERY_PHOTOS.map((photo) => photo.textureSrc),
-      ...CABIN_INTERIOR_ARTWORKS.map((artwork) => artwork.textureSrc),
+      ...CABIN_DISPLAY_GRIDS.map((artwork) => artwork.textureSrc),
     ]),
   ),
 ] as const;

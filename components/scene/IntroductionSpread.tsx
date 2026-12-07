@@ -8,6 +8,7 @@ import { animateValue } from "@/lib/animation";
 import { INTRODUCTION_CONTACT, INTRODUCTION_PARAGRAPHS } from "./introductionData";
 import { INTRO_PRINT_SIZE, type IntroductionOrigin } from "./introductionPresentation";
 import type { LandmarkPlaneAnchor } from "./landmarkProjection";
+import { OverlayCloseButton, OverlayFocusGuard, useOverlayDismiss } from "./overlayDismissal";
 
 function IntroductionPortrait({ decorative = false }: { decorative?: boolean }) {
   return (
@@ -57,16 +58,17 @@ export function IntroductionSpread({ origin, reducedMotion, onClose }: {
   onClose: () => void;
 }) {
   const overlayRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const portraitMountRef = useRef<HTMLDivElement>(null);
   const noteMountRef = useRef<HTMLElement>(null);
   const portraitFlightRef = useRef<HTMLDivElement>(null);
   const noteFlightRef = useRef<HTMLDivElement>(null);
   const paperArtworkRef = useRef<HTMLCanvasElement>(null);
   const finishedRef = useRef(false);
+  const { backdropProps, onDialogKeyDown } = useOverlayDismiss(onClose, dialogRef);
 
   useLayoutEffect(() => {
-    closeRef.current?.focus({ preventScroll: true });
+    dialogRef.current?.focus({ preventScroll: true });
     if (origin) paperArtworkRef.current?.getContext("2d")?.drawImage(origin.noteArtwork, 0, 0);
     origin?.setLifted(true);
     return () => origin?.setLifted(false);
@@ -132,36 +134,20 @@ export function IntroductionSpread({ origin, reducedMotion, onClose }: {
     <div
       className="introduction-spread-overlay"
       ref={overlayRef}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+      {...backdropProps}
     >
       <div className="introduction-spread__scrim" aria-hidden="true" />
       <div
         className="introduction-spread"
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="introduction-title"
         tabIndex={-1}
-        onClick={(event) => {
-          if (document.activeElement === document.body) event.currentTarget.focus({ preventScroll: true });
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            if (!event.repeat) onClose();
-          } else if (event.key === "Tab" && event.shiftKey && (event.target === closeRef.current || event.target === event.currentTarget)) {
-            event.preventDefault();
-            const links = event.currentTarget.querySelectorAll<HTMLAnchorElement>("a[href]");
-            links[links.length - 1]?.focus();
-          }
-        }}
+        onKeyDown={onDialogKeyDown}
       >
-        <div className="introduction-spread__toolbar">
-          <button className="introduction-spread__close" ref={closeRef} type="button" onClick={onClose}>
-            Close <span aria-hidden="true">×</span>
-          </button>
-        </div>
+        <OverlayFocusGuard start />
+        <OverlayCloseButton onClose={onClose} />
         <div className="introduction-spread__body" tabIndex={0} role="region" aria-label="Introduction details">
           <div className="introduction-spread__layout">
             <div className="introduction-spread__portrait-mount" ref={portraitMountRef} style={{ aspectRatio: portraitRatio }}>
@@ -174,12 +160,12 @@ export function IntroductionSpread({ origin, reducedMotion, onClose }: {
               {INTRODUCTION_PARAGRAPHS.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
               <div className="introduction-spread__links">
                 <a href={INTRODUCTION_CONTACT.resumeHref} target="_blank" rel="noreferrer">View official resume <span aria-hidden="true">↗</span></a>
-                <a href={`mailto:${INTRODUCTION_CONTACT.email}`}>Email</a>
+                <a href={INTRODUCTION_CONTACT.emailHref}>Email</a>
               </div>
             </section>
           </div>
         </div>
-        <span className="introduction-spread__focus-end" tabIndex={0} onFocus={() => closeRef.current?.focus({ preventScroll: true })} />
+        <OverlayFocusGuard />
       </div>
       <div className="introduction-spread__flight" ref={noteFlightRef} aria-hidden="true">
         <canvas ref={paperArtworkRef} width={origin?.noteArtwork.width} height={origin?.noteArtwork.height} />

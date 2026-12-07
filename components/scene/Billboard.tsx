@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { memo, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import type { RefObject } from 'react';
-import { Group, MeshStandardMaterial, Vector3, type Camera, type Mesh } from 'three';
+import { Group, MeshStandardMaterial, ShaderChunk, Vector3, type Camera, type Mesh } from 'three';
 import { MOTION_TIERS, PALETTE, SCENE_ANCHORS } from '@/config/sceneConfig';
 import { VISUAL_TOKENS } from '@/config/visualTokens';
 import { LandmarkTitle } from './LandmarkTitle';
@@ -22,6 +22,16 @@ const paperWidth = 0.38;
 const paperHeight = 0.28;
 const paperDepth = 0.014;
 const paperZ = 0.005;
+
+const softenBoardPointLighting: MeshStandardMaterial['onBeforeCompile'] = (shader) => {
+  // The amber accent in LightingAtmosphere sits about 0.3 units from the board.
+  // Limit its near-field intensity on the backing and paper only.
+  const lights = ShaderChunk.lights_pars_begin.replace(
+    'getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay )',
+    'getDistanceAttenuation( max( lightDistance, 1.2 ), pointLight.distance, pointLight.decay )',
+  );
+  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_pars_begin>', lights);
+};
 
 type ScreenPoint = { x: number; y: number };
 export type NoteAnchor = [ScreenPoint, ScreenPoint, ScreenPoint, ScreenPoint];
@@ -279,6 +289,7 @@ export const Billboard = memo(function Billboard({
         <boxGeometry args={[2.18, 1.46, 0.1]} />
         <meshStandardMaterial
           ref={boardMaterialRef}
+          onBeforeCompile={softenBoardPointLighting}
           color={hovered ? billboard.backingHover : PALETTE.billboardFace}
           emissive={hovered ? billboard.emissiveHover : billboard.emissiveIdle}
           emissiveIntensity={hovered ? 0.18 : 0.06}
@@ -302,6 +313,7 @@ export const Billboard = memo(function Billboard({
             >
               <boxGeometry args={[paperWidth, paperHeight, paperDepth]} />
               <meshStandardMaterial
+                onBeforeCompile={softenBoardPointLighting}
                 color={note.color}
                 emissive={notesInteractive ? billboard.noteEmissiveActive : billboard.noteEmissiveIdle}
                 emissiveIntensity={notesInteractive ? 0.12 : 0.04}

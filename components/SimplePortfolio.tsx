@@ -8,7 +8,7 @@ import { PROJECT_NOTES } from "./scene/projectNotes";
 import { ProjectLinks, ProjectVisual } from "./scene/ProjectSheet";
 import { STATE_STORIES } from "./scene/stateEntries";
 import { StateDetailCard } from "./scene/StateDetailCard";
-import { INTRODUCTION_PARAGRAPHS } from "./scene/introductionData";
+import { INTRODUCTION_CONTACT, INTRODUCTION_PARAGRAPHS } from "./scene/introductionData";
 import {
   CABIN_INTERIOR_ARTWORKS,
   GALLERY_PHOTOS,
@@ -145,7 +145,7 @@ export function SimplePortfolio() {
         />
       )}
 
-      <footer><h2>Let’s connect.</h2><p><a className="simple-resume" href="/Ben%20Goulet%20-%20Software%20Engineer%20(1).pdf">View official resume <span aria-hidden="true">↗</span></a></p><p><a href="mailto:bengoulet02@gmail.com">bengoulet02@gmail.com</a></p></footer>
+      <footer><h2>Let’s connect.</h2><p><a className="simple-resume" href="/Ben%20Goulet%20-%20Software%20Engineer%20(1).pdf">View official resume <span aria-hidden="true">↗</span></a></p><p><a href={INTRODUCTION_CONTACT.emailHref}>{INTRODUCTION_CONTACT.email}</a></p></footer>
     </main>
   );
 }

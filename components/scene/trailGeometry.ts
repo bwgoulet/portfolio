@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, CatmullRomCurve3, Color, CylinderGeometry, Float32BufferAttribute,
+  BoxGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DodecahedronGeometry, Float32BufferAttribute,
   TubeGeometry, Vector3,
 } from "three";
 import type { BufferGeometry } from "three";
@@ -68,6 +68,36 @@ function addRope(pieces: BufferGeometry[], x: number, yAt: (t: number) => number
   addPiece(pieces, new TubeGeometry(new CatmullRomCurve3(points), 28, radius, 5, false), ROPE);
 }
 
+function addLandingDetails(pieces: BufferGeometry[]) {
+  const { x, z } = ISLAND_BRIDGE_ENTRANCE;
+  // Tuck the stones and reeds into the turf rim beside the worn trail.
+  const stones = [
+    { position: [1.47, 1.31, -0.15], scale: [0.29, 0.18, 0.23], yaw: 0.24, color: "#687473" },
+    { position: [2.00, 1.29, -0.02], scale: [0.21, 0.15, 0.19], yaw: -0.4, color: "#78817b" },
+    { position: [1.73, 1.27, 0.24], scale: [0.16, 0.11, 0.13], yaw: 0.75, color: "#626d6a" },
+  ] as const;
+  for (const { position: [dx, y, dz], scale: [sx, sy, sz], yaw, color } of stones) {
+    const stone = new DodecahedronGeometry(1).scale(sx, sy, sz).rotateY(yaw).translate(x + dx, y, z + dz);
+    // Match the bridge's indexed geometry while retaining the stone's flat faces.
+    stone.setIndex(Array.from({ length: stone.getAttribute("position").count }, (_, index) => index));
+    addPiece(pieces, stone, color);
+  }
+
+  const reeds = [
+    [-0.10, 0.03, 0.28, 0.22, "#586e48"],
+    [-0.055, -0.035, 0.39, 0.12, "#718052"],
+    [0, 0.015, 0.42, -0.09, "#586e48"],
+    [0.062, -0.024, 0.34, -0.21, "#718052"],
+    [0.11, 0.01, 0.26, -0.29, "#586e48"],
+  ] as const;
+  for (const [dx, dz, height, lean, color] of reeds) {
+    const reed = new ConeGeometry(0.028, height, 3)
+      .translate(0, height / 2, 0).rotateZ(lean).rotateY(0.3)
+      .translate(x + 1.93 + dx, 1.22, z - 0.14 + dz);
+    addPiece(pieces, reed, color);
+  }
+}
+
 export function createBridgeGeometry() {
   const pieces: BufferGeometry[] = [];
   const span = NEAR_SPAN - FAR_SPAN;
@@ -112,6 +142,7 @@ export function createBridgeGeometry() {
     addBox(pieces, [LANDING_BOARD_WIDTH, 0.14, LANDING_BOARD_DEPTH],
       [BRIDGE_CENTER_X, 1.20, LANDING_BOARD_START + board * LANDING_BOARD_SPACING], PLANK_COLORS[board]);
   }
+  addLandingDetails(pieces);
   addBox(pieces, [1.58, 0.67, 0.58], [BRIDGE_CENTER_X, 0.64, -20.51], "#616c6e");
   addBox(pieces, [1.43, 0.26, 0.68], [BRIDGE_CENTER_X, 1.11, -20.49], "#838a88");
   addBox(pieces, [1.20, 0.14, 0.17], [BRIDGE_CENTER_X, 1.22, -20.22], BEAM);

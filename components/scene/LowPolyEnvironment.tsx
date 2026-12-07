@@ -35,6 +35,7 @@ import {
   createIslandBank,
   type PinePlacement,
 } from "./forestFloor";
+import { createIslandGreenery } from "./islandDetails";
 import { LakeSurface } from "./LakeSurface";
 import { LandmarkTitle } from "./LandmarkTitle";
 import { LANDMARK_CLICK_SLOP, pointerRemainsOnTarget } from "./landmarkPointer";
@@ -445,6 +446,22 @@ function MountainBackdrop() {
   );
 }
 
+function IslandDetails() {
+  const greenery = useMemo(createIslandGreenery, []);
+  useEffect(() => () => greenery.dispose(), [greenery]);
+
+  return (
+    <mesh geometry={greenery} receiveShadow>
+      <meshStandardMaterial
+        vertexColors
+        flatShading
+        roughness={0.96}
+        side={THREE.DoubleSide}
+      />
+    </mesh>
+  );
+}
+
 const CLOUD_LAYOUT = [
   { position: [-5.7, 7.95, -22], scale: [0.82, 0.38, 0.73], phase: 0, drift: 0.66 },
   { position: [7, 8.7, -21], scale: [1.18, 0.52, 0.89], phase: 2.2, drift: 0.9 },
@@ -686,6 +703,7 @@ export function LowPolyEnvironment({
 
       <IslandShorelineRim geometryDetail={quality.geometryDetail} texture={forestFloorTexture} />
       <GrassGround geometryDetail={quality.geometryDetail} pines={pines} texture={forestFloorTexture} />
+      <IslandDetails />
 
       <MountainRopeBridge />
 
