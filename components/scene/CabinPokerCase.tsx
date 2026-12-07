@@ -18,23 +18,22 @@ import { SceneObjectButton } from "./SceneObjectButton";
 
 const RESTING_YAW = Math.PI / 4;
 const RESTING_SCALE = 0.8;
-const BLIND_RADIUS = 0.016;
+const BLIND_RADIUS = 0.015;
 const BLIND_THICKNESS = 0.003;
 const BLIND_FACE_LIFT = 0.0002;
-const BLIND_LAYER_HEIGHT = BLIND_THICKNESS + BLIND_FACE_LIFT;
-const CHIP_RECESS_FLOOR = 0.0135;
-const FIRST_BLIND_Y = CHIP_RECESS_FLOOR + BLIND_THICKNESS / 2;
-const DEALER_POSITION: Vector3Tuple = [0, CHIP_RECESS_FLOOR + 2 * BLIND_LAYER_HEIGHT + POKER_DEALER_THICKNESS / 2, 0.012];
+const BLIND_SEAT_Y = 0.013 + BLIND_THICKNESS / 2;
+const DEALER_RECESS_FLOOR = 0.0135;
+const DEALER_POSITION: Vector3Tuple = [0, DEALER_RECESS_FLOOR + POKER_DEALER_THICKNESS / 2, 0.020];
 const BLIND_CHIPS: { label: string; color: string; position: Vector3Tuple; yaw: number }[] = [
-  { label: "BIG BLIND", color: "#b4c9b0", position: [-0.0075, FIRST_BLIND_Y, 0.001], yaw: -0.19 },
-  { label: "SMALL BLIND", color: "#dbb47e", position: [0.0075, FIRST_BLIND_Y + BLIND_LAYER_HEIGHT, 0.0025], yaw: 0.15 },
+  { label: "BIG BLIND", color: "#b4c9b0", position: [-0.0156, BLIND_SEAT_Y, -0.0205], yaw: -0.11 },
+  { label: "SMALL BLIND", color: "#dbb47e", position: [0.0156, BLIND_SEAT_Y, -0.0195], yaw: 0.13 },
 ];
-const CHIP_RECESS = [
-  new Vector2(0.031, 0.013),
-  new Vector2(0.031, 0.016),
-  new Vector2(0.0296, 0.016),
-  new Vector2(0.0296, CHIP_RECESS_FLOOR),
-  new Vector2(0, CHIP_RECESS_FLOOR),
+const DEALER_RECESS = [
+  new Vector2(0.027, 0.013),
+  new Vector2(0.027, 0.016),
+  new Vector2(0.0245, 0.016),
+  new Vector2(0.0245, DEALER_RECESS_FLOOR),
+  new Vector2(0, DEALER_RECESS_FLOOR),
 ];
 const LID_Z = -depth / 2;
 const CHIP_ROWS = [
@@ -52,9 +51,9 @@ const BILL_WIDTH = 0.086;
 const BILL_DEPTH = 0.044;
 const BILL_THICKNESS = 0.0008;
 const BILL_LAYERS = [
-  { x: 0.0022, z: -0.0015, color: "#d9cfad" },
-  { x: -0.002, z: 0.0014, color: "#e7ddbb" },
-  { x: 0, z: 0, color: "#f0e9ce" },
+  { x: 0.0018, z: -0.0012, color: "#b9c796" },
+  { x: -0.0015, z: 0.0011, color: "#d6dfb5" },
+  { x: 0, z: 0, color: "#e3e9c9" },
 ];
 
 function wrapCanvasText(context: CanvasRenderingContext2D, text: string, width: number) {
@@ -67,7 +66,7 @@ function wrapCanvasText(context: CanvasRenderingContext2D, text: string, width: 
   }, []);
 }
 
-function chipFace(text: string, paper = "#f9f6ea") {
+function chipFace(text: string, paper = "#f9f6ea", maxFontSize = 44) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 256;
   const context = canvas.getContext("2d");
@@ -81,7 +80,7 @@ function chipFace(text: string, paper = "#f9f6ea") {
     context.stroke();
 
     let lines: string[] = [];
-    let fontSize = 44;
+    let fontSize = maxFontSize;
     for (; fontSize >= 14; fontSize -= 2) {
       context.font = `800 ${fontSize}px system-ui, sans-serif`;
       lines = wrapCanvasText(context, text, 170);
@@ -101,63 +100,28 @@ function chipFace(text: string, paper = "#f9f6ea") {
 
 function cashBillTexture() {
   const canvas = document.createElement("canvas");
-  canvas.width = 320;
-  canvas.height = 160;
+  canvas.width = 256;
+  canvas.height = 128;
   const context = canvas.getContext("2d");
   if (context) {
-    context.fillStyle = "#f0e9ce";
+    context.fillStyle = "#294f37";
     context.fillRect(0, 0, canvas.width, canvas.height);
-    context.fillStyle = "#dce0c2";
-    context.fillRect(8, 8, 304, 144);
-    context.strokeStyle = "#526c54";
-    context.lineWidth = 2;
-    context.strokeRect(8, 8, 304, 144);
-    context.lineWidth = 1;
-    context.strokeRect(15, 15, 290, 130);
-    for (let x = 22; x < 300; x += 12) {
-      for (const y of [12, 148]) {
-        context.beginPath();
-        context.ellipse(x, y, 7, 2, 0, 0, 2 * Math.PI);
-        context.stroke();
-      }
-    }
-    for (const x of [76, 214]) {
-      for (const y of [67, 74, 81, 88, 95]) {
-        context.strokeRect(x, y, 30, 1);
-      }
-    }
-
-    context.fillStyle = "#a9b58f";
-    context.lineWidth = 3;
+    context.fillStyle = "#a7c77c";
+    context.fillRect(9, 9, 238, 110);
+    context.fillStyle = "#416b49";
     context.beginPath();
-    context.ellipse(160, 80, 39, 53, 0, 0, 2 * Math.PI);
+    context.arc(128, 64, 41, 0, 2 * Math.PI);
     context.fill();
-    context.stroke();
-    context.save();
-    context.clip();
-    context.fillStyle = "#49604a";
-    context.beginPath();
-    context.moveTo(121, 138);
-    context.bezierCurveTo(124, 117, 136, 111, 149, 108);
-    context.lineTo(149, 94);
-    context.bezierCurveTo(134, 80, 136, 57, 147, 48);
-    context.bezierCurveTo(164, 36, 180, 49, 178, 68);
-    context.lineTo(187, 80);
-    context.lineTo(179, 84);
-    context.bezierCurveTo(180, 96, 175, 100, 166, 99);
-    context.lineTo(168, 109);
-    context.bezierCurveTo(183, 112, 195, 122, 199, 138);
-    context.closePath();
-    context.fill();
-    context.restore();
-
-    context.fillStyle = "#3f5945";
-    context.font = "bold 28px Georgia, serif";
+    context.fillStyle = "#eff1cd";
+    context.font = "900 62px system-ui, sans-serif";
     context.textAlign = "center";
     context.textBaseline = "middle";
-    for (const x of [36, 284]) {
-      for (const y of [33, 128]) context.fillText("20", x, y);
-    }
+    context.fillText("$", 128, 66);
+    context.fillStyle = "#416b49";
+    context.fillRect(20, 20, 20, 8);
+    context.fillRect(20, 28, 8, 12);
+    context.fillRect(216, 100, 20, 8);
+    context.fillRect(228, 88, 8, 12);
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
@@ -212,7 +176,7 @@ function ClippedCash() {
   const stackThickness = BILL_THICKNESS * BILL_LAYERS.length;
 
   return (
-    <group position={[-0.047, -0.005, 0.061]} rotation={[0, -0.13, 0]}>
+    <group position={[0, -0.005, 0.061]} rotation={[0, -0.13, 0]}>
       {BILL_LAYERS.map(({ x, z, color }, index) => (
         <Trim
           key={color}
@@ -267,7 +231,7 @@ export function CabinPokerCase({ position, interactive, onSelect }: {
   const canvas = useThree((state) => state.gl.domElement);
   const hitGeometry = useMemo(caseHitGeometry, []);
   const faces = useMemo(() => [chipFace("DEALER"), chipFace(POKER_DEALER_BACK_TEXT)], []);
-  const blindFaces = useMemo(() => BLIND_CHIPS.map(({ label, color }) => chipFace(label, color)), []);
+  const blindFaces = useMemo(() => BLIND_CHIPS.map(({ label, color }) => chipFace(label, color, 50)), []);
   useEffect(() => () => hitGeometry.dispose(), [hitGeometry]);
   useEffect(() => () => {
     [...faces, ...blindFaces].forEach((texture) => texture.dispose());
@@ -325,7 +289,7 @@ export function CabinPokerCase({ position, interactive, onSelect }: {
           <Trim key={x} size={[0.003, 0.007, depth - 0.014]} position={[x, 0.015, 0]} color="#303a39" />
         ))}
         <mesh position={[DEALER_POSITION[0], 0, DEALER_POSITION[2]]}>
-          <latheGeometry args={[CHIP_RECESS, POKER_DEALER_SEGMENTS]} />
+          <latheGeometry args={[DEALER_RECESS, POKER_DEALER_SEGMENTS]} />
           <meshStandardMaterial color="#121918" roughness={1} />
         </mesh>
         {BLIND_CHIPS.map(({ label, color, position, yaw }, index) => (

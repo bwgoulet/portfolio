@@ -93,7 +93,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/hgod.jpg",
     textureSrc: "/gallery/thumbs/hgod.webp",
     title: "Playing Hungrybox",
-    description: "Had an opportunity to play HGod during a trip to NYC - I beat his Ness in Times Square!",
+    description: "Had an opportunity to play Hungrybox during a trip to NYC - I beat him in Times Square!",
   },
   {
     id: "photo-06",
