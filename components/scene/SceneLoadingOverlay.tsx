@@ -25,7 +25,7 @@ export function SceneLoadingOverlay({
     >
       <div className="scene-loading-card">
         <p className="scene-loading-label">
-          {bundle === "cabin" ? "Opening the cabin" : "Preparing the trail"}
+          {bundle === "cabin" ? "Entering the cabin" : "Preparing the trail"}
         </p>
         {failure ? (
           <>
