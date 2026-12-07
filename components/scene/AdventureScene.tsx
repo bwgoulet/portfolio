@@ -54,7 +54,6 @@ import { IntroductionSpread } from "./IntroductionSpread";
 import { HeldLuggageTag } from "./HeldLuggageTag";
 import type { IntroductionHandle, IntroductionOrigin } from "./introductionPresentation";
 import type { LuggageTagPickup } from "./luggageTagPickup";
-import { OverlayCloseButton, OverlayFocusGuard } from "./overlayDismissal";
 import { SceneLoadingOverlay, type SceneBundle } from "./SceneLoadingOverlay";
 
 const loadCabinInterior = () => import("./CabinInterior");
