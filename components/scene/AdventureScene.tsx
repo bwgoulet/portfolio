@@ -15,6 +15,7 @@ import {
   type CSSProperties,
   type ErrorInfo,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
   type ReactNode,
@@ -36,6 +37,8 @@ import { ExperienceRoleSheet } from "./ExperienceRoleSheet";
 import type { ExperiencePatchOrigin, ExperiencePatchesHandle } from "./experiencePatch";
 import { STATE_STORIES } from "./stateEntries";
 import { StateDetailCard } from "./StateDetailCard";
+import { Chasing50Journal } from "./Chasing50Journal";
+import type { Chasing50BookHandle, Chasing50BookOrigin } from "./chasing50Cover";
 import {
   CAMERA_PRESETS,
   FocusTarget,
@@ -46,6 +49,7 @@ import { IntroductionLandmark } from "./IntroductionLandmark";
 import { IntroductionSpread } from "./IntroductionSpread";
 import { INTRODUCTION_CONTACT } from "./introductionData";
 import type { IntroductionHandle, IntroductionOrigin } from "./introductionPresentation";
+import { SceneLoadingOverlay, type SceneBundle } from "./SceneLoadingOverlay";
 
 const loadCabinInterior = () => import("./CabinInterior");
 const CabinInterior = dynamic(
@@ -71,8 +75,6 @@ const DARTBOARD_SECTORS = [
 
 const DARTS_PER_ROUND = 3;
 const SCENE_LOAD_TIMEOUT_MS = 20_000;
-
-type SceneBundle = "overview" | "cabin";
 
 class SceneErrorBoundary extends Component<
   {
@@ -343,17 +345,8 @@ function FreeModeKeyboardPan({
   return null;
 }
 
-type AdventureSceneProps = {
-  onExperienceReady?: () => void;
-  onSimpleVersionRequested?: () => void;
-  onExperienceFailure?: (reason: string) => void;
-};
-
-export function AdventureScene({
-  onExperienceReady,
-  onSimpleVersionRequested,
-  onExperienceFailure,
-}: AdventureSceneProps = {}) {
+export function AdventureScene() {
+  const sceneRef = useRef<HTMLElement>(null);
   const billboardRef = useRef<Group>(null);
   const billboardNotesRef = useRef<BillboardNotesHandle>(null);
   const projectsTriggerRef = useRef<HTMLButtonElement>(null);
@@ -368,7 +361,10 @@ export function AdventureScene({
   const introductionTriggerRef = useRef<HTMLButtonElement>(null);
   const readIntroductionRef = useRef<HTMLButtonElement>(null);
   const resumeTriggerRef = useRef<HTMLButtonElement>(null);
-  const chasing50SignRef = useRef<Group>(null);
+  const chasing50BookRef = useRef<Chasing50BookHandle>(null);
+  const chasing50ApproachRef = useRef<HTMLButtonElement>(null);
+  const chasing50TriggerRef = useRef<HTMLButtonElement>(null);
+  const chasing50MapRef = useRef<HTMLElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const lastTriggerRef = useRef<HTMLElement | SVGElement | null>(null);
   const noteTitleId = useId();
@@ -399,7 +395,7 @@ export function AdventureScene({
     useState(false);
   const [isKeyCardHovered, setIsKeyCardHovered] = useState(false);
   const [isKeyCardFocused, setIsKeyCardFocused] = useState(false);
-  const [isChasing50DialogOpen, setIsChasing50DialogOpen] = useState(false);
+  const [chasing50Journal, setChasing50Journal] = useState<{ origin: Chasing50BookOrigin | null } | null>(null);
   const [isChasing50CloseupHovered, setIsChasing50CloseupHovered] =
     useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -459,8 +455,6 @@ export function AdventureScene({
     ? undefined
     : { opacity: 0, pointerEvents: "none" };
   const shouldShowInitialLoadingOverlay = !isInitialSceneReady;
-  const shouldShowLoadingOverlay =
-    shouldShowInitialLoadingOverlay || shouldShowCabinLoadingSpinner;
   const activeLoadingBundle: SceneBundle | null = shouldShowInitialLoadingOverlay
     ? "overview"
     : shouldShowCabinLoadingSpinner
@@ -503,7 +497,7 @@ export function AdventureScene({
     selectedGalleryPhotoId !== null ||
     selectedStateId !== null ||
     introductionDialog !== null ||
-    isChasing50DialogOpen;
+    chasing50Journal !== null;
   const isOverviewState =
     interactionState === "idleOverview" ||
     interactionState === "hoverBillboard" ||
@@ -512,7 +506,8 @@ export function AdventureScene({
     interactionState === "hoverIntroduction" ||
     interactionState === "hoverChasing50";
   const canApproachLandmark = isOverviewState && !isFreeModeEnabled && !isDetailDialogOpen;
-  const canUseIntroductionActions = interactionState === "introductionCloseup" && !isFreeModeEnabled && !isDetailDialogOpen;
+  const showIntroductionControls = interactionState === "introductionCloseup" && !isFreeModeEnabled;
+  const canUseIntroductionActions = showIntroductionControls && !isDetailDialogOpen;
   const canToggleFreeMode =
     !isDetailDialogOpen &&
     !isTransitioning &&
@@ -554,14 +549,36 @@ export function AdventureScene({
   }, [activeLoadingBundle, failedBundle, timedOutBundle]);
 
   useEffect(() => {
-    if (isInitialSceneReady) onExperienceReady?.();
-  }, [isInitialSceneReady, onExperienceReady]);
-
-  useEffect(() => {
     if (sceneAssetErrors.length >= 3) {
-      onExperienceFailure?.("Several 3D assets failed to load.");
+      setFailedBundle((current) => current ?? activeLoadingBundle ?? "overview");
     }
-  }, [onExperienceFailure, sceneAssetErrors]);
+  }, [activeLoadingBundle, sceneAssetErrors]);
+
+  // The controls mount in the scene's HTML portals once the camera arrives.
+  const registerProjectControl = useCallback((id: string, control: HTMLButtonElement | null) => {
+    projectControlsRef.current[id] = control;
+    if (id === PROJECT_NOTES[0].id && document.activeElement === projectsTriggerRef.current) {
+      control?.focus({ preventScroll: true });
+    }
+  }, []);
+
+  const registerExperienceControl = useCallback((id: string, control: HTMLButtonElement | null) => {
+    experienceControlsRef.current[id] = control;
+    if (id === EXPERIENCE_ENTRIES[0].id && document.activeElement === experienceTriggerRef.current) {
+      control?.focus({ preventScroll: true });
+    }
+  }, []);
+
+  const registerIntroductionControl = useCallback((id: string, control: HTMLButtonElement | null) => {
+    if (id === "resume") {
+      resumeTriggerRef.current = control;
+      return;
+    }
+    readIntroductionRef.current = control;
+    if (document.activeElement === introductionTriggerRef.current) {
+      control?.focus({ preventScroll: true });
+    }
+  }, []);
 
   const selectProject = useCallback((noteId: string) => {
     if (projectSelection || interactionState !== "billboardCloseup") return;
@@ -618,9 +635,14 @@ export function AdventureScene({
     setSelectedGalleryPhotoId(null);
   }, []);
 
-  const closeChasing50Dialog = useCallback(() => {
-    setIsChasing50DialogOpen(false);
+  const closeChasing50Journal = useCallback(() => {
+    setChasing50Journal(null);
   }, []);
+
+  const exploreChasing50Map = useCallback(() => {
+    lastTriggerRef.current = chasing50MapRef.current ?? chasing50TriggerRef.current;
+    closeChasing50Journal();
+  }, [closeChasing50Journal]);
 
   const resetDartsRound = useCallback(() => {
     setDartScore(0);
@@ -824,20 +846,8 @@ export function AdventureScene({
 
   useEffect(() => {
     if (isDetailDialogOpen) return;
-    lastTriggerRef.current?.focus();
+    lastTriggerRef.current?.focus({ preventScroll: true });
   }, [isDetailDialogOpen]);
-
-  useEffect(() => {
-    if (interactionState === "billboardCloseup" && document.activeElement === projectsTriggerRef.current) {
-      projectControlsRef.current[PROJECT_NOTES[0].id]?.focus({ preventScroll: true });
-    }
-    if (interactionState === "tabletsCloseup" && document.activeElement === experienceTriggerRef.current) {
-      experienceControlsRef.current[EXPERIENCE_ENTRIES[0].id]?.focus({ preventScroll: true });
-    }
-    if (interactionState === "introductionCloseup" && document.activeElement === introductionTriggerRef.current) {
-      readIntroductionRef.current?.focus({ preventScroll: true });
-    }
-  }, [interactionState]);
 
   const preloadCabin = useCallback(() => {
     void loadCabinInterior()
@@ -891,7 +901,7 @@ export function AdventureScene({
       setExperienceSelection(null);
       setSelectedGalleryPhotoId(null);
       setIntroductionDialog(null);
-      setIsChasing50DialogOpen(false);
+      setChasing50Journal(null);
 
       if (target === "cabin") {
         cabinProgressBaselineRef.current = {
@@ -935,17 +945,27 @@ export function AdventureScene({
     setSelectedGalleryPhotoId(null);
   }, [interactionState, isFreeModeEnabled, isTransitioning]);
 
-  const canUseChasing50Sign =
-    !isFreeModeEnabled && (isOverviewState || interactionState === "chasing50Closeup");
+  const showChasing50BookControl = interactionState === "chasing50Closeup" && !isFreeModeEnabled;
+  const canUseChasing50Sign = canApproachLandmark || (showChasing50BookControl && !isDetailDialogOpen);
+
+  const registerChasing50Control = useCallback((_id: string, control: HTMLButtonElement | null) => {
+    chasing50TriggerRef.current = control;
+    if (control && document.activeElement === chasing50ApproachRef.current) {
+      control.focus({ preventScroll: true });
+    }
+  }, []);
 
   const handleChasing50SignClick = useCallback(() => {
     if (!canUseChasing50Sign) return;
-    if (interactionState === "chasing50Closeup") {
-      setIsChasing50DialogOpen(true);
+    if (showChasing50BookControl) {
+      lastTriggerRef.current = chasing50TriggerRef.current ?? chasing50ApproachRef.current;
+      const origin = chasing50BookRef.current?.capture() ?? null;
+      setChasing50Journal((current) => current ?? { origin });
+      document.body.style.cursor = "auto";
       return;
     }
     handleFocusClick("chasing50");
-  }, [canUseChasing50Sign, handleFocusClick, interactionState]);
+  }, [canUseChasing50Sign, handleFocusClick, showChasing50BookControl]);
 
   useEffect(
     () => () => {
@@ -991,7 +1011,7 @@ export function AdventureScene({
     setExperienceSelection(null);
     setSelectedGalleryPhotoId(null);
     setIntroductionDialog(null);
-    setIsChasing50DialogOpen(false);
+    setChasing50Journal(null);
   }, []);
 
   const handleBackNavigation = useCallback(() => {
@@ -1050,6 +1070,11 @@ export function AdventureScene({
     projectSelection,
   ]);
 
+  const handleReturnClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    if (event.detail === 0) sceneRef.current?.focus({ preventScroll: true });
+    handleBackNavigation();
+  };
+
   const handleSceneBackgroundDismiss = useCallback(() => {
     if (!canDismissSceneSelection || isCabinExitTransitionPending) return;
     handleBackNavigation();
@@ -1068,10 +1093,7 @@ export function AdventureScene({
 
       if (
         target.closest(".scene-canvas-shell") ||
-        target.closest(".scene-project-notes") ||
-        target.closest(".scene-experience-patches") ||
-        target.closest(".scene-introduction-actions") ||
-        target.closest(".scene-back") ||
+        target.closest(".scene-back--island") ||
         target.closest(".scene-free-mode") ||
         target.closest(".note-detail")
       ) {
@@ -1121,8 +1143,16 @@ export function AdventureScene({
     scheduleCabinFadeReset,
   ]);
 
+  if (failedBundle) {
+    return (
+      <main id="scene-controls" tabIndex={-1}>
+        <SceneLoadingOverlay bundle={failedBundle} solid failure="failed" />
+      </main>
+    );
+  }
+
   return (
-    <main>
+    <main id="scene-controls" ref={sceneRef} tabIndex={-1}>
       <div
         className={`scene-stage ${
           isDetailDialogOpen ? "scene-stage--locked" : ""
@@ -1135,65 +1165,17 @@ export function AdventureScene({
             aria-hidden="true"
           />
         )}
-        {shouldShowLoadingOverlay && (
-          <div
-            className={`scene-loading-overlay ${
-              shouldShowInitialLoadingOverlay
-                ? "scene-loading-overlay--solid"
-                : ""
-            }`.trim()}
-            role="status"
-            aria-live="polite"
-          >
-            <div className="scene-loading-card">
-              <p className="scene-loading-label">
-                {activeLoadingBundle === "cabin"
-                  ? "Opening the cabin"
-                  : "Preparing the trail"}
-              </p>
-              {failedBundle || timedOutBundle ? (
-                <>
-                  <p className="scene-loading-status" role="alert">
-                    {failedBundle
-                      ? "We couldn’t load part of this scene."
-                      : "This is taking longer than expected."}
-                  </p>
-                  <button
-                    className="scene-loading-retry"
-                    type="button"
-                    onClick={() => window.location.reload()}
-                  >
-                    Retry
-                  </button>
-                </>
-              ) : (
-                <>
-                  <div
-                    className="scene-loading-progress"
-                    role="progressbar"
-                    aria-label={`${activeLoadingBundle} bundle progress`}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={loadingPercent}
-                  >
-                    <span style={{ width: `${loadingPercent}%` }} />
-                  </div>
-                  <p className="scene-loading-status">
-                    <span className="scene-loading-percentage">
-                      {loadingPercent}%
-                    </span>{" "}
-                    {activeLoadingBundle === "cabin"
-                      ? cabinAssetsTotal > 0
-                        ? `${cabinAssetsLoaded} of ${cabinAssetsTotal} cabin assets`
-                        : "Resolving cabin resources"
-                      : sceneAssetsTotal > 0
-                      ? `${sceneAssetsLoaded} of ${sceneAssetsTotal} trail assets`
-                      : "Resolving trail resources"}
-                  </p>
-                </>
-              )}
-            </div>
-          </div>
+        {activeLoadingBundle && (
+          <SceneLoadingOverlay
+            bundle={activeLoadingBundle}
+            solid={shouldShowInitialLoadingOverlay}
+            failure={timedOutBundle ? "timeout" : undefined}
+            progress={{
+              percent: loadingPercent,
+              loaded: activeLoadingBundle === "cabin" ? cabinAssetsLoaded : sceneAssetsLoaded,
+              total: activeLoadingBundle === "cabin" ? cabinAssetsTotal : sceneAssetsTotal,
+            }}
+          />
         )}
         <div
           className="scene-canvas-shell"
@@ -1312,9 +1294,8 @@ export function AdventureScene({
               />
               <LowPolyEnvironment
                 mapVisible={!isCabinInteriorTarget}
-                mapInteractiveEnabled={
-                  interactionState === "chasing50Closeup" && !isFreeModeEnabled
-                }
+                mapInteractiveEnabled={showChasing50BookControl && !chasing50Journal}
+                mapRef={chasing50MapRef}
                 onStateSelect={(stateId, trigger) => {
                   lastTriggerRef.current = trigger;
                   setSelectedStateId(stateId);
@@ -1326,29 +1307,32 @@ export function AdventureScene({
                 tabletsDetailInteractiveEnabled={
                   interactionState === "tabletsCloseup" && !experienceSelection
                 }
+                showExperienceControls={interactionState === "tabletsCloseup"}
                 tabletsHovered={interactionState === "hoverTablets"}
                 onTabletsHoverChange={(hovered) =>
                   updateHover("tablets", hovered)
                 }
                 onTabletsClick={handleFocusClick}
                 onTabletDetailSelect={selectExperience}
+                onExperienceControlRegister={registerExperienceControl}
                 activeExperienceId={experienceSelection?.id ?? null}
                 experiencePatchesRef={experiencePatchesRef}
                 tabletsRef={tabletsRef}
-                chasing50SignRef={chasing50SignRef}
-                chasing50InteractiveEnabled={canUseChasing50Sign}
-                chasing50Hovered={
-                  interactionState === "hoverChasing50" ||
-                  isChasing50CloseupHovered
-                }
-                onChasing50HoverChange={(hovered) => {
-                  if (interactionState === "chasing50Closeup") {
-                    setIsChasing50CloseupHovered(hovered);
-                    return;
-                  }
-                  updateHover("chasing50", hovered);
+                chasing50Trailhead={{
+                  bookRef: chasing50BookRef,
+                  interactive: canUseChasing50Sign,
+                  showBookControl: showChasing50BookControl,
+                  hovered: interactionState === "hoverChasing50" || isChasing50CloseupHovered,
+                  onRegisterControl: registerChasing50Control,
+                  onHoverChange: (hovered) => {
+                    if (showChasing50BookControl) {
+                      setIsChasing50CloseupHovered(hovered);
+                      return;
+                    }
+                    updateHover("chasing50", hovered);
+                  },
+                  onSelect: handleChasing50SignClick,
                 }}
-                onChasing50Click={handleChasing50SignClick}
                 reducedMotion={reducedMotion}
               />
               <IntroductionLandmark
@@ -1357,6 +1341,7 @@ export function AdventureScene({
                 portraitLifted={introductionDialog?.kind === "introduction"}
                 interactiveEnabled={!isFreeModeEnabled && isOverviewState}
                 detailInteractiveEnabled={canUseIntroductionActions}
+                showDetailControls={showIntroductionControls}
                 hoverEnabled={!isFreeModeEnabled && isOverviewState}
                 hovered={
                   interactionState === "hoverIntroduction" ||
@@ -1378,7 +1363,9 @@ export function AdventureScene({
                   handleFocusClick("introduction");
                 }}
                 onKeyCardHoverChange={setIsKeyCardHovered}
+                onKeyCardFocusChange={setIsKeyCardFocused}
                 onKeyCardClick={openResume}
+                onDetailControlRegister={registerIntroductionControl}
               />
               <Billboard
                 billboardRef={billboardRef}
@@ -1389,6 +1376,7 @@ export function AdventureScene({
                 onHoverChange={(hovered) => updateHover("billboard", hovered)}
                 onClick={() => handleFocusClick("billboard")}
                 onNoteClick={selectProject}
+                onNoteControlRegister={registerProjectControl}
                 activeNoteId={projectSelection?.id ?? null}
                 hideThumbnails={cabinTransitionFadeState !== "idle"}
                 reducedMotion={reducedMotion}
@@ -1426,67 +1414,7 @@ export function AdventureScene({
             </SceneErrorBoundary>
           </Canvas>
         </div>
-        {interactionState === "billboardCloseup" && (
-          <nav className="scene-project-notes" aria-label="Billboard projects" hidden={projectSelection !== null}>
-            {PROJECT_NOTES.map((project) => (
-              <button
-                key={project.id}
-                ref={(control) => { projectControlsRef.current[project.id] = control; }}
-                type="button"
-                aria-haspopup="dialog"
-                onClick={() => selectProject(project.id)}
-              >
-                {project.title}
-              </button>
-            ))}
-          </nav>
-        )}
-        {interactionState === "tabletsCloseup" && (
-          <nav className="scene-experience-patches" aria-label="Campfire roles" hidden={experienceSelection !== null}>
-            {EXPERIENCE_ENTRIES.map((entry) => (
-              <button
-                key={entry.id}
-                ref={(control) => { experienceControlsRef.current[entry.id] = control; }}
-                type="button"
-                aria-haspopup="dialog"
-                onClick={() => selectExperience(entry.id)}
-              >
-                {entry.company}
-              </button>
-            ))}
-          </nav>
-        )}
-        {interactionState === "introductionCloseup" && (
-          <nav className="scene-introduction-actions" aria-label="Backpack" hidden={!canUseIntroductionActions}>
-            <button ref={readIntroductionRef} type="button" aria-haspopup="dialog" onClick={openIntroduction}>
-              Read Introduction
-            </button>
-            <button
-              ref={resumeTriggerRef}
-              type="button"
-              aria-haspopup="dialog"
-              data-tag-highlight={isKeyCardHovered || isKeyCardFocused || undefined}
-              onFocus={(event) => setIsKeyCardFocused(event.currentTarget.matches(":focus-visible"))}
-              onBlur={() => setIsKeyCardFocused(false)}
-              onPointerEnter={() => setIsKeyCardHovered(true)}
-              onPointerLeave={() => setIsKeyCardHovered(false)}
-              onClick={openResume}
-            >
-              Resume &amp; contact
-            </button>
-          </nav>
-        )}
       </div>
-
-      <header
-        className={`scene-brand ${
-          reducedMotion ? "motion-reduced" : "anim-enter"
-        }`}
-        aria-label="Site title"
-      >
-        <h1>Ben Goulet</h1>
-        <p>an interactive portfolio</p>
-      </header>
 
       {isInitialSceneReady && (
         <button
@@ -1537,26 +1465,36 @@ export function AdventureScene({
         <button
           type="button"
           className="skip-link"
-          tabIndex={canUseChasing50Sign && !isDetailDialogOpen ? 0 : -1}
-          aria-disabled={!canUseChasing50Sign}
-          onClick={(event) => {
-            if (!canUseChasing50Sign || isDetailDialogOpen) return;
-            if (interactionState === "chasing50Closeup") lastTriggerRef.current = event.currentTarget;
-            handleChasing50SignClick();
+          ref={chasing50ApproachRef}
+          tabIndex={canApproachLandmark ? 0 : -1}
+          aria-disabled={!canApproachLandmark}
+          onClick={() => {
+            if (canApproachLandmark) handleChasing50SignClick();
           }}
         >
           Chasing 50
         </button>
       )}
 
-      {isInitialSceneReady && onSimpleVersionRequested && (
-        <button
-          className="scene-simple-version"
-          type="button"
-          onClick={onSimpleVersionRequested}
-        >
-          View simple version
-        </button>
+      {!isDetailDialogOpen && focusTarget !== "cabinDartboard" && (
+        focusTarget === "overview" ? (
+          <header
+            className={`scene-brand ${reducedMotion ? "motion-reduced" : "anim-enter"}`}
+            aria-label="Site title"
+          >
+            <h1>Ben Goulet</h1>
+            <p>an interactive portfolio</p>
+          </header>
+        ) : (
+          <button
+            className="scene-back scene-back--island"
+            type="button"
+            disabled={isTransitioning || isCabinExitTransitionPending}
+            onClick={handleReturnClick}
+          >
+            <span aria-hidden="true">←</span> Back to island
+          </button>
+        )
       )}
 
       {interactionState === "billboardCloseup" && projectSelection && selectedNote && (
@@ -1652,49 +1590,13 @@ export function AdventureScene({
         </div>
       )}
 
-      {interactionState === "chasing50Closeup" && isChasing50DialogOpen && (
-        <article
-          className={`note-detail ${detailCardStateClass(false)}`}
-          aria-live="polite"
-          onClick={closeChasing50Dialog}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              closeChasing50Dialog();
-            }
-          }}
-        >
-          <div
-            className={`detail-content-card introduction-detail-card ${detailCardStateClass(
-              false,
-            )}`}
-            ref={modalRef}
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="chasing50-title"
-            tabIndex={-1}
-          >
-            <div className="introduction-detail-layout">
-              <Image
-                src="/elcap.jpg"
-                alt="Chasing 50 thumbnail"
-                width={520}
-                height={460}
-              />
-              <section className="introduction-detail-copy">
-                <h2 id="chasing50-title">Chasing 50</h2>
-                <p>
-                  {"I love travelling and climbing, and have wanted to travel across the country for years now. This summer I got into peakbagging, and shortly after I learned about highpointing. It's a fascinating and diverse journey; your next state might be a short walk to Jerimoth Hill, a drive 4 hours to the 'remote' Mt. Sunflower, or a multi-week expedition to Denali's chilling peak. So, I've taken up the personal project of reaching the highest point in all 50 states! I'll be tackling the northeast this fall, enjoying the foliage, and updating the map for the first time - you can track my chase for 50 here!"}
-                </p>
-                <p></p>
-                <p></p>
-              </section>
-            </div>
-          </div>
-        </article>
+      {showChasing50BookControl && chasing50Journal && (
+        <Chasing50Journal
+          origin={chasing50Journal.origin}
+          reducedMotion={reducedMotion}
+          onClose={closeChasing50Journal}
+          onExploreMap={exploreChasing50Map}
+        />
       )}
 
       {interactionState === "cabinCloseup" && selectedGalleryPhoto && (
@@ -1785,6 +1687,9 @@ export function AdventureScene({
             aria-label="Darts minigame"
             tabIndex={-1}
           >
+            <button className="scene-back" type="button" onClick={handleReturnClick}>
+              <span aria-hidden="true">←</span> Back to gallery
+            </button>
             <div className="darts-header">
               <h2>Darts — Round {dartRound}</h2>
               <p>
@@ -1881,22 +1786,6 @@ export function AdventureScene({
         </article>
       )}
 
-      {!isOverviewState &&
-        !isTransitioning &&
-        !isCabinExitTransitionPending && (
-          <button
-            className="scene-back"
-            aria-label={
-              projectSelection
-                ? "Return to project billboard"
-                : experienceSelection ? "Return to campfire"
-                  : introductionDialog ? "Return to backpack" : "Return to overview"
-            }
-            onClick={handleBackNavigation}
-          >
-            ←
-          </button>
-        )}
       {SHOW_FREE_MODE && canToggleFreeMode && (
         <div className="scene-free-mode-group">
           <button

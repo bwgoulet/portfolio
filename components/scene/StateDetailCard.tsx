@@ -2,13 +2,17 @@
 
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { CHASING50_INTRO, CHASING50_TITLE } from "./chasing50Cover";
 import type { StateMedia, StateStory } from "./stateEntries";
+import { JournalMapPreview } from "./UnitedStatesMap";
 
 type JournalPage =
   | { kind: "details" }
   | { kind: "notes"; clip?: StateMedia }
-  | { kind: "media"; item: StateMedia; lead?: boolean; supporting?: StateMedia };
+  | { kind: "media"; item: StateMedia; lead?: boolean; supporting?: StateMedia }
+  | { kind: "intro" }
+  | { kind: "map" };
 
 type PageDirection = "next" | "previous";
 type PageTurn = {
@@ -155,19 +159,32 @@ function JournalPageContents({
   story,
   title,
   onOpen,
+  onExploreMap,
 }: {
   entry: JournalPage;
-  story: StateStory;
+  story?: StateStory;
   title: string;
   onOpen?: OpenMedia;
+  onExploreMap?: () => void;
 }) {
-  if (entry.kind === "details") return <AscentDetails story={story} title={title} />;
+  if (entry.kind === "intro") {
+    return <div className="state-journal__notes chasing50-intro-copy"><p>{CHASING50_INTRO}</p></div>;
+  }
+  if (entry.kind === "map") {
+    return (
+      <div className="chasing50-intro-map">
+        <JournalMapPreview />
+        <button type="button" className="chasing50-explore-map" onClick={onExploreMap}>Explore the map</button>
+      </div>
+    );
+  }
+  if (entry.kind === "details") return story ? <AscentDetails story={story} title={title} /> : null;
   if (entry.kind === "notes") {
     return (
       <div className="state-journal__notes-layout" data-with-clip={Boolean(entry.clip) || undefined}>
         <div className="state-journal__notes">
           <h3>Notes</h3>
-          <p>{story.notes}</p>
+          <p>{story?.notes}</p>
         </div>
         {entry.clip && <JournalMedia item={entry.clip} onOpen={onOpen} />}
       </div>
@@ -287,17 +304,37 @@ function JournalMediaViewer({ item, captionId, onClose }: { item: StateMedia; ca
   );
 }
 
-export function StateDetailCard({
-  story,
-  titleId,
-  onClose,
-  motionClass = "anim-enter",
-}: {
-  story: StateStory;
+type JournalOverlayProps = {
   titleId: string;
   onClose: () => void;
   motionClass?: string;
-}) {
+};
+
+type JournalIntro = {
+  onExploreMap: () => void;
+  onTurnBack: () => void;
+  openingCover?: ReactNode;
+};
+
+export function StateDetailCard({ story, ...props }: JournalOverlayProps & { story: StateStory }) {
+  return <JournalBook story={story} {...props} />;
+}
+
+export function Chasing50IntroBook({ intro, ...props }: JournalOverlayProps & { intro: JournalIntro }) {
+  return <JournalBook intro={intro} {...props} />;
+}
+
+const introPages: JournalPage[] = [{ kind: "intro" }, { kind: "map" }];
+
+function JournalBook({
+  story,
+  intro,
+  titleId,
+  onClose,
+  motionClass = "anim-enter",
+}: JournalOverlayProps & (
+  { story: StateStory; intro?: never } | { story?: never; intro: JournalIntro }
+)) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const pagesRef = useRef<HTMLDivElement>(null);
@@ -306,9 +343,9 @@ export function StateDetailCard({
   const [turn, setTurn] = useState<PageTurn | null>(null);
   const [viewingMedia, setViewingMedia] = useState<StateMedia | null>(null);
   const narrow = useSyncExternalStore(subscribeToJournalWidth, isNarrowJournal, () => false);
-  const mountainName = story.status === "complete" && story.mountainName;
-  const title = mountainName || story.name;
-  const pages = mountainName ? composePages(story) : [];
+  const mountainName = story?.status === "complete" && story.mountainName;
+  const title = mountainName || story?.name || "Introduction";
+  const pages = intro ? introPages : mountainName && story ? composePages(story) : [];
   const start = narrow ? page : page - page % 2;
   const pageCount = narrow ? 1 : 2;
   const end = Math.min(start + pageCount, pages.length);
@@ -342,6 +379,10 @@ export function StateDetailCard({
 
   function turnPage(direction: PageDirection) {
     const next = start + (direction === "next" ? pageCount : -pageCount);
+    if (!turn && next < 0 && intro) {
+      intro.onTurnBack();
+      return;
+    }
     if (turn || next < 0 || next >= pages.length) return;
 
     const scroller = pagesRef.current;
@@ -372,7 +413,8 @@ export function StateDetailCard({
     >
       <div
         className="state-journal"
-        data-incomplete={!mountainName || undefined}
+        data-intro={Boolean(intro) || undefined}
+        data-incomplete={(!intro && !mountainName) || undefined}
         ref={dialogRef}
         role="dialog"
         aria-modal={viewingMedia ? undefined : true}
@@ -407,11 +449,11 @@ export function StateDetailCard({
         </button>
         <div className="state-journal__paper">
           <header className="state-journal__identity">
-            <span>Chasing 50</span>
+            <span>{CHASING50_TITLE}</span>
             <h2 id={titleId}>{title}</h2>
           </header>
           <div className="state-journal__pages" ref={pagesRef} tabIndex={0} role="region" aria-label="Journal pages">
-            {mountainName ? (
+            {pages.length ? (
               <div className="state-journal__spread">
                 {pages.slice(start, end).map((entry, index) => (
                   <div className="state-journal__page" key={start + index}>
@@ -420,11 +462,12 @@ export function StateDetailCard({
                       story={story}
                       title={title}
                       onOpen={(item, trigger) => openMedia(item, trigger, start + index)}
+                      onExploreMap={intro?.onExploreMap}
                     />
                   </div>
                 ))}
               </div>
-            ) : (
+            ) : story && (
               <div className="state-journal__incomplete">
                 <span className="state-journal__abbreviation" aria-hidden="true">{story.abbreviation}</span>
                 <h3>{story.name}</h3>
@@ -434,8 +477,8 @@ export function StateDetailCard({
             )}
           </div>
 
-          {start > 0 && (
-            <button className="state-journal__corner" data-direction="previous" type="button" aria-label="Turn back" onClick={() => turnPage("previous")}>
+          {(start > 0 || intro) && (
+            <button className="state-journal__corner" data-direction="previous" type="button" aria-label={start === 0 ? "Return to journal cover" : "Turn back"} onClick={() => turnPage("previous")}>
               <span aria-hidden="true">←</span>
             </button>
           )}
@@ -463,6 +506,7 @@ export function StateDetailCard({
         <span className="state-journal__focus-end" tabIndex={0} onFocus={() => closeRef.current?.focus()} />
       </div>
 
+      {intro?.openingCover}
       {viewingMedia && <JournalMediaViewer item={viewingMedia} captionId={`${titleId}-media-caption`} onClose={() => setViewingMedia(null)} />}
     </div>
   );

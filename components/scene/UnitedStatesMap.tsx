@@ -2,11 +2,12 @@
 
 import { Html } from "@react-three/drei";
 import usa from "@svg-maps/usa";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type RefObject } from "react";
 import { CanvasTexture, LinearFilter } from "three";
 import { STATE_STORIES } from "./stateEntries";
 
 type UnitedStatesMapProps = {
+  mapRef: RefObject<HTMLElement | null>;
   interactive: boolean;
   onStateSelect: (stateId: string, trigger: SVGPathElement) => void;
   onMapPointerMove: () => void;
@@ -30,6 +31,20 @@ const getMapPath = (location: MapLocation) =>
   location.id === "ny"
     ? location.path.replace(NEW_YORK_SPECK_PATH, "")
     : location.path;
+
+export function JournalMapPreview() {
+  return (
+    <svg className="chasing50-map-preview" viewBox={usa.viewBox} aria-hidden="true">
+      {(usa.locations as MapLocation[]).map((location) => (
+        <path
+          key={location.id}
+          d={getMapPath(location)}
+          data-complete={STATE_STORIES[location.id]?.status === "complete" || undefined}
+        />
+      ))}
+    </svg>
+  );
+}
 
 function MapTexture({ hoveredState }: { hoveredState: string | null }) {
   const texture = useMemo(() => {
@@ -100,6 +115,7 @@ function MapTexture({ hoveredState }: { hoveredState: string | null }) {
 }
 
 export function UnitedStatesMap({
+  mapRef,
   interactive,
   onStateSelect,
   onMapPointerMove,
@@ -127,6 +143,8 @@ export function UnitedStatesMap({
       >
         <section
           className="mountain-map"
+          ref={mapRef}
+          tabIndex={-1}
           data-interactive={interactive || undefined}
           aria-label="Map of the United States"
           onPointerMove={onMapPointerMove}

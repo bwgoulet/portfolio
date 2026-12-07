@@ -25,6 +25,7 @@ import {
 } from './introductionPresentation';
 import { LANDMARK_CLICK_SLOP, pointerRemainsOnTarget } from './landmarkPointer';
 import { projectLandmarkPlane } from './landmarkProjection';
+import { SceneObjectButton } from './SceneObjectButton';
 import type { InteractiveTarget } from './types';
 
 const setInteractiveCursor = (isPointer: boolean) => {
@@ -75,12 +76,15 @@ const updateBackpackHoverState = (scene: THREE.Object3D, hovered: boolean) => {
 type IntroductionLandmarkProps = {
   interactiveEnabled: boolean;
   detailInteractiveEnabled?: boolean;
+  showDetailControls: boolean;
   hoverEnabled?: boolean;
   hovered: boolean;
   keyCardHovered: boolean;
   onHoverChange: (hovered: boolean) => void;
   onKeyCardHoverChange: (hovered: boolean) => void;
+  onKeyCardFocusChange: (focused: boolean) => void;
   onKeyCardClick: () => void;
+  onDetailControlRegister: (id: string, control: HTMLButtonElement | null) => void;
   onClick: (target: InteractiveTarget) => void;
   landmarkRef: RefObject<Group | null>;
   introHandleRef: RefObject<IntroductionHandle | null>;
@@ -93,12 +97,15 @@ type IntroductionLandmarkProps = {
 export const IntroductionLandmark = memo(function IntroductionLandmark({
   interactiveEnabled,
   detailInteractiveEnabled = false,
+  showDetailControls,
   hoverEnabled = interactiveEnabled,
   hovered,
   keyCardHovered,
   onHoverChange,
   onKeyCardHoverChange,
+  onKeyCardFocusChange,
   onKeyCardClick,
+  onDetailControlRegister,
   onClick,
   landmarkRef,
   introHandleRef,
@@ -236,6 +243,16 @@ export const IntroductionLandmark = memo(function IntroductionLandmark({
     >
       <group position={[-.15, 0, 1]} scale={isBackpackHovered ? 1.03 : 1}>
         <primitive object={backpackModel} />
+        {showDetailControls && (
+          <SceneObjectButton
+            id="introduction"
+            label="Read Introduction"
+            position={[-0.2, 0.32, 0.42]}
+            enabled={detailInteractiveEnabled}
+            onActivate={() => onClick('introduction')}
+            onRegister={onDetailControlRegister}
+          />
+        )}
         <group
           position={[0.07, 0.32, 0.4]}
           rotation={[0, 0, -1.55]}
@@ -267,6 +284,17 @@ export const IntroductionLandmark = memo(function IntroductionLandmark({
             <boxGeometry args={[keyCardHitArea.size.x, keyCardHitArea.size.y, keyCardHitArea.size.z]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
+          {showDetailControls && (
+            <SceneObjectButton
+              id="resume"
+              label="Resume & contact"
+              position={keyCardHitArea.center.toArray()}
+              enabled={detailInteractiveEnabled}
+              onActivate={onKeyCardClick}
+              onRegister={onDetailControlRegister}
+              onFocusChange={onKeyCardFocusChange}
+            />
+          )}
         </group>
         <mesh position={[-0.02, 0.72, 0.408]} rotation={[0.04, 0, 0]}>
           <planeGeometry args={[0.65, 0.151]} />
