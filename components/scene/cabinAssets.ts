@@ -33,7 +33,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-02",
-    position: [-0.47, 0.6, -0.759],
+    position: [-0.23, 0.7, -0.759],
     size: [0.11, 0.17],
     rotation: 0.06,
     pinOffsetX: 0.018,
@@ -132,7 +132,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-11",
-    position: [-0.7, 0.86, -0.759],
+    position: [-0.68, 0.98, -0.759],
     size: [0.16, 0.115],
     rotation: 0.06,
     pinOffsetX: 0.015,
@@ -209,12 +209,14 @@ export const CABIN_INTERIOR_ARTWORKS: GalleryDetail[] = [
   },
 ];
 
+export const CABIN_DISPLAY_GRIDS = CABIN_INTERIOR_ARTWORKS.filter(({ id }) =>
+  id === "artwork-mirror-cube-upper" || id === "artwork-mirror-cube-lower",
+);
+
 export const CABIN_INTERIOR_MODEL_ASSETS = [
   "/models/Chair.glb",
   "/models/Table.glb",
   "/models/CRT.glb",
-  "/models/Dartboard.glb",
-  "/models/Mirror Cube.glb",
   "/models/Game Cube Controller.glb",
 ] as const;
 
@@ -226,7 +228,7 @@ export const CABIN_INTERIOR_TEXTURE_ASSETS = [
   ...Array.from(
     new Set([
       ...GALLERY_PHOTOS.map((photo) => photo.textureSrc),
-      ...CABIN_INTERIOR_ARTWORKS.map((artwork) => artwork.textureSrc),
+      ...CABIN_DISPLAY_GRIDS.map((artwork) => artwork.textureSrc),
     ]),
   ),
 ] as const;

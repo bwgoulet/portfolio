@@ -79,7 +79,7 @@ export const CAMERA_PRESETS: Record<FocusTarget, CameraPreset> = {
   },
   cabinInterior: {
     position: [3.56, 2.28, 0.62],
-    lookAt: [4.5, 2.22, -1.3],
+    lookAt: [4.31, 2.20, -1.37],
     fov: 80
   },
   cabinDartboard: {

@@ -1,7 +1,7 @@
 "use client";
 
 import gsap from "gsap";
-import { memo, useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { useGLTF, useTexture } from "@react-three/drei";
 import { useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
@@ -9,7 +9,7 @@ import { PALETTE, SCENE_ANCHORS, SCENE_QUALITY_PRESETS, type SceneQualityTier } 
 import { VISUAL_TOKENS } from "@/config/visualTokens";
 
 import {
-  CABIN_INTERIOR_ARTWORKS,
+  CABIN_DISPLAY_GRIDS,
   CABIN_INTERIOR_MODEL_ASSETS,
   CABIN_INTERIOR_TEXTURE_ASSETS,
   GALLERY_PHOTOS,
@@ -36,6 +36,13 @@ const setInteractiveCursor = (isPointer: boolean) => {
 };
 
 const PHOTO_COLORS = VISUAL_TOKENS.scene.cabinInterior.photoPalette;
+const DISPLAY_GRID_TEXTURE_SOURCES = CABIN_DISPLAY_GRIDS.map(({ textureSrc }) => textureSrc);
+const FLOOR_TOP = 0.13;
+const DESK_SCALE = 0.016;
+const RUG_THICKNESS = 0.012;
+
+// The bezel in CRT.glb exposes a 1.69 by 1.32 opening on the model's -Z face.
+const CRT_IMAGE_SIZE: [number, number] = [1.62, 1.25];
 
 const clearTextureSlot = (material: THREE.Material, slot: string) => {
   if (!(slot in material)) return;
@@ -78,7 +85,6 @@ type CabinInteriorProps = {
   visible: boolean;
   photosInteractive: boolean;
   onPhotoSelect: (photoId: string) => void;
-  onDartboardSelect: () => void;
   qualityTier: SceneQualityTier;
 };
 
@@ -103,7 +109,6 @@ export const CabinInterior = memo(function CabinInterior({
   visible,
   photosInteractive,
   onPhotoSelect,
-  onDartboardSelect,
   qualityTier,
 }: CabinInteriorProps) {
   const quality = SCENE_QUALITY_PRESETS[qualityTier];
@@ -111,8 +116,6 @@ export const CabinInterior = memo(function CabinInterior({
   const chairGltf = useGLTF("/models/Chair.glb");
   const tableGltf = useGLTF("/models/Table.glb");
   const crtGltf = useGLTF("/models/CRT.glb");
-  const dartboardGltf = useGLTF("/models/Dartboard.glb");
-  const mirrorCubeGltf = useGLTF("/models/Mirror Cube.glb");
   const gameCubeControllerGltf = useGLTF("/models/Game Cube Controller.glb");
   const chairModel = useMemo(() => {
     const chairScene = chairGltf.scene.clone(true);
@@ -140,8 +143,9 @@ export const CabinInterior = memo(function CabinInterior({
     tableScene.position.x -= tableCenter.x;
     tableScene.position.z -= tableCenter.z;
     tableScene.position.y -= tableBounds.min.y;
-    return tableScene;
+    return { scene: tableScene, height: tableBounds.max.y - tableBounds.min.y };
   }, [quality.shadows, tableGltf.scene]);
+  const deskTop = FLOOR_TOP + tableModel.height * DESK_SCALE;
   const crtModel = useMemo(() => {
     const crtScene = crtGltf.scene.clone(true);
     forceDiffuseOnlyOnSceneMaterials(crtScene);
@@ -160,42 +164,6 @@ export const CabinInterior = memo(function CabinInterior({
     crtScene.position.y -= crtBounds.min.y;
     return { scene: crtScene, size: crtSize };
   }, [crtGltf.scene, quality.shadows]);
-  const dartboardModel = useMemo(() => {
-    const dartboardScene = dartboardGltf.scene.clone(true);
-    forceDiffuseOnlyOnSceneMaterials(dartboardScene);
-    dartboardScene.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
-        child.castShadow = false;
-        child.receiveShadow = quality.shadows;
-      }
-    });
-    dartboardScene.updateMatrixWorld(true);
-    const dartboardBounds = new THREE.Box3().setFromObject(dartboardScene);
-    const dartboardSize = dartboardBounds.getSize(new THREE.Vector3());
-    const dartboardCenter = dartboardBounds.getCenter(new THREE.Vector3());
-    dartboardScene.position.x -= dartboardCenter.x;
-    dartboardScene.position.y -= dartboardCenter.y;
-    dartboardScene.position.z -= dartboardCenter.z;
-    return { scene: dartboardScene, size: dartboardSize };
-  }, [dartboardGltf.scene, quality.shadows]);
-  const mirrorCubeModel = useMemo(() => {
-    const mirrorCubeScene = mirrorCubeGltf.scene.clone(true);
-    forceDiffuseOnlyOnSceneMaterials(mirrorCubeScene);
-    mirrorCubeScene.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
-        child.castShadow = false;
-        child.receiveShadow = quality.shadows;
-      }
-    });
-    mirrorCubeScene.updateMatrixWorld(true);
-    const mirrorCubeBounds = new THREE.Box3().setFromObject(mirrorCubeScene);
-    const mirrorCubeSize = mirrorCubeBounds.getSize(new THREE.Vector3());
-    const mirrorCubeCenter = mirrorCubeBounds.getCenter(new THREE.Vector3());
-    mirrorCubeScene.position.x -= mirrorCubeCenter.x;
-    mirrorCubeScene.position.y -= mirrorCubeCenter.y;
-    mirrorCubeScene.position.z -= mirrorCubeCenter.z;
-    return { scene: mirrorCubeScene, size: mirrorCubeSize };
-  }, [mirrorCubeGltf.scene, quality.shadows]);
   const gameCubeControllerModel = useMemo(() => {
     const controllerScene = gameCubeControllerGltf.scene.clone(true);
     forceDiffuseOnlyOnSceneMaterials(controllerScene);
@@ -205,6 +173,7 @@ export const CabinInterior = memo(function CabinInterior({
         child.receiveShadow = quality.shadows;
       }
     });
+    controllerScene.rotation.x = -Math.PI / 2;
     controllerScene.updateMatrixWorld(true);
     const controllerBounds = new THREE.Box3().setFromObject(controllerScene);
     const controllerSize = controllerBounds.getSize(new THREE.Vector3());
@@ -216,32 +185,14 @@ export const CabinInterior = memo(function CabinInterior({
   }, [gameCubeControllerGltf.scene, quality.shadows]);
   const crtScale = useMemo(() => {
     if (crtModel.size.y <= Number.EPSILON) return 1;
-    const desiredMonitorHeight = 0.22;
+    const desiredMonitorHeight = 0.39;
     return desiredMonitorHeight / crtModel.size.y;
   }, [crtModel.size.y]);
-  const dartboardScale = useMemo(() => {
-    if (dartboardModel.size.y <= Number.EPSILON) return 1;
-    const desiredDartboardHeight = 0.38;
-    return desiredDartboardHeight / dartboardModel.size.y;
-  }, [dartboardModel.size.y]);
-  const mirrorCubeScale = useMemo(() => {
-    if (mirrorCubeModel.size.y <= Number.EPSILON) return 1;
-    const desiredCubeHeight = 0.17;
-    return desiredCubeHeight / mirrorCubeModel.size.y;
-  }, [mirrorCubeModel.size.y]);
   const gameCubeControllerScale = useMemo(() => {
     if (gameCubeControllerModel.size.x <= Number.EPSILON) return 1;
     const desiredControllerWidth = 0.18;
     return desiredControllerWidth / gameCubeControllerModel.size.x;
   }, [gameCubeControllerModel.size.x]);
-  const gameCubeControllerPosition = useMemo<[number, number, number]>(
-    () => [-0.3, -0.11, 0],
-    [],
-  );
-  const gameCubeControllerRotation = useMemo<[number, number, number]>(
-    () => [Math.PI / 2, 2, -Math.PI / 2],
-    [],
-  );
   const galleryTextureSources = useMemo(
     () => Array.from(new Set(GALLERY_PHOTOS.map((photo) => photo.textureSrc))),
     [],
@@ -264,50 +215,11 @@ export const CabinInterior = memo(function CabinInterior({
       ),
     [galleryTextureSources, galleryTextures],
   );
-  const [primaryPaintingTexture, secondaryPaintingTexture] = useTexture([
-    CABIN_INTERIOR_ARTWORKS[0].textureSrc,
-    CABIN_INTERIOR_ARTWORKS[1].textureSrc,
-  ]);
-  const [mirrorCubeUpperTexture, mirrorCubeLowerTexture] = useTexture([
-    CABIN_INTERIOR_ARTWORKS[2].textureSrc,
-    CABIN_INTERIOR_ARTWORKS[3].textureSrc,
-  ]);
+  const displayGridTextures = useTexture(DISPLAY_GRID_TEXTURE_SOURCES);
   const crtThumbnailTexture = useTexture("/gallery/thumbs/vidthumb.webp");
-  const [framedPaintingTexture, wallMountedPaintingTexture] = useMemo(() => {
-    const configureTexture = (texture: THREE.Texture | undefined) => {
-      if (!texture) return null;
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy = 4;
-      texture.needsUpdate = true;
-      return texture;
-    };
-    return [
-      configureTexture(primaryPaintingTexture),
-      configureTexture(secondaryPaintingTexture),
-    ];
-  }, [primaryPaintingTexture, secondaryPaintingTexture]);
-  const [configuredMirrorCubeUpperTexture, configuredMirrorCubeLowerTexture] =
-    useMemo(() => {
-      const configureTexture = (texture: THREE.Texture | undefined) => {
-        if (!texture) return null;
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.anisotropy = 4;
-        texture.needsUpdate = true;
-        return texture;
-      };
-      return [
-        configureTexture(mirrorCubeUpperTexture),
-        configureTexture(mirrorCubeLowerTexture),
-      ];
-    }, [mirrorCubeLowerTexture, mirrorCubeUpperTexture]);
   const photoRefs = useRef<Record<string, THREE.Group | null>>({});
   const cabinInteriorRef = useRef<THREE.Group | null>(null);
-  const framedPaintingInteractiveRef = useRef<THREE.Group | null>(null);
-  const wallMountedPaintingInteractiveRef = useRef<THREE.Group | null>(null);
-  const dartboardInteractiveRef = useRef<THREE.Group | null>(null);
-  const crtInteractiveRef = useRef<THREE.Group | null>(null);
-  const mirrorCubeUpperInteractiveRef = useRef<THREE.Group | null>(null);
-  const mirrorCubeLowerInteractiveRef = useRef<THREE.Group | null>(null);
+  const crtRef = useRef<THREE.Group | null>(null);
   const hoveredPhotoIdRef = useRef<string | null>(null);
   const [woodFloorTexture, wallTexture, tableTexture] = useTexture([
     "/textures-optimized/wood_floor_worn_diff_4k.jpg",
@@ -318,6 +230,17 @@ export const CabinInterior = memo(function CabinInterior({
   const maxAnisotropy = gl.capabilities.getMaxAnisotropy();
 
   useMemo(() => {
+    displayGridTextures.forEach((texture) => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 4;
+      texture.needsUpdate = true;
+    });
+    const imageAspect = crtThumbnailTexture.image.width / crtThumbnailTexture.image.height;
+    const screenAspect = CRT_IMAGE_SIZE[0] / CRT_IMAGE_SIZE[1];
+    const cropX = Math.min(1, screenAspect / imageAspect);
+    const cropY = Math.min(1, imageAspect / screenAspect);
+    crtThumbnailTexture.repeat.set(cropX, cropY);
+    crtThumbnailTexture.offset.set((1 - cropX) / 2, (1 - cropY) / 2);
     crtThumbnailTexture.colorSpace = THREE.SRGBColorSpace;
     crtThumbnailTexture.anisotropy = maxAnisotropy;
     crtThumbnailTexture.needsUpdate = true;
@@ -328,6 +251,7 @@ export const CabinInterior = memo(function CabinInterior({
     configureRepeatingTexture(tableTexture, 1.4, 1.4, maxAnisotropy);
   }, [
     crtThumbnailTexture,
+    displayGridTextures,
     maxAnisotropy,
     tableTexture,
     wallTexture,
@@ -335,7 +259,7 @@ export const CabinInterior = memo(function CabinInterior({
   ]);
 
   useEffect(() => {
-    tableModel.traverse((child) => {
+    tableModel.scene.traverse((child) => {
       if (!(child instanceof THREE.Mesh)) return;
       const applyTextureToMaterial = (material: THREE.Material) => {
         if (
@@ -399,72 +323,20 @@ export const CabinInterior = memo(function CabinInterior({
     });
   };
 
-  const startArtworkHover = (
-    artworkRef: MutableRefObject<THREE.Group | null>,
-    baseScale: number,
-  ) => {
-    if (!photosInteractive) return;
-    const artworkGroup = artworkRef.current;
-    if (!artworkGroup) return;
-    setInteractiveCursor(true);
-    gsap.killTweensOf(artworkGroup.scale);
-    const hoverScale = baseScale * 1.03;
-    gsap.to(artworkGroup.scale, {
-      x: hoverScale,
-      y: hoverScale,
-      z: hoverScale,
+  const setArtworkHover = (object: THREE.Object3D, hovered: boolean) => {
+    const scale = hovered ? 1.03 : 1;
+    setInteractiveCursor(hovered);
+    gsap.killTweensOf(object.scale);
+    gsap.to(object.scale, {
+      x: scale,
+      y: scale,
+      z: scale,
       duration: 0.18,
       ease: "power2.out",
     });
   };
 
-  const endArtworkHover = (
-    artworkRef: MutableRefObject<THREE.Group | null>,
-    baseScale: number,
-  ) => {
-    const artworkGroup = artworkRef.current;
-    if (!artworkGroup) return;
-    setInteractiveCursor(false);
-    gsap.killTweensOf(artworkGroup.scale);
-    gsap.to(artworkGroup.scale, {
-      x: baseScale,
-      y: baseScale,
-      z: baseScale,
-      duration: 0.18,
-      ease: "power2.out",
-    });
-  };
-
-  const startDartboardHover = () => {
-    if (!photosInteractive) return;
-    const dartboardGroup = dartboardInteractiveRef.current;
-    if (!dartboardGroup) return;
-    setInteractiveCursor(true);
-    gsap.killTweensOf(dartboardGroup.scale);
-    gsap.to(dartboardGroup.scale, {
-      x: 1.03,
-      y: 1.03,
-      z: 1.03,
-      duration: 0.18,
-      ease: "power2.out",
-    });
-  };
-
-  const endDartboardHover = () => {
-    const dartboardGroup = dartboardInteractiveRef.current;
-    if (!dartboardGroup) return;
-    setInteractiveCursor(false);
-    gsap.killTweensOf(dartboardGroup.scale);
-    gsap.to(dartboardGroup.scale, {
-      x: 1,
-      y: 1,
-      z: 1,
-      duration: 0.18,
-      ease: "power2.out",
-    });
-  };
-
-  const isMirrorCubeHoverAllowed = <TEvent extends Event>(
+  const isDisplayGridHit = <TEvent extends Event>(
     event: ThreeEvent<TEvent>,
   ) => {
     if (!photosInteractive) return false;
@@ -489,7 +361,7 @@ export const CabinInterior = memo(function CabinInterior({
       <mesh position={[0, 0.02, 0]} receiveShadow>
         <boxGeometry args={[1.86, 0.22, 3]} />
         <meshStandardMaterial
-          color="#ffffff"
+          color={cabinInterior.floor}
           map={woodFloorTexture}
           roughness={1}
           metalness={0.02}
@@ -499,7 +371,7 @@ export const CabinInterior = memo(function CabinInterior({
       <mesh position={[0, 0.94, -0.8]} receiveShadow>
         <boxGeometry args={[1.86, 1.8, 0.08]} />
         <meshStandardMaterial
-          color="#ffffff"
+          color={cabinInterior.wallBack}
           map={wallTexture}
           roughness={1}
           metalness={0.01}
@@ -509,7 +381,7 @@ export const CabinInterior = memo(function CabinInterior({
       <mesh position={[-0.89, 0.94, -0.08]} receiveShadow>
         <boxGeometry args={[0.08, 1.8, 1.52]} />
         <meshStandardMaterial
-          color="#ffffff"
+          color={cabinInterior.wallSide}
           map={wallTexture}
           roughness={1}
           metalness={0.01}
@@ -519,7 +391,7 @@ export const CabinInterior = memo(function CabinInterior({
       <mesh position={[0.89, 0.94, -0.08]} receiveShadow>
         <boxGeometry args={[0.08, 1.8, 4]} />
         <meshStandardMaterial
-          color="#ffffff"
+          color={cabinInterior.wallSide}
           map={wallTexture}
           roughness={1}
           metalness={0.01}
@@ -529,339 +401,125 @@ export const CabinInterior = memo(function CabinInterior({
       <mesh position={[0, 1.82, -0.08]} receiveShadow>
         <boxGeometry args={[1.86, 0.08, 1.52]} />
         <meshStandardMaterial
-          color="#ffffff"
+          color={cabinInterior.wallSide}
           map={wallTexture}
           roughness={1}
           metalness={0.01}
         />
       </mesh>
 
-      <mesh position={[0, 0.03, -0.08]} receiveShadow>
-        <boxGeometry args={[1.06, 0.015, 0.9]} />
-        <meshStandardMaterial color={cabinInterior.rug} flatShading />
+      <mesh position={[-0.19, FLOOR_TOP + RUG_THICKNESS / 2, 0.28]} receiveShadow>
+        <boxGeometry args={[0.86, RUG_THICKNESS, 0.73]} />
+        <meshStandardMaterial color={cabinInterior.rug} roughness={1} />
       </mesh>
-      {[-0.26, 0, 0.26].map((x) => (
-        <mesh key={`rug-stripe-${x}`} position={[x, 0.04, -0.08]} receiveShadow>
-          <boxGeometry args={[0.1, 0.008, 0.84]} />
-          <meshStandardMaterial color={cabinInterior.rugStripe} flatShading />
-        </mesh>
-      ))}
 
       <group
-        position={[-0.62, 0.13, -0.12]}
-        scale={0.015}
+        position={[-0.57, FLOOR_TOP, -0.3]}
+        scale={DESK_SCALE}
         rotation={[0, Math.PI / 2, 0]}
       >
-        <primitive object={tableModel} />
+        <primitive object={tableModel.scene} />
       </group>
 
-      <group position={gameCubeControllerPosition}>
-        <group rotation={gameCubeControllerRotation}>
-          <primitive
-            object={gameCubeControllerModel.scene}
-            scale={gameCubeControllerScale}
-          />
-        </group>
+      <group position={[-0.53, deskTop, 0.014]} rotation={[0, -0.3, 0]} scale={gameCubeControllerScale}>
+        <primitive object={gameCubeControllerModel.scene} />
       </group>
 
       <primitive
         object={chairModel}
-        position={[-0.2, 0.05, 0]}
+        position={[-0.15, FLOOR_TOP + RUG_THICKNESS, 0.3]}
         rotation={[0, -Math.PI / 4, 0]}
-        scale={0.05}
+        scale={0.044}
       />
 
-      <group
-        position={[-0.98, -0.02, -0.5]}
-        rotation={[0, -Math.PI / 1.6, 0]}
-        ref={crtInteractiveRef}
-        onPointerEnter={(event) => {
-          if (!photosInteractive) return;
-          event.stopPropagation();
-          startArtworkHover(crtInteractiveRef, 1);
-        }}
-        onPointerMove={(event) => {
-          if (!photosInteractive) return;
-          event.stopPropagation();
-          startArtworkHover(crtInteractiveRef, 1);
-        }}
-        onPointerLeave={(event) => {
-          if (!photosInteractive) return;
-          event.stopPropagation();
-          endArtworkHover(crtInteractiveRef, 1);
-        }}
-        onClick={(event) => {
-          if (!photosInteractive) return;
-          event.stopPropagation();
-          onPhotoSelect("artwork-crt-video");
-        }}
-      >
-        <primitive object={crtModel.scene} scale={crtScale} />
+      <group position={[-0.565, deskTop, -0.405]} rotation={[0, Math.PI + 0.33, 0]} ref={crtRef}>
+        <group scale={crtScale}>
+          <primitive object={crtModel.scene}>
+            <mesh position={[-0.13, 0.618, -0.181]} rotation={[0, Math.PI, 0]}>
+              <planeGeometry args={[1.73, 1.36]} />
+              <meshBasicMaterial color="#1a1c1a" toneMapped={false} />
+            </mesh>
+            <mesh position={[-0.13, 0.618, -0.194]} rotation={[0, Math.PI, 0]}>
+              <planeGeometry args={CRT_IMAGE_SIZE} />
+              <meshBasicMaterial color="#e0e5e2" map={crtThumbnailTexture} toneMapped={false} />
+            </mesh>
+          </primitive>
           <mesh
-            position={[0.12, 0.585, -0.535]}
-            rotation={[0, Math.PI, 0]}
-            scale={0.125}
+            position={[0, crtModel.size.y / 2, 0]}
+            onPointerEnter={(event) => {
+              if (!photosInteractive || !crtRef.current) return;
+              event.stopPropagation();
+              setArtworkHover(crtRef.current, true);
+            }}
+            onPointerLeave={() => {
+              if (crtRef.current) setArtworkHover(crtRef.current, false);
+            }}
+            onClick={(event) => {
+              if (!photosInteractive) return;
+              event.stopPropagation();
+              onPhotoSelect("artwork-crt-video");
+            }}
           >
-            <planeGeometry args={[1.55, 1.35]} />
-            <meshBasicMaterial map={crtThumbnailTexture} toneMapped={false} />
+            <boxGeometry args={[crtModel.size.x + 0.12, crtModel.size.y + 0.12, crtModel.size.z + 0.12]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
-        <mesh
-          position={[0, 0.12, 0]}
-          onPointerEnter={(event) => {
-            if (!photosInteractive) return;
-            event.stopPropagation();
-            startArtworkHover(crtInteractiveRef, 1);
-          }}
-          onPointerMove={(event) => {
-            if (!photosInteractive) return;
-            event.stopPropagation();
-            startArtworkHover(crtInteractiveRef, 1);
-          }}
-          onPointerLeave={(event) => {
-            if (!photosInteractive) return;
-            event.stopPropagation();
-            endArtworkHover(crtInteractiveRef, 1);
-          }}
-          onClick={(event) => {
-            if (!photosInteractive) return;
-            event.stopPropagation();
-            onPhotoSelect("artwork-crt-video");
-          }}
-        >
-          <boxGeometry args={[0.3, 0.24, 0.25]} />
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </group>
+      </group>
+
+      <group position={[-0.85, 1.085, -0.34]} rotation={[0, Math.PI / 2, 0]}>
+        <mesh position={[0, 0, 0.055]} receiveShadow>
+          <boxGeometry args={[0.66, 0.032, 0.11]} />
+          <meshStandardMaterial color={cabinInterior.shelfWood} />
+        </mesh>
+        <mesh position={[0, 0.014, 0.106]}>
+          <boxGeometry args={[0.66, 0.025, 0.014]} />
+          <meshStandardMaterial color={cabinInterior.shelfWood} />
+        </mesh>
+        {[-0.245, 0.245].map((x) => (
+          <mesh key={x} position={[x, -0.04, 0.022]}>
+            <boxGeometry args={[0.045, 0.055, 0.046]} />
+            <meshStandardMaterial color={cabinInterior.shelfWood} />
+          </mesh>
+        ))}
+        <mesh position={[0.19, 0.029, 0.051]} rotation={[0, 0.035, 0]}>
+          <boxGeometry args={[0.14, 0.026, 0.08]} />
+          <meshStandardMaterial color={cabinInterior.decorBookA} />
+        </mesh>
+        <mesh position={[0.18, 0.053, 0.05]} rotation={[0, -0.09, 0]}>
+          <boxGeometry args={[0.11, 0.022, 0.074]} />
+          <meshStandardMaterial color={cabinInterior.decorBookB} />
         </mesh>
       </group>
 
-      <group
-        position={[0.85, 0.5, 0]}
-        rotation={[0, -Math.PI, 0]}
-        ref={dartboardInteractiveRef}
-      >
-        <primitive object={dartboardModel.scene} scale={dartboardScale} />
-        <mesh
-          position={[0, 0.5, 0]}
-          rotation={[0, 0, Math.PI / 2]}
-          onPointerEnter={(event) => {
-            if (!photosInteractive) return;
-            event.stopPropagation();
-            startDartboardHover();
-          }}
-          onPointerMove={(event) => {
-            if (!photosInteractive) return;
-            event.stopPropagation();
-            startDartboardHover();
-          }}
-          onPointerLeave={(event) => {
-            if (!photosInteractive) return;
-            event.stopPropagation();
-            endDartboardHover();
-          }}
-          onClick={(event) => {
-            if (!photosInteractive) return;
-            event.stopPropagation();
-            onDartboardSelect();
-          }}
-        >
-          <cylinderGeometry args={[0.18, 0.18, 0.1, 36]} />
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-        </mesh>
-      </group>
-
-      <group
-        position={[0.9, 1.41, -0.45]}
-        rotation={[0.07, -Math.PI / 2, 0.06]}
-        scale={2}
-        ref={mirrorCubeUpperInteractiveRef}
-      >
-        <primitive
-          object={mirrorCubeModel.scene.clone()}
-          scale={mirrorCubeScale}
-        />
-        <mesh position={[0, 0, 0.084]}>
-          <planeGeometry args={[0.16, 0.16]} />
-          <meshStandardMaterial
-            color="#ffffff"
-            map={configuredMirrorCubeUpperTexture ?? undefined}
-            roughness={0.7}
-            metalness={0.2}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-        <mesh
-          onPointerEnter={(event) => {
-            if (!isMirrorCubeHoverAllowed(event)) return;
-            event.stopPropagation();
-            startArtworkHover(mirrorCubeUpperInteractiveRef, 2);
-          }}
-          onPointerMove={(event) => {
-            if (!isMirrorCubeHoverAllowed(event)) {
-              endArtworkHover(mirrorCubeUpperInteractiveRef, 2);
-              return;
-            }
-            event.stopPropagation();
-            startArtworkHover(mirrorCubeUpperInteractiveRef, 2);
-          }}
-          onPointerLeave={(event) => {
-            if (!photosInteractive) return;
-            event.stopPropagation();
-            endArtworkHover(mirrorCubeUpperInteractiveRef, 2);
-          }}
-          onClick={(event) => {
-            if (!isMirrorCubeHoverAllowed(event)) return;
-            event.stopPropagation();
-            onPhotoSelect("artwork-mirror-cube-upper");
-          }}
-        >
-          <boxGeometry args={[0.18, 0.18, 0.18]} />
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-        </mesh>
-      </group>
-      <group
-        position={[0.9, 0.7, -0.45]}
-        rotation={[0.07, -Math.PI / 2, 0.06]}
-        scale={2}
-        ref={mirrorCubeLowerInteractiveRef}
-      >
-        <primitive
-          object={mirrorCubeModel.scene.clone()}
-          scale={mirrorCubeScale * 0.94}
-        />
-        <mesh position={[0, 0, 0.079]}>
-          <planeGeometry args={[0.16, 0.16]} />
-          <meshStandardMaterial
-            color="#ffffff"
-            map={configuredMirrorCubeLowerTexture ?? undefined}
-            roughness={0.7}
-            metalness={0.2}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-        <mesh
-          onPointerEnter={(event) => {
-            if (!isMirrorCubeHoverAllowed(event)) return;
-            event.stopPropagation();
-            startArtworkHover(mirrorCubeLowerInteractiveRef, 2);
-          }}
-          onPointerMove={(event) => {
-            if (!isMirrorCubeHoverAllowed(event)) {
-              endArtworkHover(mirrorCubeLowerInteractiveRef, 2);
-              return;
-            }
-            event.stopPropagation();
-            startArtworkHover(mirrorCubeLowerInteractiveRef, 2);
-          }}
-          onPointerLeave={(event) => {
-            if (!photosInteractive) return;
-            event.stopPropagation();
-            endArtworkHover(mirrorCubeLowerInteractiveRef, 2);
-          }}
-          onClick={(event) => {
-            if (!isMirrorCubeHoverAllowed(event)) return;
-            event.stopPropagation();
-            onPhotoSelect("artwork-mirror-cube-lower");
-          }}
-        >
-          <boxGeometry args={[0.18, 0.18, 0.18]} />
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-        </mesh>
-      </group>
-
-      <group
-        position={[-0.85, 1.2, -0.4]}
-        rotation={[0.05, -Math.PI / 15, 0]}
-        scale={0.4}
-        ref={framedPaintingInteractiveRef}
-      >
-        {/* <primitive object={paintingModel} /> */}
-        <mesh
-          position={[0.18, 0.034, 0.8]}
-          rotation={[-0.01, 96, -0.05]} // [x, y, z] in radians
-          scale={0.911}
-        >
-          <planeGeometry args={[0.72, 0.48]} />
-          <meshStandardMaterial
-            color={"#ffffff"}
-            map={framedPaintingTexture ?? undefined}
-            roughness={0.82}
-            metalness={0.04}
-          />
-        </mesh>
-        <mesh
-          position={[0.18, 0.034, 0.84]}
-          onPointerEnter={(event) => {
-            if (!photosInteractive) return;
-            event.stopPropagation();
-            startArtworkHover(framedPaintingInteractiveRef, 0.4);
-          }}
-          onPointerMove={(event) => {
-            if (!photosInteractive) return;
-            event.stopPropagation();
-            startArtworkHover(framedPaintingInteractiveRef, 0.4);
-          }}
-          onPointerLeave={(event) => {
-            if (!photosInteractive) return;
-            event.stopPropagation();
-            endArtworkHover(framedPaintingInteractiveRef, 0.4);
-          }}
-          onClick={(event) => {
-            if (!photosInteractive) return;
-            event.stopPropagation();
-            onPhotoSelect("artwork-framed-painting");
-          }}
-        >
-          <boxGeometry args={[0.84, 0.6, 0.08]} />
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-        </mesh>
-      </group>
-
-      <group
-        position={[-0.84, 1.2, 0]}
-        rotation={[0, Math.PI / 1, 1.6]}
-        scale={0.0007}
-        ref={wallMountedPaintingInteractiveRef}
-      >
-        {/* <primitive object={wallPaintingModel} /> */}
-        <mesh
-          position={[0, -10, 550]}
-          rotation={[-Math.PI / 2, 0, -Math.PI / 2.01]}
-        >
-          <planeGeometry args={[210, 255]} />
-          <meshStandardMaterial
-            color="#ffffff"
-            map={wallMountedPaintingTexture ?? undefined}
-            roughness={0.82}
-            metalness={0.04}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-        <mesh
-          position={[0, -10, 550]}
-          rotation={[-Math.PI / 2, 0, -Math.PI / 2.01]}
-          onPointerEnter={(event) => {
-            if (!photosInteractive) return;
-            event.stopPropagation();
-            startArtworkHover(wallMountedPaintingInteractiveRef, 0.0007);
-          }}
-          onPointerMove={(event) => {
-            if (!photosInteractive) return;
-            event.stopPropagation();
-            startArtworkHover(wallMountedPaintingInteractiveRef, 0.0007);
-          }}
-          onPointerLeave={(event) => {
-            if (!photosInteractive) return;
-            event.stopPropagation();
-            endArtworkHover(wallMountedPaintingInteractiveRef, 0.0007);
-          }}
-          onClick={(event) => {
-            if (!photosInteractive) return;
-            event.stopPropagation();
-            onPhotoSelect("artwork-wall-mounted-painting");
-          }}
-        >
-          <boxGeometry args={[235, 275, 20]} />
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-        </mesh>
+      <group position={[0.832, 1.35, -0.43]} rotation={[0, -Math.PI / 2, 0]}>
+        {CABIN_DISPLAY_GRIDS.map((artwork, index) => (
+          <group
+            key={artwork.id}
+            position={[index === 0 ? -0.166 : 0.166, 0, 0]}
+            onPointerEnter={(event) => {
+              if (!isDisplayGridHit(event)) return;
+              event.stopPropagation();
+              setArtworkHover(event.eventObject, true);
+            }}
+            onPointerLeave={(event) => {
+              setArtworkHover(event.eventObject, false);
+            }}
+            onClick={(event) => {
+              if (!isDisplayGridHit(event)) return;
+              event.stopPropagation();
+              onPhotoSelect(artwork.id);
+            }}
+          >
+            <mesh receiveShadow>
+              <boxGeometry args={[0.302, 0.302, 0.036]} />
+              <meshStandardMaterial color={cabinInterior.shelfWood} roughness={0.94} />
+            </mesh>
+            <mesh position={[0, 0, 0.019]}>
+              <planeGeometry args={[0.272, 0.272]} />
+              <meshBasicMaterial map={displayGridTextures[index]} color="#d9d5cb" toneMapped={false} />
+            </mesh>
+          </group>
+        ))}
       </group>
 
       {[-0.44, 0.44].map((x) => (
@@ -906,27 +564,27 @@ export const CabinInterior = memo(function CabinInterior({
           <meshStandardMaterial
             color={cabinInterior.lampGlow}
             emissive={cabinInterior.lampGlow}
-            emissiveIntensity={1.35}
+            emissiveIntensity={0.72}
             flatShading
           />
         </mesh>
         <pointLight
           color={cabinInterior.lampGlow}
-          intensity={1.05}
+          intensity={0.64}
           distance={2.3}
           decay={1.8}
-          position={[0, -0.24, 0]}
+          position={[0, -0.29, 0]}
           castShadow
         />
       </group>
 
-      <group position={[0.63, 1.02, -0.72]}>
+      <group position={[0.795, 0.92, -0.43]} rotation={[0, -Math.PI / 2, 0]}>
         <mesh position={[0, 0, 0]} receiveShadow>
-          <boxGeometry args={[0.5, 0.045, 0.11]} />
+          <boxGeometry args={[0.634, 0.045, 0.11]} />
           <meshStandardMaterial color={cabinInterior.shelfWood} flatShading />
         </mesh>
         <mesh position={[0, -0.32, 0]} receiveShadow>
-          <boxGeometry args={[0.5, 0.045, 0.11]} />
+          <boxGeometry args={[0.634, 0.045, 0.11]} />
           <meshStandardMaterial color={cabinInterior.shelfWood} flatShading />
         </mesh>
         <mesh position={[-0.15, 0.1025, 0]}>

@@ -933,18 +933,6 @@ export function AdventureScene() {
     ]
   );
 
-  const handleDartboardSelect = useCallback(() => {
-    if (
-      interactionState !== "cabinCloseup" ||
-      isTransitioning ||
-      isFreeModeEnabled
-    )
-      return;
-    setInteractionState("transitioning");
-    setFocusTarget("cabinDartboard");
-    setSelectedGalleryPhotoId(null);
-  }, [interactionState, isFreeModeEnabled, isTransitioning]);
-
   const showChasing50BookControl = interactionState === "chasing50Closeup" && !isFreeModeEnabled;
   const canUseChasing50Sign = canApproachLandmark || (showChasing50BookControl && !isDetailDialogOpen);
 
@@ -1407,7 +1395,6 @@ export function AdventureScene() {
                     onPhotoSelect={(photoId) =>
                       setSelectedGalleryPhotoId(photoId)
                     }
-                    onDartboardSelect={handleDartboardSelect}
                   />
                 </Suspense>
               )}
