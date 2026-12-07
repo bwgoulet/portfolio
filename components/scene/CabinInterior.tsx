@@ -235,8 +235,14 @@ export const CabinInterior = memo(function CabinInterior({
       texture.anisotropy = 4;
       texture.needsUpdate = true;
     });
-    const imageAspect = crtThumbnailTexture.image.width / crtThumbnailTexture.image.height;
     const screenAspect = CRT_IMAGE_SIZE[0] / CRT_IMAGE_SIZE[1];
+    const image = crtThumbnailTexture.image as
+      | { width: number; height: number }
+      | undefined;
+    const imageAspect =
+      image && image.width > 0 && image.height > 0
+        ? image.width / image.height
+        : screenAspect;
     const cropX = Math.min(1, screenAspect / imageAspect);
     const cropY = Math.min(1, imageAspect / screenAspect);
     crtThumbnailTexture.repeat.set(cropX, cropY);
