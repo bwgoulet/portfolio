@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { MOTION_TIERS } from "@/config/sceneConfig";
 import { animateValue } from "@/lib/animation";
-import { CABIN_DISPLAY_GRIDS, type GalleryDetail, type GalleryPhoto } from "./cabinAssets";
+import { CABIN_DISPLAY_GRIDS, type GalleryDetail, type GalleryFramedPrint, type GalleryPhoto } from "./cabinAssets";
 import {
   GALLERY_CRT_SCREEN, GALLERY_GRID_GAP, GALLERY_PRINT_INSET,
   galleryGridTiles, type GalleryMediaOrigin,
@@ -53,6 +53,45 @@ function GalleryFrame({ entry }: { entry: GalleryDetail }) {
   );
 }
 
+function GalleryTurnablePrint({ entry, frame, backVisible, closing, reducedMotion }: {
+  entry: GalleryDetail;
+  frame: GalleryFramedPrint;
+  backVisible: boolean;
+  closing: boolean;
+  reducedMotion: boolean;
+}) {
+  const [width, height] = frame.imageSize;
+  return (
+    <div
+      className="gallery-artwork-stage"
+      data-closing={closing || undefined}
+      data-reduced-motion={reducedMotion || undefined}
+      style={{ "--gallery-frame-border": `${100 * frame.border / frame.frameSize[0]}%` } as CSSProperties}
+    >
+      <div className="gallery-artwork-turn" data-back={backVisible || undefined}>
+        <div className="gallery-artwork-side" aria-hidden={backVisible}>
+          <div className="gallery-print-stack">
+            <Image className="gallery-print-image" src={entry.textureSrc} alt="" width={width} height={height} unoptimized loading="eager" />
+            <Image className="gallery-print-image" src={entry.imageSrc} alt={entry.title} width={width} height={height} sizes="(max-width: 460px) 90vw, 26rem" loading="eager" />
+          </div>
+        </div>
+        <div className="gallery-artwork-side gallery-artwork-back" inert={!backVisible}>
+          <div className="gallery-artwork-backing">
+            <div
+              className="gallery-artwork-note"
+              role={frame.backNote ? "region" : undefined}
+              aria-label={frame.backNote ? `Note on ${entry.title}` : undefined}
+              tabIndex={frame.backNote ? 0 : undefined}
+            >
+              {frame.backNote}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, onDismiss }: {
   entry: GalleryPhoto | GalleryDetail;
   origin: GalleryMediaOrigin | null;
@@ -61,12 +100,14 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
   onClose: () => void;
   onDismiss: () => void;
 }) {
+  const framedPrint = "framedPrint" in entry ? entry.framedPrint : undefined;
   const videoEmbedUrl = "galleryVideoEmbedUrl" in entry ? entry.galleryVideoEmbedUrl : undefined;
   const videoPoster = "videoPoster" in entry ? entry.videoPoster : undefined;
-  const kind = videoEmbedUrl ? "video" : CABIN_DISPLAY_GRIDS.some(({ id }) => id === entry.id) ? "frame" : "print";
-  const aspect = videoEmbedUrl ? ("videoAspect" in entry ? entry.videoAspect : undefined) ?? VIDEO_ASPECT : "size" in entry
-    ? (entry.size[0] - 2 * GALLERY_PRINT_INSET) / (entry.size[1] - 2 * GALLERY_PRINT_INSET)
-    : 1;
+  const kind = videoEmbedUrl ? "video" : framedPrint ? "artwork"
+    : CABIN_DISPLAY_GRIDS.some(({ id }) => id === entry.id) ? "frame" : "print";
+  const aspect = videoEmbedUrl ? ("videoAspect" in entry ? entry.videoAspect : undefined) ?? VIDEO_ASPECT
+    : framedPrint ? framedPrint.frameSize[0] / framedPrint.frameSize[1]
+    : "size" in entry ? (entry.size[0] - 2 * GALLERY_PRINT_INSET) / (entry.size[1] - 2 * GALLERY_PRINT_INSET) : 1;
   const overlayRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
@@ -75,6 +116,8 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
   const started = useRef(false);
   const lifted = useRef(false);
   const [ready, setReady] = useState(false);
+  const [turnedOver, setTurnedOver] = useState(false);
+  const backVisible = turnedOver && !closing;
   const { backdropProps, onDialogKeyDown } = useOverlayDismiss(onClose, dialogRef);
 
   useLayoutEffect(() => {
@@ -89,7 +132,7 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
     if (!overlay || !mount || !face) return;
 
     const motion = motionRef.current;
-    const timing = galleryMotion[kind];
+    const timing = galleryMotion[kind === "artwork" ? "frame" : kind];
     let tween: ReturnType<typeof animateValue> | undefined;
     let cancelTape: (() => void) | undefined;
 
@@ -203,6 +246,14 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
               ) : videoPoster ? (
                 <Image className="gallery-screen-poster" src={videoPoster} alt="" width={256} height={144} unoptimized loading="eager" />
               ) : null
+            ) : framedPrint ? (
+              <GalleryTurnablePrint
+                entry={entry}
+                frame={framedPrint}
+                backVisible={backVisible}
+                closing={closing}
+                reducedMotion={reducedMotion}
+              />
             ) : kind === "frame" ? (
               <GalleryFrame entry={entry} />
             ) : (
@@ -213,7 +264,13 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
             )}
           </div>
         </div>
-        {kind !== "video" && (
+        {framedPrint ? (
+          <div className="gallery-object-caption gallery-artwork-controls" inert={!showingControls}>
+            <button className="gallery-artwork-toggle" type="button" onClick={() => setTurnedOver((turned) => !turned)}>
+              {backVisible ? "Show artwork" : "Turn over"}
+            </button>
+          </div>
+        ) : kind !== "video" && (
           <div className="gallery-object-caption" inert={!showingControls}>
             <p>{entry.description}</p>
             {entry.descriptionList?.length ? (

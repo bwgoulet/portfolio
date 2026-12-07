@@ -13,6 +13,7 @@ import {
   CABIN_DISPLAY_GRIDS,
   CABIN_INTERIOR_MODEL_ASSETS,
   CABIN_INTERIOR_TEXTURE_ASSETS,
+  DRAGON_GATE_ARTWORK,
   GALLERY_PHOTOS,
   type GalleryPhoto,
 } from "./cabinAssets";
@@ -55,6 +56,12 @@ const setInteractiveCursor = (isPointer: boolean) => {
 };
 
 const DISPLAY_GRID_TEXTURE_SOURCES = CABIN_DISPLAY_GRIDS.map(({ textureSrc }) => textureSrc);
+const { frameSize: DRAGON_FRAME_SIZE, border: DRAGON_FRAME_BORDER } = DRAGON_GATE_ARTWORK.framedPrint;
+const [DRAGON_FRAME_WIDTH, DRAGON_FRAME_HEIGHT] = DRAGON_FRAME_SIZE;
+const DRAGON_FRAME_DEPTH = 0.018;
+const DRAGON_PRINT_WIDTH = DRAGON_FRAME_WIDTH - 2 * DRAGON_FRAME_BORDER;
+const DRAGON_PRINT_HEIGHT = DRAGON_FRAME_HEIGHT - 2 * DRAGON_FRAME_BORDER;
+const DRAGON_WALNUT = "#654631";
 const FLOOR_TOP = 0.13;
 const DESK_X = -0.57;
 const DESK_SCALE = 0.016;
@@ -270,11 +277,13 @@ export const CabinInterior = memo(function CabinInterior({
   );
   const displayGridTextures = useTexture(DISPLAY_GRID_TEXTURE_SOURCES);
   const displayGridGeometry = useMemo(() => CABIN_DISPLAY_GRIDS.map(({ id }) => createGalleryGridGeometry(id)), []);
+  const dragonTexture = useTexture(DRAGON_GATE_ARTWORK.textureSrc);
   const crtThumbnailTexture = useTexture(GALLERY_CRT_THUMBNAIL);
   const photoRefs = useRef<Record<string, THREE.Group | null>>({});
   const surfaceRefs = useRef<Record<string, THREE.Mesh | null>>({});
   const galleryControls = useRef<Record<string, HTMLButtonElement | null>>({});
   const cabinInteriorRef = useRef<THREE.Group | null>(null);
+  const dragonFrameRef = useRef<THREE.Group | null>(null);
   const crtRef = useRef<THREE.Group | null>(null);
   const tapeRef = useRef<THREE.Group | null>(null);
   const controllerRef = useRef<THREE.Group | null>(null);
@@ -296,6 +305,9 @@ export const CabinInterior = memo(function CabinInterior({
       texture.anisotropy = 4;
       texture.needsUpdate = true;
     });
+    dragonTexture.colorSpace = THREE.SRGBColorSpace;
+    dragonTexture.anisotropy = maxAnisotropy;
+    dragonTexture.needsUpdate = true;
     const screenAspect = GALLERY_CRT_SCREEN[0] / GALLERY_CRT_SCREEN[1];
     const image = crtThumbnailTexture.image as
       | { width: number; height: number }
@@ -319,6 +331,7 @@ export const CabinInterior = memo(function CabinInterior({
   }, [
     crtThumbnailTexture,
     displayGridTextures,
+    dragonTexture,
     maxAnisotropy,
     tableTexture,
     wallTexture,
@@ -799,6 +812,59 @@ export const CabinInterior = memo(function CabinInterior({
       </group>
 
       <GalleryShelves />
+
+      <group position={[0.447, 0.804, -0.749]} ref={dragonFrameRef}>
+        <group>
+          <mesh position={[0, 0, -0.006]}>
+            <boxGeometry args={[DRAGON_PRINT_WIDTH, DRAGON_PRINT_HEIGHT, 0.006]} />
+            <meshStandardMaterial color="#785e48" roughness={0.94} />
+          </mesh>
+          {[-1, 1].map((side) => (
+            <group key={side}>
+              <mesh position={[side * (DRAGON_FRAME_WIDTH - DRAGON_FRAME_BORDER) / 2, 0, 0]}>
+                <boxGeometry args={[DRAGON_FRAME_BORDER, DRAGON_FRAME_HEIGHT, DRAGON_FRAME_DEPTH]} />
+                <meshStandardMaterial color={DRAGON_WALNUT} roughness={0.78} />
+              </mesh>
+              <mesh position={[0, side * (DRAGON_FRAME_HEIGHT - DRAGON_FRAME_BORDER) / 2, 0]}>
+                <boxGeometry args={[DRAGON_PRINT_WIDTH, DRAGON_FRAME_BORDER, DRAGON_FRAME_DEPTH]} />
+                <meshStandardMaterial color={DRAGON_WALNUT} roughness={0.78} />
+              </mesh>
+            </group>
+          ))}
+          <mesh position={[0, 0, 0.006]}>
+            <planeGeometry args={[DRAGON_PRINT_WIDTH, DRAGON_PRINT_HEIGHT]} />
+            <meshBasicMaterial map={dragonTexture} toneMapped={false} />
+          </mesh>
+          <mesh
+            ref={(mesh) => { surfaceRefs.current[DRAGON_GATE_ARTWORK.id] = mesh; }}
+            position={[0, 0, DRAGON_FRAME_DEPTH / 2]}
+            onPointerEnter={(event) => {
+              if (!photosInteractive || !dragonFrameRef.current) return;
+              event.stopPropagation();
+              setArtworkHover(dragonFrameRef.current, true);
+            }}
+            onPointerLeave={() => {
+              if (photosInteractive && dragonFrameRef.current) setArtworkHover(dragonFrameRef.current, false);
+            }}
+            onClick={(event) => {
+              if (!photosInteractive) return;
+              event.stopPropagation();
+              activateMedia(DRAGON_GATE_ARTWORK.id, ...DRAGON_FRAME_SIZE);
+            }}
+          >
+            <planeGeometry args={DRAGON_FRAME_SIZE} />
+            <meshBasicMaterial visible={false} />
+          </mesh>
+        </group>
+        <SceneObjectButton
+          id={DRAGON_GATE_ARTWORK.id}
+          label={`View ${DRAGON_GATE_ARTWORK.title}`}
+          position={[0, 0, 0.013]}
+          enabled={photosInteractive}
+          onActivate={() => activateMedia(DRAGON_GATE_ARTWORK.id, ...DRAGON_FRAME_SIZE)}
+          onRegister={registerGalleryControl}
+        />
+      </group>
 
       {GALLERY_PHOTOS.map((photo) => (
         <group

@@ -13,11 +13,19 @@ export type GalleryPhoto = {
   descriptionList?: string[];
 };
 
+export type GalleryFramedPrint = {
+  imageSize: [number, number];
+  frameSize: [number, number];
+  border: number;
+  backNote: string;
+};
+
 export type GalleryDetail = Pick<
   GalleryPhoto,
   "id" | "imageSrc" | "textureSrc" | "title" | "description"
 > & {
   descriptionList?: string[];
+  framedPrint?: GalleryFramedPrint;
   videoEmbedUrl?: string;
   galleryVideoEmbedUrl?: string;
   videoPoster?: string;
@@ -237,6 +245,27 @@ export const CABIN_DISPLAY_GRIDS = CABIN_INTERIOR_ARTWORKS.filter(({ id }) =>
   id === "artwork-mirror-cube-upper" || id === "artwork-mirror-cube-lower",
 );
 
+const DRAGON_GATE_IMAGE_SIZE: [number, number] = [1024, 1536];
+const DRAGON_GATE_PRINT_HEIGHT = 0.236;
+const DRAGON_GATE_FRAME_BORDER = 0.009;
+
+export const DRAGON_GATE_ARTWORK = {
+  id: "artwork-dragon-gate",
+  title: "Dragon Gate",
+  description: "",
+  imageSrc: "/gallery/dragon.png",
+  textureSrc: "/gallery/thumbs/dragon.webp",
+  framedPrint: {
+    imageSize: DRAGON_GATE_IMAGE_SIZE,
+    frameSize: [
+      DRAGON_GATE_PRINT_HEIGHT * DRAGON_GATE_IMAGE_SIZE[0] / DRAGON_GATE_IMAGE_SIZE[1] + 2 * DRAGON_GATE_FRAME_BORDER,
+      DRAGON_GATE_PRINT_HEIGHT + 2 * DRAGON_GATE_FRAME_BORDER,
+    ],
+    border: DRAGON_GATE_FRAME_BORDER,
+    backNote: ``,
+  },
+} satisfies GalleryDetail;
+
 export const CABIN_INTERIOR_MODEL_ASSETS = [
   "/models/Chair.glb",
   "/models/Table.glb",
@@ -246,6 +275,7 @@ export const CABIN_INTERIOR_MODEL_ASSETS = [
 
 export const CABIN_INTERIOR_TEXTURE_ASSETS = [
   "/gallery/thumbs/vidthumb.webp",
+  DRAGON_GATE_ARTWORK.textureSrc,
   "/textures-optimized/wood_floor_worn_diff_4k.jpg",
   "/textures-optimized/stained_pine_diff_4k.jpg",
   "/textures-optimized/oak_veneer_01_diff_4k.jpg",

@@ -28,7 +28,7 @@ import { CameraRig } from "./CameraRig";
 import { LightingAtmosphere } from "./LightingAtmosphere";
 import { LowPolyEnvironment } from "./LowPolyEnvironment";
 import { InteractionState, InteractiveTarget } from "./types";
-import { CABIN_INTERIOR_ARTWORKS, CONTROLLER_VIDEO, GALLERY_PHOTOS } from "./cabinAssets";
+import { CABIN_INTERIOR_ARTWORKS, CONTROLLER_VIDEO, DRAGON_GATE_ARTWORK, GALLERY_PHOTOS } from "./cabinAssets";
 import type { GalleryControllerPickup, GalleryMediaOrigin } from "./galleryPresentation";
 import { GalleryViewer } from "./GalleryViewer";
 import { HeldController } from "./HeldController";
@@ -541,7 +541,7 @@ export function AdventureScene() {
   const selectedNote = projectSelection ? PROJECT_NOTE_RECORD[projectSelection.id] : null;
   const selectedExperience = experienceSelection ? EXPERIENCE_RECORD[experienceSelection.id] : null;
   const selectedGalleryPhoto = gallerySelection
-    ? ([...GALLERY_PHOTOS, ...CABIN_INTERIOR_ARTWORKS, CONTROLLER_VIDEO].find(
+    ? ([...GALLERY_PHOTOS, ...CABIN_INTERIOR_ARTWORKS, DRAGON_GATE_ARTWORK, CONTROLLER_VIDEO].find(
         (photo) => photo.id === gallerySelection.id,
       ) ?? null)
     : null;
