@@ -10,13 +10,15 @@ import {
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   createPokerPickup, POKER_CASE_DEPTH as depth, POKER_CASE_WIDTH as width,
-  POKER_DEALER_BACK_TEXT, POKER_DEALER_RADIUS, POKER_HINGE_HEIGHT, POKER_LID_ANGLE,
+  POKER_DEALER_BACK_TEXT, POKER_DEALER_RADIUS, POKER_DEALER_SEGMENTS, POKER_DEALER_THICKNESS,
+  POKER_HINGE_HEIGHT, POKER_LID_ANGLE,
   type GalleryPokerPickup,
 } from "./galleryPoker";
 import { SceneObjectButton } from "./SceneObjectButton";
 
-const DEALER_POSITION: Vector3Tuple = [0.063, 0.018, 0.021];
-const DEALER_THICKNESS = 0.006;
+const RESTING_YAW = Math.PI / 4;
+const RESTING_SCALE = 0.8;
+const DEALER_POSITION: Vector3Tuple = [0, 0.018, 0.012];
 const DEALER_RECESS = [
   new Vector2(POKER_DEALER_RADIUS + 0.005, 0.013),
   new Vector2(POKER_DEALER_RADIUS + 0.005, 0.019),
@@ -25,9 +27,15 @@ const DEALER_RECESS = [
   new Vector2(0, 0.0135),
 ];
 const LID_Z = -depth / 2;
-const CHIP_COLORS = ["#cc454d", "#4387d1", "#3d9a66", "#393e47"];
-const CHIPS_PER_ROW = 24;
-const ROW_SPACING = 0.024;
+const CHIP_ROWS = [
+  { x: -0.077, color: "#cc454d" },
+  { x: -0.05, color: "#4387d1" },
+  { x: 0.05, color: "#3d9a66" },
+  { x: 0.077, color: "#393e47" },
+];
+const CHIPS_PER_ROW = 20;
+const CHIP_SPACING = 0.0047;
+const TRAY_DIVIDERS = [-0.0635, -0.033, 0.033, 0.0635];
 const SILVER = "#bec9cb";
 const FELT = "#242c2b";
 
@@ -76,12 +84,12 @@ function ChipRows() {
     const mesh = chips.current;
     if (!mesh) return;
     const chip = new Object3D();
-    chip.rotation.z = Math.PI / 2;
-    CHIP_COLORS.forEach((rowColor, row) => {
+    chip.rotation.x = Math.PI / 2;
+    CHIP_ROWS.forEach(({ x, color: rowColor }, row) => {
       const color = new Color(rowColor);
       for (let column = 0; column < CHIPS_PER_ROW; column += 1) {
         const index = row * CHIPS_PER_ROW + column;
-        chip.position.set(-0.085 + column * 0.0047, 0.021, (row - 1.5) * ROW_SPACING);
+        chip.position.set(x, 0.021, (column - (CHIPS_PER_ROW - 1) / 2) * CHIP_SPACING);
         chip.updateMatrix();
         mesh.setMatrixAt(index, chip.matrix);
         mesh.setColorAt(index, color);
@@ -92,7 +100,7 @@ function ChipRows() {
     mesh.computeBoundingSphere();
   }, []);
   return (
-    <instancedMesh ref={chips} args={[undefined, undefined, CHIP_COLORS.length * CHIPS_PER_ROW]}>
+    <instancedMesh ref={chips} args={[undefined, undefined, CHIP_ROWS.length * CHIPS_PER_ROW]}>
       <cylinderGeometry args={[0.01, 0.01, 0.0035, 16]} />
       <meshStandardMaterial roughness={0.7} emissive="#465354" emissiveIntensity={0.12} />
     </instancedMesh>
@@ -159,7 +167,7 @@ export function CabinPokerCase({ position, interactive, onSelect }: {
   }
 
   return (
-    <group position={position}>
+    <group position={position} rotation={[0, RESTING_YAW, 0]} scale={RESTING_SCALE}>
       <group ref={holder}>
         <RoundedBox args={[width, 0.012, depth]} radius={0.0035} smoothness={1} position={[0, 0.006, 0]}>
           <meshStandardMaterial ref={shell} color={SILVER} metalness={0.25} roughness={0.46} emissive="#75868b" emissiveIntensity={0.16} />
@@ -187,21 +195,21 @@ export function CabinPokerCase({ position, interactive, onSelect }: {
         </group>
 
         <ChipRows />
-        {[-ROW_SPACING, 0, ROW_SPACING].map((z) => (
-          <Trim key={z} size={[0.12, 0.007, 0.003]} position={[-0.032, 0.015, z]} color="#303a39" />
+        {TRAY_DIVIDERS.map((x) => (
+          <Trim key={x} size={[0.003, 0.007, depth - 0.014]} position={[x, 0.015, 0]} color="#303a39" />
         ))}
         <mesh position={[DEALER_POSITION[0], 0, DEALER_POSITION[2]]}>
-          <latheGeometry args={[DEALER_RECESS, 32]} />
+          <latheGeometry args={[DEALER_RECESS, POKER_DEALER_SEGMENTS]} />
           <meshStandardMaterial color="#121918" roughness={1} />
         </mesh>
         <group ref={dealer} position={DEALER_POSITION}>
           <mesh>
-            <cylinderGeometry args={[POKER_DEALER_RADIUS, POKER_DEALER_RADIUS, DEALER_THICKNESS, 32, 1, true]} />
+            <cylinderGeometry args={[POKER_DEALER_RADIUS, POKER_DEALER_RADIUS, POKER_DEALER_THICKNESS, POKER_DEALER_SEGMENTS, 1, true]} />
             <meshStandardMaterial color="#eee7d8" roughness={0.72} />
           </mesh>
           {faces.map((texture, index) => (
-            <mesh key={index} position={[0, (index === 0 ? 1 : -1) * DEALER_THICKNESS / 2, 0]} rotation={[(index === 0 ? -1 : 1) * Math.PI / 2, 0, 0]}>
-              <circleGeometry args={[POKER_DEALER_RADIUS, 32]} />
+            <mesh key={index} position={[0, (index === 0 ? 1 : -1) * POKER_DEALER_THICKNESS / 2, 0]} rotation={[(index === 0 ? -1 : 1) * Math.PI / 2, 0, 0]}>
+              <circleGeometry args={[POKER_DEALER_RADIUS, POKER_DEALER_SEGMENTS]} />
               <meshBasicMaterial map={texture} toneMapped={false} />
             </mesh>
           ))}
@@ -221,7 +229,7 @@ export function CabinPokerCase({ position, interactive, onSelect }: {
       <SceneObjectButton
         id="poker-case"
         label="Pick up poker case"
-        position={[0.08, 0.03, -0.07]}
+        position={[0.085, 0.022, 0.035]}
         enabled={interactive}
         onActivate={activate}
         onRegister={registerControl}

@@ -629,9 +629,9 @@ export const CabinInterior = memo(function CabinInterior({
         />
       </group>
 
-      {/* The front corner keeps the open lid below the CRT's tape slot. */}
+      {/* The open lid stays clear of the tape as it slides into the CRT. */}
       <CabinPokerCase
-        position={[-0.434, deskTop, 0.05]}
+        position={[-0.429, deskTop, 0.029]}
         interactive={photosInteractive}
         onSelect={onPokerCaseSelect}
       />

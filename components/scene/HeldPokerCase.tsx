@@ -106,7 +106,13 @@ export function HeldPokerCase({ pickup, reducedMotion, onDismiss }: {
             aria-label={chipRevealed ? "Return dealer chip" : "Flip dealer chip"}
             aria-describedby={chipRevealed ? messageId : undefined}
             onClick={() => chipRevealed ? dismiss() : setPhase("flipping")}
-          />
+          >
+            <span
+              className="gallery-dealer-rim"
+              style={{ width: targets.chip.width, height: targets.chip.height }}
+              aria-hidden="true"
+            />
+          </button>
         )}
         {chipRevealed && <span id={messageId} hidden>{POKER_DEALER_BACK_TEXT}</span>}
         <OverlayFocusGuard />

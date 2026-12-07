@@ -1566,20 +1566,33 @@ main {
 
 .gallery-dealer-button {
   min-width: 44px;
-  aspect-ratio: 1;
+  min-height: 44px;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
+  outline: none;
   transform: translate(-50%, -50%);
   cursor: pointer;
 }
 
-.gallery-dealer-button:hover,
-.gallery-dealer-button:focus-visible {
-  outline: 2px solid #fff6df;
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px #272321, 0 0 0 6px #272321;
+.gallery-dealer-rim {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.gallery-dealer-button:hover .gallery-dealer-rim {
+  border-color: #725a48;
+}
+
+.gallery-dealer-button:focus-visible .gallery-dealer-rim {
+  border: 2px solid #35261d;
 }
 
 @media (prefers-reduced-motion: reduce) {

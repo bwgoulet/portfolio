@@ -1,12 +1,14 @@
 import { Euler, MathUtils, Quaternion, Vector3, type Box3, type Camera, type Group } from "three";
 import { animateValue } from "@/lib/animation";
 
-export const POKER_DEALER_BACK_TEXT = "See you at the table.";
+export const POKER_DEALER_BACK_TEXT = "See you at the table!";
 export const POKER_CASE_WIDTH = 0.204;
 export const POKER_CASE_DEPTH = 0.112;
 export const POKER_LID_ANGLE = -Math.PI * 0.95;
 export const POKER_HINGE_HEIGHT = 0.018;
 export const POKER_DEALER_RADIUS = 0.023;
+export const POKER_DEALER_THICKNESS = 0.006;
+export const POKER_DEALER_SEGMENTS = 32;
 
 const HELD_DISTANCE = 0.74;
 const HELD_TILT = new Quaternion().setFromEuler(new Euler(Math.PI * 0.42, 0, 0));
@@ -106,23 +108,24 @@ export function createPokerPickup(holder: Group, dealer: Group, bounds: Box3, ca
       if (!canvas.isConnected || !viewport.width || !viewport.height) return null;
       camera.updateWorldMatrix(true, false);
       holder.updateWorldMatrix(true, true);
-      function project(group: Group, point: Vector3) {
-        const projected = point.clone().applyMatrix4(group.matrixWorld).project(camera);
-        return {
-          x: viewport.left + (1 + projected.x) * viewport.width / 2,
-          y: viewport.top + (1 - projected.y) * viewport.height / 2,
-        };
+      function projectBounds(group: Group, points: Vector3[]) {
+        const projected = points.map((point) => point.clone().applyMatrix4(group.matrixWorld).project(camera));
+        const left = viewport.left + (1 + Math.min(...projected.map(({ x }) => x))) * viewport.width / 2;
+        const right = viewport.left + (1 + Math.max(...projected.map(({ x }) => x))) * viewport.width / 2;
+        const top = viewport.top + (1 - Math.max(...projected.map(({ y }) => y))) * viewport.height / 2;
+        const bottom = viewport.top + (1 - Math.min(...projected.map(({ y }) => y))) * viewport.height / 2;
+        return { left, top, width: right - left, height: bottom - top };
       }
-      const casePoints = corners.map((corner) => project(holder, corner));
-      const left = Math.min(...casePoints.map(({ x }) => x));
-      const right = Math.max(...casePoints.map(({ x }) => x));
-      const top = Math.min(...casePoints.map(({ y }) => y));
-      const bottom = Math.max(...casePoints.map(({ y }) => y));
-      const chip = project(dealer, new Vector3());
-      const chipEdge = project(dealer, new Vector3(POKER_DEALER_RADIUS, 0, 0));
+
+      const faceY = (dealer.rotation.x > Math.PI / 2 ? -1 : 1) * POKER_DEALER_THICKNESS / 2;
+      const rim = Array.from({ length: POKER_DEALER_SEGMENTS }, (_, index) => {
+        const angle = index * 2 * Math.PI / POKER_DEALER_SEGMENTS;
+        return new Vector3(POKER_DEALER_RADIUS * Math.cos(angle), faceY, POKER_DEALER_RADIUS * Math.sin(angle));
+      });
+      const chip = projectBounds(dealer, rim);
       return {
-        case: { left, top, width: right - left, height: bottom - top },
-        chip: { left: chip.x, top: chip.y, width: 2 * Math.hypot(chipEdge.x - chip.x, chipEdge.y - chip.y) },
+        case: projectBounds(holder, corners),
+        chip: { ...chip, left: chip.left + chip.width / 2, top: chip.top + chip.height / 2 },
       };
     },
     restore() {
