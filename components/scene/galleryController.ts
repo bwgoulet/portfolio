@@ -1,5 +1,6 @@
-import { Box3, Euler, Quaternion, Vector3, type Camera, type Group, type Mesh, type Vector3Tuple } from "three";
+import { Euler, Quaternion, Vector3, type Camera, type Group, type Mesh, type Vector3Tuple } from "three";
 import { animateValue } from "@/lib/animation";
+import { applyHeldControllerAppearance } from "./galleryControllerAppearance";
 import type { GalleryControllerPickup } from "./galleryPresentation";
 
 const HELD_DISTANCE = 0.78;
@@ -14,6 +15,7 @@ export function createControllerPickup(
 
   const home = { position: new Vector3(...homePosition), rotation: holder.quaternion.clone(), scale: homeScale };
   const buttonHome = button?.position.clone();
+  let restoreAppearance: (() => void) | undefined;
 
   function heldPose() {
     if (!mount) return home;
@@ -35,6 +37,8 @@ export function createControllerPickup(
   }
 
   function restore() {
+    restoreAppearance?.();
+    restoreAppearance = undefined;
     holder.position.copy(home.position);
     holder.quaternion.copy(home.rotation);
     holder.scale.setScalar(home.scale);
@@ -52,9 +56,17 @@ export function createControllerPickup(
         holder.quaternion.slerpQuaternions(start.rotation, target.rotation, progress);
         holder.scale.setScalar(start.scale + (target.scale - start.scale) * progress);
       };
-      if (reducedMotion) {
-        paint(1);
+      const finish = () => {
+        if (held) {
+          resize();
+          restoreAppearance ??= applyHeldControllerAppearance(holder);
+        } else {
+          restore();
+        }
         onComplete();
+      };
+      if (reducedMotion) {
+        finish();
         return () => {};
       }
       const tween = animateValue(motion, {
@@ -62,21 +74,43 @@ export function createControllerPickup(
         duration: held ? 0.4 : 0.32,
         ease: "power2.inOut",
         onUpdate: () => paint(motion.progress),
-        onComplete,
+        onComplete: finish,
       });
       return () => tween.kill();
     },
     resize,
-    getButtonPosition() {
-      if (!button || !canvas.isConnected) return null;
+    observeViewport(onChange: () => void) {
+      const observer = new ResizeObserver(onChange);
+      observer.observe(canvas);
+      return () => observer.disconnect();
+    },
+    getButtonTarget() {
+      if (!button?.parent || !buttonHome || !canvas.isConnected) return null;
+      const positions = button.geometry.getAttribute("position");
+      if (!positions?.count) return null;
       const viewport = canvas.getBoundingClientRect();
       if (!viewport.width || !viewport.height) return null;
       button.updateWorldMatrix(true, false);
       camera.updateWorldMatrix(true, false);
-      const point = new Box3().setFromObject(button).getCenter(new Vector3()).project(camera);
+      // Project the unpressed button even if a resize occurs during its press animation.
+      const matrix = button.matrixWorld.clone().setPosition(button.parent.localToWorld(buttonHome.clone()));
+      const point = new Vector3();
+      let left = Infinity;
+      let right = -Infinity;
+      let top = -Infinity;
+      let bottom = Infinity;
+      for (let index = 0; index < positions.count; index += 1) {
+        point.fromBufferAttribute(positions, index).applyMatrix4(matrix).project(camera);
+        left = Math.min(left, point.x);
+        right = Math.max(right, point.x);
+        top = Math.max(top, point.y);
+        bottom = Math.min(bottom, point.y);
+      }
       return {
-        x: viewport.left + (1 + point.x) * viewport.width / 2,
-        y: viewport.top + (1 - point.y) * viewport.height / 2,
+        x: viewport.left + (2 + left + right) * viewport.width / 4,
+        y: viewport.top + (2 - top - bottom) * viewport.height / 4,
+        width: (right - left) * viewport.width / 2,
+        height: (top - bottom) * viewport.height / 2,
       };
     },
     press(onComplete) {

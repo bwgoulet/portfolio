@@ -1532,6 +1532,8 @@ main {
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 50%;
@@ -1782,6 +1784,10 @@ main {
   font: 1rem/1.55 system-ui, sans-serif;
   text-align: left;
   white-space: pre-wrap;
+}
+
+.gallery-artwork-note p + p {
+  margin-top: 0.85em;
 }
 
 .gallery-artwork-note:focus-visible {

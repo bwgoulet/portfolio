@@ -17,7 +17,7 @@ export type GalleryFramedPrint = {
   imageSize: [number, number];
   frameSize: [number, number];
   border: number;
-  backNote: string;
+  backNote: string[];
 };
 
 export type GalleryDetail = Pick<
@@ -262,7 +262,10 @@ export const DRAGON_GATE_ARTWORK = {
       DRAGON_GATE_PRINT_HEIGHT + 2 * DRAGON_GATE_FRAME_BORDER,
     ],
     border: DRAGON_GATE_FRAME_BORDER,
-    backNote: ``,
+    backNote: [
+      "There’s an old Chinese legend about a carp that swims upstream in the Yellow River. If it makes it through the perilous journey upstream to the Dragon Gate, it becomes a magnificent dragon.", 
+      ""
+    ],
   },
 } satisfies GalleryDetail;
 

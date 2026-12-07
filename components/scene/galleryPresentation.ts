@@ -20,7 +20,8 @@ export type GalleryMediaOrigin = {
 export type GalleryControllerPickup = {
   move: (held: boolean, reducedMotion: boolean, onComplete: () => void) => () => void;
   resize: () => void;
-  getButtonPosition: () => { x: number; y: number } | null;
+  observeViewport: (onChange: () => void) => () => void;
+  getButtonTarget: () => { x: number; y: number; width: number; height: number } | null;
   press: (onComplete: () => void) => () => void;
   restore: () => void;
 };

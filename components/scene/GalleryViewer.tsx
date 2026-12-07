@@ -49,6 +49,7 @@ function GalleryTurnablePrint({ entry, frame, backVisible, closing, reducedMotio
   reducedMotion: boolean;
 }) {
   const [width, height] = frame.imageSize;
+  const hasBackNote = frame.backNote.length > 0;
   return (
     <div
       className="gallery-artwork-stage"
@@ -67,11 +68,13 @@ function GalleryTurnablePrint({ entry, frame, backVisible, closing, reducedMotio
           <div className="gallery-artwork-backing">
             <div
               className="gallery-artwork-note"
-              role={frame.backNote ? "region" : undefined}
-              aria-label={frame.backNote ? `Note on ${entry.title}` : undefined}
-              tabIndex={frame.backNote ? 0 : undefined}
+              role={hasBackNote ? "region" : undefined}
+              aria-label={hasBackNote ? `Note on ${entry.title}` : undefined}
+              tabIndex={hasBackNote ? 0 : undefined}
             >
-              {frame.backNote}
+              {frame.backNote.map((paragraph, index) => (
+                <p key={index}>{paragraph}</p>
+              ))}
             </div>
           </div>
         </div>
