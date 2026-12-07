@@ -75,7 +75,9 @@ export function IntroductionLuggageTag({ enabled, showControl, reducedMotion, on
       progress: 1,
       duration: 0.18,
       ease: "power2.out",
-      onUpdate: () => tag.quaternion.slerpQuaternions(start, target, motion.progress),
+      onUpdate: () => {
+        tag.quaternion.slerpQuaternions(start, target, motion.progress);
+      },
     });
     hoverTween.current = tween;
     return () => { tween.kill(); };
