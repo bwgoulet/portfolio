@@ -8,7 +8,7 @@ import { animateValue } from "@/lib/animation";
 import { GALLERY_CRT_ID } from "./galleryPresentation";
 import {
   createVhsPickup, VCR_FRONT, VCR_SLOT_HEIGHT, VHS_DESCRIPTION, VHS_LABEL_POSITION, VHS_LABEL_SIZE,
-  VHS_REST_YAW, VHS_SIZE, VHS_TITLE, type GalleryVhsPickup,
+  VHS_PLAY_SIZE, VHS_REEL_CENTER_Z, VHS_REST_YAW, VHS_SIZE, VHS_TITLE, type GalleryVhsPickup,
 } from "./galleryVhs";
 import { LANDMARK_CLICK_SLOP } from "./landmarkPointer";
 import { SceneObjectButton } from "./SceneObjectButton";
@@ -69,8 +69,8 @@ export function CabinVhsDeck({ interactive, reducedMotion, crtSize, onSelect }: 
   onSelect: (pickup: GalleryVhsPickup, control: HTMLButtonElement | null) => void;
 }) {
   const tape = useRef<Group>(null);
-  const paper = useRef<Mesh>(null);
   const face = useRef<Mesh>(null);
+  const playControl = useRef<Mesh>(null);
   const ink = useRef<MeshBasicMaterial>(null);
   const control = useRef<HTMLButtonElement | null>(null);
   const over = useRef(false);
@@ -117,8 +117,8 @@ export function CabinVhsDeck({ interactive, reducedMotion, crtSize, onSelect }: 
   }
 
   function activate() {
-    if (!interactive || !tape.current || !paper.current || !face.current) return;
-    const pickup = createVhsPickup(tape.current, paper.current, face.current, REST, camera, canvas);
+    if (!interactive || !tape.current || !face.current || !playControl.current) return;
+    const pickup = createVhsPickup(tape.current, face.current, playControl.current, REST, camera, canvas);
     if (!pickup) return;
     moving.current?.kill();
     moving.current = null;
@@ -187,12 +187,26 @@ export function CabinVhsDeck({ interactive, reducedMotion, crtSize, onSelect }: 
         <mesh ref={face} visible={false} position={[0, VHS_LABEL_POSITION[1], 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[VHS_SIZE[0], VHS_SIZE[2]]} />
         </mesh>
-        <mesh ref={paper} position={VHS_LABEL_POSITION} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={VHS_LABEL_POSITION} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={VHS_LABEL_SIZE} />
           <meshBasicMaterial ref={ink} map={texture} toneMapped={false} />
         </mesh>
+        <group position={[0, VHS_SIZE[1] / 2, VHS_REEL_CENTER_Z]}>
+          <mesh ref={playControl} position={[0, 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={VHS_PLAY_SIZE} />
+            <meshBasicMaterial color="#6a6669" toneMapped={false} />
+          </mesh>
+          <mesh position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[VHS_PLAY_SIZE[0] - 0.012, VHS_PLAY_SIZE[1] - 0.011]} />
+            <meshBasicMaterial color="#161419" toneMapped={false} />
+          </mesh>
+          <mesh position={[0.002, 0.003, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.024, 3]} />
+            <meshBasicMaterial color="#f3dfba" toneMapped={false} />
+          </mesh>
+        </group>
         {[-0.226, 0.226].map((x) => (
-          <group key={x} position={[x, VHS_SIZE[1] / 2, -0.164]}>
+          <group key={x} position={[x, VHS_SIZE[1] / 2, VHS_REEL_CENTER_Z]}>
             <mesh position={[0, 0.0007, 0]}>
               <boxGeometry args={[0.24, 0.002, 0.103]} />
               <meshBasicMaterial color="#0f0f13" />

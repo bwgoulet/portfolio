@@ -5,6 +5,8 @@ import { projectLandmarkPlane } from "./landmarkProjection";
 export const VHS_SIZE: Vector3Tuple = [0.92, 0.078, 0.5];
 export const VHS_LABEL_SIZE: [number, number] = [0.824, 0.325];
 export const VHS_LABEL_POSITION: Vector3Tuple = [0, VHS_SIZE[1] / 2 + 0.001, 0.061];
+export const VHS_REEL_CENTER_Z = -0.164;
+export const VHS_PLAY_SIZE: [number, number] = [0.148, 0.078];
 export const VCR_FRONT = -0.8;
 export const VCR_SLOT_HEIGHT = 0.108;
 export const VHS_REST_YAW = Math.PI + 0.1;
@@ -25,7 +27,7 @@ function bounds(mesh: Mesh, camera: Camera, canvas: HTMLCanvasElement, size: [nu
   return { left: center.x - width / 2, top: center.y - height / 2, width, height };
 }
 
-export function createVhsPickup(tape: Group, label: Mesh, face: Mesh, rest: Vector3Tuple, camera: Camera, canvas: HTMLCanvasElement) {
+export function createVhsPickup(tape: Group, face: Mesh, playControl: Mesh, rest: Vector3Tuple, camera: Camera, canvas: HTMLCanvasElement) {
   if (!tape.parent) return null;
   const mount = tape.parent;
   const home = {
@@ -118,10 +120,10 @@ export function createVhsPickup(tape: Group, label: Mesh, face: Mesh, rest: Vect
       observer.observe(canvas);
       return () => observer.disconnect();
     },
-    getFaces() {
+    getTargets() {
       const body = bounds(face, camera, canvas, [VHS_SIZE[0], VHS_SIZE[2]]);
-      const paper = bounds(label, camera, canvas, VHS_LABEL_SIZE);
-      return body && paper ? { body, paper } : null;
+      const play = bounds(playControl, camera, canvas, VHS_PLAY_SIZE);
+      return body && play ? { body, play } : null;
     },
     restore() {
       setPose(home);

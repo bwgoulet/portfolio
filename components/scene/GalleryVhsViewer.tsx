@@ -17,7 +17,7 @@ export function GalleryVhsViewer({ entry, pickup, origin, closing, reducedMotion
   onDismiss: () => void;
 }) {
   const [phase, setPhase] = useState<"lifting" | "held" | "inserting" | "playing" | "returning">("lifting");
-  const [faces, setFaces] = useState<ReturnType<GalleryVhsPickup["getFaces"]>>(null);
+  const [targets, setTargets] = useState<ReturnType<GalleryVhsPickup["getTargets"]>>(null);
   const descriptionId = useId();
   const dialog = useRef<HTMLDivElement>(null);
   const play = useRef<HTMLButtonElement>(null);
@@ -35,7 +35,7 @@ export function GalleryVhsViewer({ entry, pickup, origin, closing, reducedMotion
     if (phase === "lifting") {
       dialog.current?.focus({ preventScroll: true });
       return pickup.lift(reducedMotion, () => {
-        setFaces(pickup.getFaces());
+        setTargets(pickup.getTargets());
         setPhase("held");
       });
     }
@@ -52,7 +52,7 @@ export function GalleryVhsViewer({ entry, pickup, origin, closing, reducedMotion
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(() => {
         pickup.resize();
-        setFaces(pickup.getFaces());
+        setTargets(pickup.getTargets());
       });
     };
     const disconnect = pickup.observeViewport(resize);
@@ -66,7 +66,7 @@ export function GalleryVhsViewer({ entry, pickup, origin, closing, reducedMotion
     };
   }, [phase, closing, pickup]);
 
-  const ready = phase === "held" && faces !== null && !closing;
+  const ready = phase === "held" && targets !== null && !closing;
   useLayoutEffect(() => {
     if (ready) play.current?.focus({ preventScroll: true });
   }, [ready]);
@@ -86,14 +86,24 @@ export function GalleryVhsViewer({ entry, pickup, origin, closing, reducedMotion
         <OverlayCloseButton onClose={onClose} label="Return VHS to the table" />
         {ready && (
           <>
-            <div className="gallery-vhs-hit" style={faces.body} aria-hidden="true" />
-            <div className="gallery-vhs-label" style={faces.paper}>
-              <h2>{VHS_TITLE}</h2>
-              <p id={descriptionId}>{VHS_DESCRIPTION}</p>
-              <button ref={play} type="button" aria-describedby={descriptionId} onClick={() => setPhase("inserting")}>
-                <span aria-hidden="true">▶</span> Play
-              </button>
-            </div>
+            <div className="gallery-vhs-hit" style={targets.body} aria-hidden="true" />
+            <p id={descriptionId} hidden>{VHS_DESCRIPTION}</p>
+            <button
+              className="gallery-vhs-play"
+              ref={play}
+              type="button"
+              aria-label="Play Carolina in My Mind"
+              aria-describedby={descriptionId}
+              style={{
+                left: targets.play.left + targets.play.width / 2,
+                top: targets.play.top + targets.play.height / 2,
+                width: targets.play.width,
+                height: targets.play.height,
+              }}
+              onClick={() => setPhase("inserting")}
+            >
+              <span aria-hidden="true" style={{ width: targets.play.width, height: targets.play.height }} />
+            </button>
           </>
         )}
         <OverlayFocusGuard />
