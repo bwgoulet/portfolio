@@ -19,7 +19,7 @@ export type GalleryDetail = Pick<
 > & {
   descriptionList?: string[];
   videoEmbedUrl?: string;
-  videoSrc?: string;
+  galleryVideoEmbedUrl?: string;
   videoPoster?: string;
   videoAspect?: number;
 };
@@ -217,7 +217,7 @@ export const CABIN_INTERIOR_ARTWORKS: GalleryDetail[] = [
     title: "carolina in my mind",
     description:
       "A short film I made around the time I graduated from UNC.",
-    videoSrc: "https://uyycswytqalawbch.public.blob.vercel-storage.com/Carolina%20In%20My%20Mind.mp4",
+    galleryVideoEmbedUrl: "https://player.mediadelivery.net/embed/834683/b877842d-fc20-4e18-93c0-fc92aaa9d8f0",
     videoPoster: "/gallery/thumbs/vidthumb.webp",
     videoEmbedUrl: "https://www.youtube.com/embed/LED7Pzxuee8",
   },
@@ -229,7 +229,7 @@ export const CONTROLLER_VIDEO: GalleryDetail = {
   description: "",
   imageSrc: "",
   textureSrc: "",
-  videoSrc: "https://uyycswytqalawbch.public.blob.vercel-storage.com/along%20the%20watchtower.mp4",
+  galleryVideoEmbedUrl: "https://player.mediadelivery.net/embed/834683/1b25ed43-52ff-4b53-8965-0e006a959e1e",
   videoAspect: 2628 / 2160,
 };
 

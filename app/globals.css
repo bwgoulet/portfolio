@@ -1656,20 +1656,9 @@ main {
   transform: scaleX(var(--gallery-poster-scale, 1));
 }
 
-.gallery-video-error {
-  position: absolute;
-  right: 0;
-  bottom: 2.5rem;
-  left: 0;
-  margin: 0;
-  padding: 0.65rem;
-  background: #11151be8;
-  color: #fff4de;
-  text-align: center;
-  font-size: 0.84rem;
+.gallery-video-player {
+  border: 0;
 }
-
-.gallery-video-error a { color: inherit; }
 
 .gallery-object-caption {
   max-height: calc(var(--gallery-caption-space) - 0.7rem);

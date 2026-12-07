@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { MOTION_TIERS } from "@/config/sceneConfig";
 import { animateValue } from "@/lib/animation";
 import { CABIN_DISPLAY_GRIDS, type GalleryDetail, type GalleryPhoto } from "./cabinAssets";
@@ -53,45 +53,6 @@ function GalleryFrame({ entry }: { entry: GalleryDetail }) {
   );
 }
 
-function GalleryVideo({ src, title, poster, embedUrl }: { src: string; title: string; poster?: string; embedUrl?: string }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.src = src;
-    void video.play().catch(() => { /* Native Play remains available when autoplay is blocked. */ });
-    return () => {
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
-    };
-  }, [src]);
-
-  return (
-    <>
-      <video
-        ref={videoRef}
-        className="gallery-video-player"
-        poster={poster}
-        aria-label={title}
-        controls
-        playsInline
-        preload="metadata"
-        tabIndex={0}
-        onError={() => setFailed(true)}
-      />
-      {failed && (
-        <p className="gallery-video-error" role="status">
-          This video couldn’t be loaded.
-          {embedUrl && <> <a href={embedUrl.replace("/embed/", "/watch?v=")} target="_blank" rel="noreferrer">Watch on YouTube</a></>}
-        </p>
-      )}
-    </>
-  );
-}
-
 export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, onDismiss }: {
   entry: GalleryPhoto | GalleryDetail;
   origin: GalleryMediaOrigin | null;
@@ -100,10 +61,10 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
   onClose: () => void;
   onDismiss: () => void;
 }) {
-  const videoSrc = "videoSrc" in entry ? entry.videoSrc : undefined;
+  const videoEmbedUrl = "galleryVideoEmbedUrl" in entry ? entry.galleryVideoEmbedUrl : undefined;
   const videoPoster = "videoPoster" in entry ? entry.videoPoster : undefined;
-  const kind = videoSrc ? "video" : CABIN_DISPLAY_GRIDS.some(({ id }) => id === entry.id) ? "frame" : "print";
-  const aspect = videoSrc ? ("videoAspect" in entry ? entry.videoAspect : undefined) ?? VIDEO_ASPECT : "size" in entry
+  const kind = videoEmbedUrl ? "video" : CABIN_DISPLAY_GRIDS.some(({ id }) => id === entry.id) ? "frame" : "print";
+  const aspect = videoEmbedUrl ? ("videoAspect" in entry ? entry.videoAspect : undefined) ?? VIDEO_ASPECT : "size" in entry
     ? (entry.size[0] - 2 * GALLERY_PRINT_INSET) / (entry.size[1] - 2 * GALLERY_PRINT_INSET)
     : 1;
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -230,9 +191,15 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
         <OverlayCloseButton onClose={onClose} label="Close gallery media" />
         <div className="gallery-object-mount" ref={mountRef}>
           <div className="gallery-object-face" ref={faceRef}>
-            {videoSrc ? (
+            {videoEmbedUrl ? (
               showingControls ? (
-                <GalleryVideo src={videoSrc} title={entry.title} poster={videoPoster} embedUrl={"videoEmbedUrl" in entry ? entry.videoEmbedUrl : undefined} />
+                <iframe
+                  className="gallery-video-player"
+                  src={videoEmbedUrl}
+                  title={entry.title}
+                  allow="autoplay; encrypted-media; picture-in-picture"
+                  allowFullScreen
+                />
               ) : videoPoster ? (
                 <Image className="gallery-screen-poster" src={videoPoster} alt="" width={256} height={144} unoptimized loading="eager" />
               ) : null
