@@ -41,7 +41,9 @@ const DISPLAY_GRID_TEXTURE_SOURCES = CABIN_DISPLAY_GRIDS.map(({ textureSrc }) =>
 const FLOOR_TOP = 0.13;
 const DESK_X = -0.57;
 const DESK_SCALE = 0.016;
-const RUG_THICKNESS = 0.012;
+const CRT_Z = -0.385;
+const DESK_SHELF_DEPTH = 0.16;
+const DESK_SHELF_THICKNESS = 0.032;
 
 // The bezel in CRT.glb exposes a 1.69 by 1.32 opening on the model's -Z face.
 const CRT_IMAGE_SIZE: [number, number] = [1.62, 1.25];
@@ -416,11 +418,6 @@ export const CabinInterior = memo(function CabinInterior({
         />
       </mesh>
 
-      <mesh position={[-0.19, FLOOR_TOP + RUG_THICKNESS / 2, 0.28]} receiveShadow>
-        <boxGeometry args={[0.86, RUG_THICKNESS, 0.73]} />
-        <meshStandardMaterial color={cabinInterior.rug} roughness={1} />
-      </mesh>
-
       <group
         position={[DESK_X, FLOOR_TOP, -0.3]}
         scale={DESK_SCALE}
@@ -429,18 +426,14 @@ export const CabinInterior = memo(function CabinInterior({
         <primitive object={tableModel.scene} />
       </group>
 
-      <group position={[-0.53, deskTop, 0.014]} rotation={[0, -0.3, 0]} scale={gameCubeControllerScale}>
-        <primitive object={gameCubeControllerModel.scene} />
-      </group>
-
       <primitive
         object={chairModel}
-        position={[-0.15, FLOOR_TOP + RUG_THICKNESS, 0.3]}
-        rotation={[0, -Math.PI / 4, 0]}
-        scale={0.044}
+        position={[-0.255, FLOOR_TOP, CRT_Z]}
+        rotation={[0, -Math.PI / 2, 0]}
+        scale={0.036}
       />
 
-      <group position={[DESK_X, deskTop, -0.385]} rotation={[0, Math.PI + 0.29, 0]} ref={crtRef}>
+      <group position={[DESK_X, deskTop, CRT_Z]} rotation={[0, Math.PI + 0.29, 0]} ref={crtRef}>
         <group scale={crtScale}>
           <primitive object={crtModel.scene}>
             <mesh position={[-0.13, 0.618, -0.181]} rotation={[0, Math.PI, 0]}>
@@ -474,15 +467,18 @@ export const CabinInterior = memo(function CabinInterior({
         </group>
       </group>
 
-      <group position={[-0.85, 1.085, -0.385]} rotation={[0, Math.PI / 2, 0]}>
-        <mesh position={[0, 0, 0.055]} receiveShadow>
-          <boxGeometry args={[0.66, 0.032, 0.11]} />
+      <group position={[-0.85, 1.085, CRT_Z]} rotation={[0, Math.PI / 2, 0]}>
+        <mesh position={[0, 0, DESK_SHELF_DEPTH / 2]} receiveShadow>
+          <boxGeometry args={[0.66, DESK_SHELF_THICKNESS, DESK_SHELF_DEPTH]} />
           <meshStandardMaterial color={cabinInterior.shelfWood} />
         </mesh>
-        <mesh position={[0, 0.014, 0.106]}>
+        <mesh position={[0, 0.014, DESK_SHELF_DEPTH - 0.004]}>
           <boxGeometry args={[0.66, 0.025, 0.014]} />
           <meshStandardMaterial color={cabinInterior.shelfWood} />
         </mesh>
+        <group position={[-0.11, DESK_SHELF_THICKNESS / 2, 0.075]} scale={gameCubeControllerScale}>
+          <primitive object={gameCubeControllerModel.scene} />
+        </group>
         {[-0.245, 0.245].map((x) => (
           <mesh key={x} position={[x, -0.04, 0.022]}>
             <boxGeometry args={[0.045, 0.055, 0.046]} />

@@ -141,7 +141,6 @@ export const VISUAL_TOKENS = {
       decorBookA: '#9a6a4e',
       decorBookB: '#7f8f65',
       decorVase: '#8a7e70',
-      rug: '#535447',
       photoPalette: ['#d6b383', '#caa17d', '#b98a68', '#dec89b', '#b57d5e'] as const
     }
   },
