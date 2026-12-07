@@ -76,15 +76,6 @@ const DARTBOARD_SECTORS = [
 const DARTS_PER_ROUND = 3;
 const SCENE_LOAD_TIMEOUT_MS = 20_000;
 
-const DESTINATION_NAMES: Record<Exclude<FocusTarget, "overview">, string> = {
-  billboard: "Projects",
-  tablets: "Experience",
-  cabinInterior: "Gallery",
-  cabinDartboard: "Darts",
-  introduction: "Introduction",
-  chasing50: "Chasing 50",
-};
-
 class SceneErrorBoundary extends Component<
   {
     children: ReactNode;
@@ -1102,7 +1093,7 @@ export function AdventureScene() {
 
       if (
         target.closest(".scene-canvas-shell") ||
-        target.closest(".scene-brand") ||
+        target.closest(".scene-back--island") ||
         target.closest(".scene-free-mode") ||
         target.closest(".note-detail")
       ) {
@@ -1485,31 +1476,26 @@ export function AdventureScene() {
         </button>
       )}
 
-      <header
-        className="scene-brand"
-        data-landmark={focusTarget !== "overview" || undefined}
-        hidden={isDetailDialogOpen || focusTarget === "cabinDartboard"}
-        aria-label={focusTarget === "overview" ? "Site title" : "Island navigation"}
-      >
-        {focusTarget === "overview" ? (
-          <>
+      {!isDetailDialogOpen && focusTarget !== "cabinDartboard" && (
+        focusTarget === "overview" ? (
+          <header
+            className={`scene-brand ${reducedMotion ? "motion-reduced" : "anim-enter"}`}
+            aria-label="Site title"
+          >
             <h1>Ben Goulet</h1>
-            <p>Interactive portfolio</p>
-          </>
+            <p>an interactive portfolio</p>
+          </header>
         ) : (
-          <>
-            <button
-              className="scene-back"
-              type="button"
-              disabled={isTransitioning || isCabinExitTransitionPending}
-              onClick={handleReturnClick}
-            >
-              <span aria-hidden="true">←</span> Back to island
-            </button>
-            <p>{DESTINATION_NAMES[focusTarget]}</p>
-          </>
-        )}
-      </header>
+          <button
+            className="scene-back scene-back--island"
+            type="button"
+            disabled={isTransitioning || isCabinExitTransitionPending}
+            onClick={handleReturnClick}
+          >
+            <span aria-hidden="true">←</span> Back to island
+          </button>
+        )
+      )}
 
       {interactionState === "billboardCloseup" && projectSelection && selectedNote && (
         <ProjectSheet
