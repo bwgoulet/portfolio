@@ -264,7 +264,7 @@ export const DRAGON_GATE_ARTWORK = {
     border: DRAGON_GATE_FRAME_BORDER,
     backNote: [
       "There’s an old Chinese legend about a carp that swims upstream in the Yellow River. If it makes it through the perilous journey upstream to the Dragon Gate, it becomes a magnificent dragon.", 
-      ""
+      "Among friends and competitors across my life, I've earned the nickname of 'The Dragon' for my love of the legend, fierce playstyle, and persistent way of life. These days, I'm trying to find what lies beyond the gate... dragon's were meant to fly."
     ],
   },
 } satisfies GalleryDetail;
