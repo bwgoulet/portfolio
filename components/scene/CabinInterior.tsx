@@ -36,8 +36,10 @@ const setInteractiveCursor = (isPointer: boolean) => {
 };
 
 const PHOTO_COLORS = VISUAL_TOKENS.scene.cabinInterior.photoPalette;
+const PHOTO_MAT_EDGE = 0.009;
 const DISPLAY_GRID_TEXTURE_SOURCES = CABIN_DISPLAY_GRIDS.map(({ textureSrc }) => textureSrc);
 const FLOOR_TOP = 0.13;
+const DESK_X = -0.57;
 const DESK_SCALE = 0.016;
 const RUG_THICKNESS = 0.012;
 
@@ -420,7 +422,7 @@ export const CabinInterior = memo(function CabinInterior({
       </mesh>
 
       <group
-        position={[-0.57, FLOOR_TOP, -0.3]}
+        position={[DESK_X, FLOOR_TOP, -0.3]}
         scale={DESK_SCALE}
         rotation={[0, Math.PI / 2, 0]}
       >
@@ -438,7 +440,7 @@ export const CabinInterior = memo(function CabinInterior({
         scale={0.044}
       />
 
-      <group position={[-0.565, deskTop, -0.405]} rotation={[0, Math.PI + 0.33, 0]} ref={crtRef}>
+      <group position={[DESK_X, deskTop, -0.385]} rotation={[0, Math.PI + 0.29, 0]} ref={crtRef}>
         <group scale={crtScale}>
           <primitive object={crtModel.scene}>
             <mesh position={[-0.13, 0.618, -0.181]} rotation={[0, Math.PI, 0]}>
@@ -472,7 +474,7 @@ export const CabinInterior = memo(function CabinInterior({
         </group>
       </group>
 
-      <group position={[-0.85, 1.085, -0.34]} rotation={[0, Math.PI / 2, 0]}>
+      <group position={[-0.85, 1.085, -0.385]} rotation={[0, Math.PI / 2, 0]}>
         <mesh position={[0, 0, 0.055]} receiveShadow>
           <boxGeometry args={[0.66, 0.032, 0.11]} />
           <meshStandardMaterial color={cabinInterior.shelfWood} />
@@ -636,13 +638,12 @@ export const CabinInterior = memo(function CabinInterior({
           </mesh>
           <mesh name={`gallery-photo-${photo.id}`} position={[0, 0, 0.001]}>
             <planeGeometry
-              args={[photo.size[0] * 0.88, photo.size[1] * 0.84]}
+              args={[photo.size[0] - 2 * PHOTO_MAT_EDGE, photo.size[1] - 2 * PHOTO_MAT_EDGE]}
             />
-            <meshStandardMaterial
-              color={"#ffffff"}
+            <meshBasicMaterial
+              color="#e0d7ca"
               map={galleryTextureBySrc[photo.textureSrc]}
-              roughness={0.85}
-              metalness={0.03}
+              toneMapped={false}
             />
           </mesh>
           <mesh position={[0, 0, -0.002]}>
@@ -686,7 +687,7 @@ export const CabinInterior = memo(function CabinInterior({
             }}
           >
             <boxGeometry
-              args={[photo.size[0] + 0.08, photo.size[1] + 0.08, 0.1]}
+              args={[photo.size[0] + 0.026, photo.size[1] + 0.026, 0.028]}
             />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
