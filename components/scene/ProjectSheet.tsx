@@ -25,19 +25,14 @@ export function ProjectVisual({ project, inSheet }: { project: ProjectNote; inSh
 
   return (
     <figure className="project-visual" style={imageSize}>
-      <a href={project.detailImageSrc} target="_blank" rel="noreferrer" aria-label={`View full-size image of ${project.title}`}>
-        <span className="project-visual__image">
-          <Image
-            src={project.detailImageSrc}
-            alt={`${project.title} project image`}
-            width={width}
-            height={height}
-            sizes={inSheet ? "(max-width: 740px) 90vw, 68rem" : "(max-width: 760px) 90vw, 36rem"}
-            loading={inSheet ? "eager" : undefined}
-          />
-        </span>
-        <span className="project-visual__full-size" aria-hidden="true">Full size ↗</span>
-      </a>
+      <Image
+        src={project.detailImageSrc}
+        alt={`${project.title} project image`}
+        width={width}
+        height={height}
+        sizes={inSheet ? "(max-width: 740px) 90vw, 68rem" : "(max-width: 760px) 90vw, 36rem"}
+        loading={inSheet ? "eager" : undefined}
+      />
     </figure>
   );
 }
@@ -89,8 +84,6 @@ export function ProjectSheet({
   const closeRef = useRef<HTMLButtonElement>(null);
   const motionRef = useRef({ ...restingSheet });
   const hasStarted = useRef(false);
-  const [imageWidth, imageHeight] = project.detailImageSize ?? [];
-  const splitVisual = Boolean(imageWidth && imageHeight && imageWidth / imageHeight < 1.8);
   const hasBullets = Boolean(project.bullets?.length);
 
   useLayoutEffect(() => {
@@ -196,7 +189,7 @@ export function ProjectSheet({
             </button>
           </div>
           <div className="project-sheet__body" tabIndex={0} role="region" aria-label="Project sheet">
-            <div className="project-sheet__intro" data-split-visual={splitVisual || undefined}>
+            <div className="project-sheet__intro">
               <header>
                 <h2 id={titleId}>{project.title}</h2>
                 <p className="project-sheet__summary">{project.detail}</p>

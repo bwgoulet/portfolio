@@ -172,17 +172,14 @@ export function ExperienceRoleSheet({
         </header>
         <div className="experience-sheet__body" tabIndex={0} role="region" aria-label="Role details">
           <figure className="experience-sheet__visual">
-            <a href={entry.detailImageSrc} target="_blank" rel="noreferrer" aria-label={`View full-size image for ${entry.company}`}>
-              <Image
-                src={entry.detailImageSrc}
-                alt={`${entry.company} role image`}
-                width={1200}
-                height={700}
-                sizes="(max-width: 720px) 90vw, 54rem"
-                loading="eager"
-              />
-              <span aria-hidden="true">Full size ↗</span>
-            </a>
+            <Image
+              src={entry.detailImageSrc}
+              alt={`${entry.company} role image`}
+              width={1200}
+              height={700}
+              sizes="(max-width: 720px) 90vw, 54rem"
+              loading="eager"
+            />
           </figure>
           <div className="experience-sheet__writing">
             <section>

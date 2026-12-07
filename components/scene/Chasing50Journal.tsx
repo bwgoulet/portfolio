@@ -5,14 +5,14 @@ import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "re
 import { MOTION_TIERS } from "@/config/sceneConfig";
 import { animateValue } from "@/lib/animation";
 import {
+  CHASING50_COVER_CLOTH,
   CHASING50_COVER_COLOR,
-  CHASING50_COVER_INK,
   CHASING50_COVER_RATIO,
+  CHASING50_COVER_SPINE,
+  CHASING50_PAGE_COLOR,
+  CHASING50_PAGE_EDGE_COLOR,
   CHASING50_PHOTO,
   CHASING50_PHOTO_IMAGE,
-  CHASING50_TITLE,
-  CHASING50_TITLE_CENTER,
-  CHASING50_TITLE_SIZE,
   type Chasing50BookOrigin,
 } from "./chasing50Cover";
 import { Chasing50IntroBook } from "./StateDetailCard";
@@ -20,35 +20,42 @@ import { Chasing50IntroBook } from "./StateDetailCard";
 const coverStyle = {
   "--chasing50-cover-ratio": CHASING50_COVER_RATIO,
   "--chasing50-cover-green": CHASING50_COVER_COLOR,
-  "--chasing50-cover-ink": CHASING50_COVER_INK,
-  "--chasing50-title-size": `${CHASING50_TITLE_SIZE * 100}cqi`,
-  "--chasing50-title-center": `${CHASING50_TITLE_CENTER * 100}%`,
+  "--chasing50-spine-color": CHASING50_COVER_SPINE.color,
+  "--chasing50-spine-width": `${CHASING50_COVER_SPINE.width * 100}%`,
+  "--chasing50-spine-seam-color": CHASING50_COVER_SPINE.seamColor,
+  "--chasing50-spine-seam-width": `${CHASING50_COVER_SPINE.seamWidth * 100}%`,
+  "--chasing50-page-color": CHASING50_PAGE_COLOR,
+  "--chasing50-page-edge-color": CHASING50_PAGE_EDGE_COLOR,
+  "--chasing50-cloth-spacing": `${CHASING50_COVER_CLOTH.spacing * 100}cqi`,
+  "--chasing50-cloth-thread-width": `${CHASING50_COVER_CLOTH.threadWidth * 100}cqi`,
+  "--chasing50-cloth-shadow": CHASING50_COVER_CLOTH.shadow,
+  "--chasing50-cloth-highlight": CHASING50_COVER_CLOTH.highlight,
+  "--chasing50-photo-border-width": `${CHASING50_PHOTO.borderWidth * 100}cqi`,
+  "--chasing50-photo-border-color": CHASING50_PHOTO.borderColor,
+  "--chasing50-photo-corner-size": `${CHASING50_PHOTO.cornerSize * 100}%`,
+  "--chasing50-photo-corner-color": CHASING50_PHOTO.cornerColor,
 } as CSSProperties;
 
 function CoverArtwork({ decorative = false }: { decorative?: boolean }) {
   return (
-    <>
-      <span className="chasing50-cover__title">{CHASING50_TITLE}</span>
-      <span
-        className="chasing50-cover__photo"
-        style={{
-          left: `${CHASING50_PHOTO.left * 100}%`,
-          top: `${CHASING50_PHOTO.top * 100}%`,
-          width: `${CHASING50_PHOTO.width * 100}%`,
-          height: `${CHASING50_PHOTO.height * 100}%`,
-        }}
-      >
-        <Image
-          src={CHASING50_PHOTO_IMAGE.src}
-          alt={decorative ? "" : CHASING50_PHOTO_IMAGE.alt}
-          width={CHASING50_PHOTO_IMAGE.width}
-          height={CHASING50_PHOTO_IMAGE.height}
-          unoptimized
-          loading="eager"
-        />
-      </span>
-      <span className="chasing50-cover__corner" aria-hidden="true">↗</span>
-    </>
+    <span
+      className="chasing50-cover__photo"
+      style={{
+        left: `${CHASING50_PHOTO.left * 100}%`,
+        top: `${CHASING50_PHOTO.top * 100}%`,
+        width: `${CHASING50_PHOTO.width * 100}%`,
+        height: `${CHASING50_PHOTO.height * 100}%`,
+      }}
+    >
+      <Image
+        src={CHASING50_PHOTO_IMAGE.src}
+        alt={decorative ? "" : CHASING50_PHOTO_IMAGE.alt}
+        width={CHASING50_PHOTO_IMAGE.width}
+        height={CHASING50_PHOTO_IMAGE.height}
+        unoptimized
+        loading="eager"
+      />
+    </span>
   );
 }
 
