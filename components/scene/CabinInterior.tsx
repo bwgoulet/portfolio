@@ -526,8 +526,9 @@ export const CabinInterior = memo(function CabinInterior({
   function activateController() {
     const holder = controllerRef.current;
     if (!photosInteractive || !holder) return;
-    const pickup = createControllerPickup(holder, controllerShelfPosition, gameCubeControllerScale, gameCubeControllerModel.size.x,
-      gameCubeControllerModel.button, camera, gl.domElement);
+    const pickup = createControllerPickup(
+      holder, controllerShelfPosition, gameCubeControllerScale, gameCubeControllerModel, camera, gl.domElement,
+    );
     if (!pickup) return;
 
     controllerHoverTween.current?.kill();

@@ -54,9 +54,9 @@ function addInstructionDecal(holder: Group, shell: Mesh) {
   };
 }
 
-export function applyHeldControllerAppearance(holder: Group) {
+export function applyHeldControllerAppearance(holder: Group, model: Group) {
   const parts: { mesh: Mesh; original: MeshStandardMaterial; held: MeshStandardMaterial }[] = [];
-  holder.traverse((child) => {
+  model.traverse((child) => {
     if (!(child instanceof Mesh) || !(child.material instanceof MeshStandardMaterial)) return;
 
     const original = child.material;

@@ -1,21 +1,25 @@
 import { Euler, Quaternion, Vector3, type Camera, type Group, type Mesh, type Vector3Tuple } from "three";
 import { animateValue } from "@/lib/animation";
 import { applyHeldControllerAppearance } from "./galleryControllerAppearance";
+import { addControllerMoldings } from "./galleryControllerMoldings";
 import type { GalleryControllerPickup } from "./galleryPresentation";
 
 const HELD_DISTANCE = 0.78;
 const FACE_CAMERA = new Quaternion().setFromEuler(new Euler(Math.PI / 2, 0, 0));
 
 export function createControllerPickup(
-  holder: Group, homePosition: Vector3Tuple, homeScale: number, modelWidth: number, button: Mesh | undefined,
+  holder: Group, homePosition: Vector3Tuple, homeScale: number,
+  model: { scene: Group; size: Vector3; button: Mesh | undefined },
   camera: Camera, canvas: HTMLCanvasElement,
 ): GalleryControllerPickup | null {
   const mount = holder.parent;
+  const { scene, size: { x: modelWidth }, button } = model;
   if (!mount || modelWidth <= 0) return null;
 
   const home = { position: new Vector3(...homePosition), rotation: holder.quaternion.clone(), scale: homeScale };
   const buttonHome = button?.position.clone();
   let restoreAppearance: (() => void) | undefined;
+  let removeMoldings: (() => void) | undefined;
 
   function heldPose() {
     if (!mount) return home;
@@ -39,6 +43,8 @@ export function createControllerPickup(
   function restore() {
     restoreAppearance?.();
     restoreAppearance = undefined;
+    removeMoldings?.();
+    removeMoldings = undefined;
     holder.position.copy(home.position);
     holder.quaternion.copy(home.rotation);
     holder.scale.setScalar(home.scale);
@@ -47,6 +53,7 @@ export function createControllerPickup(
 
   return {
     move(held, reducedMotion, onComplete) {
+      if (held) removeMoldings ??= addControllerMoldings(holder, scene);
       const start = { position: holder.position.clone(), rotation: holder.quaternion.clone(), scale: holder.scale.x };
       const target = held ? heldPose() : home;
       const motion = { progress: 0 };
@@ -59,7 +66,7 @@ export function createControllerPickup(
       const finish = () => {
         if (held) {
           resize();
-          restoreAppearance ??= applyHeldControllerAppearance(holder);
+          restoreAppearance ??= applyHeldControllerAppearance(holder, scene);
         } else {
           restore();
         }
