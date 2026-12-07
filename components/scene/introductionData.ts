@@ -1,5 +1,7 @@
 export const INTRODUCTION_PARAGRAPHS = [
-  "Hi, I’m Ben Goulet, a full-stack software engineer based in the Triangle. I enjoy working on small teams and startups to deliver innovative products. I graduated from UNC–Chapel Hill in May 2025 and have about five years of experience across full-stack web development, DevOps, internal tooling, and game development. I’ve also taken on some nontechnical work along the way. I’m currently looking for software engineering roles across the country - if you think I’d be a good fit for your project or team, I’d love to hear from you! Explore the island to see my projects, learn about my work, and get to know me a little better."
+  "Hi, I'm Ben Goulet, a full-stack software engineer based in the Triangle with a strong focus in small team and startup environments. I have ~5 years of total experience and graduated from UNC Chapel Hill in May 2025. My work ranges from full-stack web development, DevOps and internal tooling, game dev, and various non-technical work.",
+  "Currently, I'm focused on pursuing strong engineering opportunities in the Triangle or remote while finding my next opportunity. If you think I'd be a good fit for your project or team, feel free to reach out!",
+  "Explore the island to view projects, experience, and more about me.",
 ] as const;
 
 const email = "bengoulet02@gmail.com";
