@@ -5,7 +5,7 @@ import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import { useGLTF, useTexture } from "@react-three/drei";
 import { useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
-import { PALETTE, SCENE_ANCHORS, SCENE_QUALITY_PRESETS, type SceneQualityTier } from "@/config/sceneConfig";
+import { SCENE_ANCHORS, SCENE_QUALITY_PRESETS, type SceneQualityTier } from "@/config/sceneConfig";
 import { VISUAL_TOKENS } from "@/config/visualTokens";
 import { animateValue } from "@/lib/animation";
 
@@ -29,6 +29,7 @@ import {
   type GalleryMediaOrigin,
 } from "./galleryPresentation";
 import { createControllerPickup } from "./galleryController";
+import { GalleryShelves } from "./GalleryShelves";
 import { projectLandmarkPlane } from "./landmarkProjection";
 import { SceneObjectButton } from "./SceneObjectButton";
 
@@ -51,7 +52,6 @@ const setInteractiveCursor = (isPointer: boolean) => {
   document.body.style.cursor = isPointer ? "pointer" : "auto";
 };
 
-const PHOTO_COLORS = VISUAL_TOKENS.scene.cabinInterior.photoPalette;
 const DISPLAY_GRID_TEXTURE_SOURCES = CABIN_DISPLAY_GRIDS.map(({ textureSrc }) => textureSrc);
 const FLOOR_TOP = 0.13;
 const DESK_X = -0.57;
@@ -458,7 +458,7 @@ export const CabinInterior = memo(function CabinInterior({
   }
 
   function activatePhoto(photo: GalleryPhoto) {
-    activateMedia(photo.id, photo.size[0] + 0.016, photo.size[1] + 0.016, photo);
+    activateMedia(photo.id, ...photo.size, photo);
   }
 
   function activateController() {
@@ -787,30 +787,9 @@ export const CabinInterior = memo(function CabinInterior({
         />
       </group>
 
-      <group position={[0.795, 0.92, -0.43]} rotation={[0, -Math.PI / 2, 0]}>
-        <mesh position={[0, 0, 0]} receiveShadow>
-          <boxGeometry args={[0.634, 0.045, 0.11]} />
-          <meshStandardMaterial color={cabinInterior.shelfWood} flatShading />
-        </mesh>
-        <mesh position={[0, -0.32, 0]} receiveShadow>
-          <boxGeometry args={[0.634, 0.045, 0.11]} />
-          <meshStandardMaterial color={cabinInterior.shelfWood} flatShading />
-        </mesh>
-        <ShelfBook position={[-0.15, 0.1025, 0]} size={[0.08, 0.16, 0.08]} color={cabinInterior.decorBookA} />
-        <ShelfBook position={[-0.06, 0.0925, 0]} size={[0.07, 0.14, 0.08]} color={cabinInterior.decorBookB} />
-        <mesh position={[0.12, 0.1025, 0]}>
-          <cylinderGeometry args={[0.04, 0.05, 0.16, 10]} />
-          <meshStandardMaterial color={cabinInterior.decorVase} flatShading />
-        </mesh>
-        <mesh position={[0.12, 0.1925, 0.03]}>
-          <sphereGeometry args={[0.05, 8, 8]} />
-          <meshStandardMaterial color={"#628e5e"} flatShading />
-        </mesh>
-        <ShelfBook position={[-0.08, -0.1975, 0]} size={[0.1, 0.2, 0.08]} color={cabinInterior.decorBookB} />
-        <ShelfBook position={[0.04, -0.2175, 0]} size={[0.09, 0.24, 0.08]} color={cabinInterior.decorBookA} />
-      </group>
+      <GalleryShelves />
 
-      {GALLERY_PHOTOS.map((photo, index) => (
+      {GALLERY_PHOTOS.map((photo) => (
         <group
           key={photo.id}
           position={photo.position}
@@ -820,17 +799,13 @@ export const CabinInterior = memo(function CabinInterior({
           }}
         >
           <group>
-            <mesh>
+            <mesh ref={(mesh) => { surfaceRefs.current[photo.id] = mesh; }}>
               <planeGeometry args={photo.size} />
-              <meshBasicMaterial color={PHOTO_COLORS[index % PHOTO_COLORS.length]} />
+              <meshBasicMaterial color={cabinInterior.photoPaper} />
             </mesh>
             <mesh name={`gallery-photo-${photo.id}`} position={[0, 0, 0.001]}>
               <planeGeometry args={[photo.size[0] - 2 * GALLERY_PRINT_INSET, photo.size[1] - 2 * GALLERY_PRINT_INSET]} />
               <meshBasicMaterial color="#e0d7ca" map={galleryTextureBySrc[photo.textureSrc]} toneMapped={false} />
-            </mesh>
-            <mesh ref={(mesh) => { surfaceRefs.current[photo.id] = mesh; }} position={[0, 0, -0.002]}>
-              <planeGeometry args={[photo.size[0] + 0.016, photo.size[1] + 0.016]} />
-              <meshStandardMaterial color={PALETTE.cabinWall} flatShading />
             </mesh>
           </group>
           <mesh

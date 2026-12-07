@@ -34,7 +34,7 @@ function wallPrintSize(width: number, height: number): GalleryPhoto["size"] {
 export const GALLERY_PHOTOS: GalleryPhoto[] = [
   {
     id: "photo-01",
-    position: [-0.5, 1.556, -0.759],
+    position: [-0.465, 1.515, -0.759],
     size: wallPrintSize(256, 170),
     rotation: -0.08,
     pinOffsetX: -0.02,
@@ -45,7 +45,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-02",
-    position: [0.31, 0.89, -0.759],
+    position: [0.343, 1.529, -0.759],
     size: wallPrintSize(192, 256),
     rotation: -0.035,
     pinOffsetX: 0.018,
@@ -56,7 +56,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-03",
-    position: [-0.223, 1.643, -0.759],
+    position: [0.075, 1.505, -0.759],
     size: wallPrintSize(256, 144),
     rotation: 0.035,
     pinOffsetX: -0.015,
@@ -67,7 +67,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-04",
-    position: [-0.075, 0.862, -0.759],
+    position: [-0.371, 1.037, -0.759],
     size: wallPrintSize(192, 256),
     rotation: 0.055,
     pinOffsetX: 0.016,
@@ -78,7 +78,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-05",
-    position: [0.23, 1.626, -0.759],
+    position: [0.21, 1.256, -0.759],
     size: wallPrintSize(256, 144),
     rotation: -0.045,
     pinOffsetX: -0.018,
@@ -89,7 +89,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-06",
-    position: [0.49, 1.545, -0.759],
+    position: [-0.2, 1.536, -0.759],
     size: wallPrintSize(192, 256),
     rotation: 0.05,
     pinOffsetX: 0.02,
@@ -100,7 +100,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-07",
-    position: [-0.5, 1.046, -0.759],
+    position: [-0.255, 1.278, -0.759],
     size: wallPrintSize(256, 170),
     rotation: -0.045,
     pinOffsetX: 0.014,
@@ -111,7 +111,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-08",
-    position: [-0.275, 1.067, -0.759],
+    position: [-0.027, 1.293, -0.759],
     size: wallPrintSize(192, 256),
     rotation: 0.025,
     pinOffsetX: -0.016,
@@ -122,7 +122,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-09",
-    position: [0.111, 0.997, -0.759],
+    position: [0.151, 1.026, -0.759],
     size: wallPrintSize(192, 256),
     rotation: -0.065,
     pinOffsetX: 0.016,
@@ -133,7 +133,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-10",
-    position: [-0.025, 1.354, -0.759],
+    position: [-0.111, 1.057, -0.759],
     size: wallPrintSize(256, 192),
     rotation: -0.01,
     pinOffsetX: -0.014,
@@ -144,7 +144,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
   },
   {
     id: "photo-11",
-    position: [0.482, 1.114, -0.759],
+    position: [0.423, 1.052, -0.759],
     size: wallPrintSize(256, 179),
     rotation: 0.055,
     pinOffsetX: 0.015,
