@@ -29,6 +29,8 @@ import {
   type GalleryMediaOrigin,
 } from "./galleryPresentation";
 import { createControllerPickup } from "./galleryController";
+import { CabinPokerCase } from "./CabinPokerCase";
+import type { GalleryPokerPickup } from "./galleryPoker";
 import { GalleryShelves } from "./GalleryShelves";
 import { projectLandmarkPlane } from "./landmarkProjection";
 import { SceneObjectButton } from "./SceneObjectButton";
@@ -127,6 +129,7 @@ type CabinInteriorProps = {
   photosInteractive: boolean;
   onPhotoSelect: (photoId: string, origin: GalleryMediaOrigin | null, control: HTMLButtonElement | null) => void;
   onControllerSelect: (pickup: GalleryControllerPickup, control: HTMLButtonElement | null) => void;
+  onPokerCaseSelect: (pickup: GalleryPokerPickup, control: HTMLButtonElement | null) => void;
   reducedMotion: boolean;
   qualityTier: SceneQualityTier;
 };
@@ -153,6 +156,7 @@ export const CabinInterior = memo(function CabinInterior({
   photosInteractive,
   onPhotoSelect,
   onControllerSelect,
+  onPokerCaseSelect,
   reducedMotion,
   qualityTier,
 }: CabinInteriorProps) {
@@ -624,6 +628,13 @@ export const CabinInterior = memo(function CabinInterior({
           onRegister={registerGalleryControl}
         />
       </group>
+
+      {/* The front corner keeps the open lid below the CRT's tape slot. */}
+      <CabinPokerCase
+        position={[-0.434, deskTop, 0.05]}
+        interactive={photosInteractive}
+        onSelect={onPokerCaseSelect}
+      />
 
       <group position={[-0.85, 1.085, CRT_Z]} rotation={[0, Math.PI / 2, 0]}>
         <mesh position={[0, 0, DESK_SHELF_DEPTH / 2]} receiveShadow>

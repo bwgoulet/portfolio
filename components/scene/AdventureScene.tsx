@@ -32,6 +32,8 @@ import { CABIN_INTERIOR_ARTWORKS, CONTROLLER_VIDEO, GALLERY_PHOTOS } from "./cab
 import type { GalleryControllerPickup, GalleryMediaOrigin } from "./galleryPresentation";
 import { GalleryViewer } from "./GalleryViewer";
 import { HeldController } from "./HeldController";
+import { HeldPokerCase } from "./HeldPokerCase";
+import type { GalleryPokerPickup } from "./galleryPoker";
 import { PROJECT_NOTES, PROJECT_NOTE_RECORD } from "./projectNotes";
 import { ProjectSheet } from "./ProjectSheet";
 import { EXPERIENCE_ENTRIES, EXPERIENCE_RECORD } from "./experienceData";
@@ -398,6 +400,7 @@ export function AdventureScene() {
     pickup: GalleryControllerPickup;
     closing: boolean;
   } | null>(null);
+  const [pokerPickup, setPokerPickup] = useState<GalleryPokerPickup | null>(null);
   const [selectedStateId, setSelectedStateId] = useState<string | null>(null);
   const [introductionDialog, setIntroductionDialog] = useState<
     { kind: "introduction"; origin: IntroductionOrigin | null } | { kind: "resume" } | null
@@ -507,6 +510,7 @@ export function AdventureScene() {
     experienceSelection !== null ||
     gallerySelection !== null ||
     controllerSelection !== null ||
+    pokerPickup !== null ||
     selectedStateId !== null ||
     introductionDialog !== null ||
     chasing50Journal !== null;
@@ -671,6 +675,15 @@ export function AdventureScene() {
 
   const playControllerVideo = useCallback(() => {
     setGallerySelection((current) => current ?? { id: CONTROLLER_VIDEO.id, origin: null, closing: false });
+  }, []);
+
+  const openPokerCase = useCallback((pickup: GalleryPokerPickup, control: HTMLButtonElement | null) => {
+    lastTriggerRef.current = control;
+    setPokerPickup((current) => current ?? pickup);
+  }, []);
+
+  const dismissPokerCase = useCallback(() => {
+    setPokerPickup(null);
   }, []);
 
   const resumeOverlay = useOverlayDismiss(closeIntroductionDialog, modalRef);
@@ -909,6 +922,7 @@ export function AdventureScene() {
       setExperienceSelection(null);
       setGallerySelection(null);
       setControllerSelection(null);
+      setPokerPickup(null);
       setIntroductionDialog(null);
       setChasing50Journal(null);
 
@@ -1008,6 +1022,7 @@ export function AdventureScene() {
     setExperienceSelection(null);
     setGallerySelection(null);
     setControllerSelection(null);
+    setPokerPickup(null);
     setIntroductionDialog(null);
     setChasing50Journal(null);
   }, []);
@@ -1035,6 +1050,7 @@ export function AdventureScene() {
       setFocusTarget("cabinInterior");
       setGallerySelection(null);
       setControllerSelection(null);
+      setPokerPickup(null);
       return;
     }
 
@@ -1402,10 +1418,11 @@ export function AdventureScene() {
                     visible={isCabinInteriorRevealed}
                     reducedMotion={reducedMotion}
                     photosInteractive={
-                      interactionState === "cabinCloseup" && !isFreeModeEnabled && !gallerySelection && !controllerSelection
+                      interactionState === "cabinCloseup" && !isFreeModeEnabled && !gallerySelection && !controllerSelection && !pokerPickup
                     }
                     onPhotoSelect={openGalleryDetail}
                     onControllerSelect={openController}
+                    onPokerCaseSelect={openPokerCase}
                   />
                 </Suspense>
               )}
@@ -1601,6 +1618,10 @@ export function AdventureScene() {
           onClose={closeController}
           onDismiss={dismissController}
         />
+      )}
+
+      {interactionState === "cabinCloseup" && pokerPickup && (
+        <HeldPokerCase pickup={pokerPickup} reducedMotion={reducedMotion} onDismiss={dismissPokerCase} />
       )}
 
       {interactionState === "cabinCloseup" && gallerySelection && selectedGalleryPhoto && (

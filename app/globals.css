@@ -1506,7 +1506,8 @@ main {
   content: "";
 }
 
-.gallery-controller-overlay {
+.gallery-controller-overlay,
+.gallery-poker-overlay {
   position: fixed;
   z-index: 79;
   background: radial-gradient(ellipse at center, transparent 18%, #13151641 58%, #090b0ddb 100%);
@@ -1549,6 +1550,37 @@ main {
 }
 
 .gallery-controller-a:active span { transform: scale(0.86); }
+
+.gallery-poker-panel {
+  position: absolute;
+  inset: 0;
+  outline: none;
+  pointer-events: none;
+}
+
+.gallery-poker-case-hit,
+.gallery-dealer-button {
+  position: fixed;
+  pointer-events: auto;
+}
+
+.gallery-dealer-button {
+  min-width: 44px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+
+.gallery-dealer-button:hover,
+.gallery-dealer-button:focus-visible {
+  outline: 2px solid #fff6df;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #272321, 0 0 0 6px #272321;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .gallery-controller-a:active span { transform: none; }
