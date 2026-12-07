@@ -125,6 +125,20 @@ main {
   transition: width 180ms ease-out;
 }
 
+.scene-loading-progress--indeterminate span {
+  width: 35%;
+  animation: scene-loading-slide 1.15s ease-in-out infinite alternate;
+}
+
+@keyframes scene-loading-slide {
+  from { transform: translateX(-35%); }
+  to { transform: translateX(220%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-loading-progress--indeterminate span { animation: none; }
+}
+
 .scene-loading-status {
   margin-top: 0.7rem !important;
   color: rgba(225, 235, 242, 0.78) !important;

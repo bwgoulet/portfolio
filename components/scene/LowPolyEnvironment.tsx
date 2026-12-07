@@ -469,12 +469,12 @@ const CLOUD_LAYOUT = [
   { position: [36.2, 11.48, -32], scale: [0.96, 0.35, 0.67], phase: 5.8, drift: 0.88 },
 ] satisfies { position: [number, number, number]; scale: [number, number, number]; phase: number; drift: number }[];
 
-function Clouds({ reducedMotion }: { reducedMotion: boolean }) {
+function Clouds({ active, reducedMotion }: { active: boolean; reducedMotion: boolean }) {
   const cloudGroupRef = useRef<Group>(null);
 
   useFrame(({ clock }) => {
     const group = cloudGroupRef.current;
-    if (!group || reducedMotion) return;
+    if (!group || !active || reducedMotion) return;
     const elapsed = clock.getElapsedTime() * 0.06;
     group.children.forEach((cloud, index) => {
       const { position: [x, y, z], phase, drift } = CLOUD_LAYOUT[index];
@@ -612,6 +612,7 @@ function IslandShorelineRim({ geometryDetail, texture }: { geometryDetail: numbe
 }
 
 type LowPolyEnvironmentProps = {
+  active: boolean;
   mapVisible: boolean;
   mapInteractiveEnabled: boolean;
   mapRef: RefObject<HTMLElement | null>;
@@ -633,6 +634,7 @@ type LowPolyEnvironmentProps = {
 };
 
 export function LowPolyEnvironment({
+  active,
   mapVisible,
   mapInteractiveEnabled,
   mapRef,
@@ -688,7 +690,7 @@ export function LowPolyEnvironment({
 
   return (
     <group>
-      <LakeSurface reducedMotion={reducedMotion} />
+      <LakeSurface active={active} reducedMotion={reducedMotion} />
 
       <mesh
         position={[0, 0, 3.2]}
@@ -742,16 +744,15 @@ export function LowPolyEnvironment({
           patchesRef={experiencePatchesRef}
         />
       </group>
-      {quality.decorativeEffects && <Clouds reducedMotion={reducedMotion} />}
+      {quality.decorativeEffects && <Clouds active={active} reducedMotion={reducedMotion} />}
       <MountainBackdrop />
-      {mapVisible && (
-        <UnitedStatesMap
-          mapRef={mapRef}
-          interactive={mapInteractiveEnabled}
-          onStateSelect={onStateSelect}
-          onMapPointerMove={() => setInteractiveCursor(false)}
-        />
-      )}
+      <UnitedStatesMap
+        visible={mapVisible}
+        mapRef={mapRef}
+        interactive={mapInteractiveEnabled}
+        onStateSelect={onStateSelect}
+        onMapPointerMove={() => setInteractiveCursor(false)}
+      />
     </group>
   );
 }

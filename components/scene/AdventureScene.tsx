@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import {
   Component,
   Suspense,
+  startTransition,
   useCallback,
   useEffect,
   useId,
@@ -24,6 +25,7 @@ import { PerspectiveCamera, Vector3 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { Billboard, type BillboardNoteOrigin, type BillboardNotesHandle } from "./Billboard";
 import { Cabin } from "./Cabin";
+import { scheduleCabinWork } from "./cabinPreparation";
 import { CameraRig } from "./CameraRig";
 import { LightingAtmosphere } from "./LightingAtmosphere";
 import { LowPolyEnvironment } from "./LowPolyEnvironment";
@@ -58,9 +60,12 @@ import type { IntroductionHandle, IntroductionOrigin } from "./introductionPrese
 import type { LuggageTagPickup } from "./luggageTagPickup";
 import { SceneLoadingOverlay, type SceneBundle } from "./SceneLoadingOverlay";
 
-const loadCabinInterior = () => import("./CabinInterior");
 const CabinInterior = dynamic(
-  () => loadCabinInterior().then((module) => module.CabinInterior),
+  async () => {
+    const cabinModule = await import("./CabinInterior");
+    cabinModule.preloadCabinInteriorAssets();
+    return cabinModule.CabinInterior;
+  },
   { ssr: false },
 );
 
@@ -359,6 +364,8 @@ export function AdventureScene() {
   const projectsTriggerRef = useRef<HTMLButtonElement>(null);
   const projectControlsRef = useRef<Record<string, HTMLButtonElement | null>>({});
   const cabinRef = useRef<Group>(null);
+  const islandRef = useRef<Group>(null);
+  const lightsRef = useRef<Group>(null);
   const tabletsRef = useRef<Group>(null);
   const experiencePatchesRef = useRef<ExperiencePatchesHandle>(null);
   const experienceTriggerRef = useRef<HTMLButtonElement>(null);
@@ -442,28 +449,13 @@ export function AdventureScene() {
   const cabinFadeTimerRef = useRef<number | null>(null);
   const cabinExitTimerRef = useRef<number | null>(null);
   const cabinRevealFrameRef = useRef<number | null>(null);
-  const cabinProgressBaselineRef = useRef({ loaded: 0, total: 0 });
-  const [isCabinBundleReady, setIsCabinBundleReady] = useState(false);
-  const {
-    active: isSceneLoaderActive,
-    loaded: sceneAssetsLoaded,
-    total: sceneAssetsTotal,
-    progress: sceneAssetProgress,
-    errors: sceneAssetErrors,
-  } = useProgress();
+  const [shouldPrepareCabin, setShouldPrepareCabin] = useState(false);
+  const [cabinPreparation, setCabinPreparation] = useState<"preparing" | "ready" | "failed">("preparing");
+  const [isCabinEntryPending, setIsCabinEntryPending] = useState(false);
+  const [isInitialSceneReady, setIsInitialSceneReady] = useState(false);
+  const overviewProgress = useProgress((state) => isInitialSceneReady ? null : state);
   const isCabinInteriorTarget =
     focusTarget === "cabinInterior" || focusTarget === "cabinDartboard";
-  const isCabinInteriorLoading =
-    isCabinInteriorTarget &&
-    !isCabinInteriorRevealed &&
-    (isCabinFadePending ||
-      !isCabinCameraTransitionComplete ||
-      !isCabinBundleReady ||
-      isSceneLoaderActive);
-  const shouldShowCabinLoadingSpinner =
-    isCabinInteriorLoading && cabinTransitionFadeState === "black";
-
-  const [isInitialSceneReady, setIsInitialSceneReady] = useState(false);
   const [failedBundle, setFailedBundle] = useState<SceneBundle | null>(null);
   const [timedOutBundle, setTimedOutBundle] = useState<SceneBundle | null>(null);
   const canvasVisibilityStyle: CSSProperties | undefined = isInitialSceneReady
@@ -472,28 +464,15 @@ export function AdventureScene() {
   const shouldShowInitialLoadingOverlay = !isInitialSceneReady;
   const activeLoadingBundle: SceneBundle | null = shouldShowInitialLoadingOverlay
     ? "overview"
-    : shouldShowCabinLoadingSpinner
+    : isCabinEntryPending || (isCabinInteriorTarget && cabinPreparation === "failed")
     ? "cabin"
     : null;
-  const cabinAssetsLoaded = Math.max(
-    0,
-    sceneAssetsLoaded - cabinProgressBaselineRef.current.loaded
-  );
-  const cabinAssetsTotal = Math.max(
-    0,
-    sceneAssetsTotal - cabinProgressBaselineRef.current.total
-  );
-  const loadingPercent = Math.round(
-    activeLoadingBundle === "overview"
-      ? isInitialSceneReady
-        ? 100
-        : sceneAssetProgress
-      : isCabinBundleReady
-      ? 100
-      : cabinAssetsTotal > 0
-      ? (cabinAssetsLoaded / cabinAssetsTotal) * 100
-      : 0
-  );
+
+  const markCabinPrepared = useCallback(() => setCabinPreparation("ready"), []);
+  const markCabinPreparationFailed = useCallback((error: unknown) => {
+    console.error("Unable to prepare the Gallery cabin", error);
+    setCabinPreparation("failed");
+  }, []);
 
   const scheduleCabinFadeReset = useCallback((durationMs: number) => {
     if (cabinFadeTimerRef.current !== null) {
@@ -515,18 +494,19 @@ export function AdventureScene() {
     selectedStateId !== null ||
     introductionDialog !== null ||
     chasing50Journal !== null;
-  const isOverviewState =
+  const isOverviewState = !isCabinEntryPending && (
     interactionState === "idleOverview" ||
     interactionState === "hoverBillboard" ||
     interactionState === "hoverCabin" ||
     interactionState === "hoverTablets" ||
     interactionState === "hoverIntroduction" ||
-    interactionState === "hoverChasing50";
+    interactionState === "hoverChasing50");
   const canApproachLandmark = isOverviewState && !isFreeModeEnabled && !isDetailDialogOpen;
   const showIntroductionControls = interactionState === "introductionCloseup" && !isFreeModeEnabled;
   const canUseIntroductionActions = showIntroductionControls && !isDetailDialogOpen;
   const canToggleFreeMode =
     !isDetailDialogOpen &&
+    !isCabinEntryPending &&
     !isTransitioning &&
     !isCabinExitTransitionPending &&
     (focusTarget === "overview" || focusTarget === "cabinInterior");
@@ -566,10 +546,17 @@ export function AdventureScene() {
   }, [activeLoadingBundle, failedBundle, timedOutBundle]);
 
   useEffect(() => {
-    if (sceneAssetErrors.length >= 3) {
-      setFailedBundle((current) => current ?? activeLoadingBundle ?? "overview");
+    if (overviewProgress && overviewProgress.errors.length >= 3) {
+      setFailedBundle((current) => current ?? "overview");
     }
-  }, [activeLoadingBundle, sceneAssetErrors]);
+  }, [overviewProgress]);
+
+  useEffect(() => {
+    if (!isInitialSceneReady || shouldPrepareCabin) return;
+    return scheduleCabinWork(() => {
+      startTransition(() => setShouldPrepareCabin(true));
+    });
+  }, [isInitialSceneReady, shouldPrepareCabin]);
 
   // The controls mount in the scene's HTML portals once the camera arrives.
   const registerProjectControl = useCallback((id: string, control: HTMLButtonElement | null) => {
@@ -880,17 +867,8 @@ export function AdventureScene() {
     lastTriggerRef.current = null;
   }, [isDetailDialogOpen]);
 
-  const preloadCabin = useCallback(() => {
-    void loadCabinInterior()
-      .then((module) => module.preloadCabinInteriorAssets())
-      .catch(() => {
-        // The scene error boundary reports failures if the cabin is opened.
-      });
-  }, []);
-
   const updateHover = useCallback(
     (target: InteractiveTarget, hovered: boolean) => {
-      if (target === "cabin" && hovered) preloadCabin();
       setInteractionState((currentState) => {
         const isCurrentOverviewState =
           currentState === "idleOverview" ||
@@ -914,13 +892,11 @@ export function AdventureScene() {
                 : "hoverChasing50";
       });
     },
-    [preloadCabin],
+    [],
   );
 
-  const handleFocusClick = useCallback(
+  const beginFocusTransition = useCallback(
     (target: InteractiveTarget) => {
-      if (!isOverviewState || isTransitioning) return;
-
       document.body.style.cursor = "auto";
       setIsFreeModeEnabled(false);
       setInteractionState("transitioning");
@@ -937,12 +913,6 @@ export function AdventureScene() {
       setChasing50Journal(null);
 
       if (target === "cabin") {
-        cabinProgressBaselineRef.current = {
-          loaded: sceneAssetsLoaded,
-          total: sceneAssetsTotal,
-        };
-        setIsCabinBundleReady(false);
-        setFailedBundle(null);
         setTimedOutBundle(null);
         if (reducedMotion) {
           setCabinTransitionFadeState("idle");
@@ -957,14 +927,25 @@ export function AdventureScene() {
         setIsCabinFadePending(false);
       }
     },
-    [
-      isOverviewState,
-      isTransitioning,
-      reducedMotion,
-      sceneAssetsLoaded,
-      sceneAssetsTotal,
-    ]
+    [reducedMotion]
   );
+
+  const handleFocusClick = useCallback((target: InteractiveTarget) => {
+    if (!isOverviewState || isTransitioning) return;
+    if (target === "cabin" && cabinPreparation !== "ready") {
+      document.body.style.cursor = "auto";
+      setIsCabinEntryPending(true);
+      setShouldPrepareCabin(true);
+      return;
+    }
+    beginFocusTransition(target);
+  }, [beginFocusTransition, cabinPreparation, isOverviewState, isTransitioning]);
+
+  useEffect(() => {
+    if (!isCabinEntryPending || cabinPreparation !== "ready") return;
+    setIsCabinEntryPending(false);
+    beginFocusTransition("cabin");
+  }, [beginFocusTransition, cabinPreparation, isCabinEntryPending]);
 
   const showChasing50BookControl = interactionState === "chasing50Closeup" && !isFreeModeEnabled;
   const canUseChasing50Sign = canApproachLandmark || (showChasing50BookControl && !isDetailDialogOpen);
@@ -1138,7 +1119,7 @@ export function AdventureScene() {
 
   useEffect(() => {
     if (!isCabinInteriorTarget || isCabinInteriorRevealed) return;
-    if (!isCabinCameraTransitionComplete || !isCabinBundleReady) return;
+    if (!isCabinCameraTransitionComplete || cabinPreparation !== "ready") return;
 
     // Keep the blackout fully opaque while swapping the exterior cabin for the
     // interior. Waiting two frames gives React Three Fiber a complete render of
@@ -1161,7 +1142,7 @@ export function AdventureScene() {
     isCabinCameraTransitionComplete,
     isCabinInteriorRevealed,
     isCabinInteriorTarget,
-    isCabinBundleReady,
+    cabinPreparation,
     reducedMotion,
     scheduleCabinFadeReset,
   ]);
@@ -1192,12 +1173,12 @@ export function AdventureScene() {
           <SceneLoadingOverlay
             bundle={activeLoadingBundle}
             solid={shouldShowInitialLoadingOverlay}
-            failure={timedOutBundle ? "timeout" : undefined}
-            progress={{
-              percent: loadingPercent,
-              loaded: activeLoadingBundle === "cabin" ? cabinAssetsLoaded : sceneAssetsLoaded,
-              total: activeLoadingBundle === "cabin" ? cabinAssetsTotal : sceneAssetsTotal,
-            }}
+            failure={activeLoadingBundle === "cabin" && cabinPreparation === "failed" ? "failed" : timedOutBundle ? "timeout" : undefined}
+            progress={overviewProgress ? {
+              percent: Math.round(overviewProgress.progress),
+              loaded: overviewProgress.loaded,
+              total: overviewProgress.total,
+            } : undefined}
           />
         )}
         <div
@@ -1307,6 +1288,8 @@ export function AdventureScene() {
               )}
               <LightingAtmosphere
                 qualityTier={qualityTier}
+                lightsRef={lightsRef}
+                exteriorVisible={!isCabinInteriorRevealed}
                 backgroundColor={
                   (focusTarget === "cabinInterior" ||
                     focusTarget === "cabinDartboard") &&
@@ -1315,7 +1298,9 @@ export function AdventureScene() {
                     : undefined
                 }
               />
+              <group ref={islandRef} visible={!isCabinInteriorRevealed}>
               <LowPolyEnvironment
+                active={!isCabinInteriorRevealed}
                 mapVisible={!isCabinInteriorTarget}
                 mapInteractiveEnabled={showChasing50BookControl && !chasing50Journal}
                 mapRef={chasing50MapRef}
@@ -1402,8 +1387,8 @@ export function AdventureScene() {
                 hideThumbnails={cabinTransitionFadeState !== "idle"}
                 reducedMotion={reducedMotion}
               />
-              {!isCabinInteriorRevealed && (
                 <Cabin
+                  visible={!isCabinInteriorRevealed}
                   cabinRef={cabinRef}
                   interactiveEnabled={isOverviewState && !isFreeModeEnabled}
                   hovered={interactionState === "hoverCabin"}
@@ -1411,27 +1396,29 @@ export function AdventureScene() {
                   onHoverChange={(hovered) => updateHover("cabin", hovered)}
                   onClick={() => handleFocusClick("cabin")}
                 />
-              )}
+              </group>
               </Suspense>
-              {(focusTarget === "cabinInterior" ||
-                focusTarget === "cabinDartboard") && (
-                <Suspense fallback={null}>
-                  <SceneReadyReporter
-                    onReady={() => setIsCabinBundleReady(true)}
-                  />
-                  <CabinInterior
-                    qualityTier={qualityTier}
-                    visible={isCabinInteriorRevealed}
-                    reducedMotion={reducedMotion}
-                    photosInteractive={
-                      interactionState === "cabinCloseup" && !isFreeModeEnabled && !gallerySelection && !controllerSelection && !pokerPickup
-                    }
-                    onPhotoSelect={openGalleryDetail}
-                    onVhsSelect={openVhs}
-                    onControllerSelect={openController}
-                    onPokerCaseSelect={openPokerCase}
-                  />
-                </Suspense>
+              {shouldPrepareCabin && (
+                <SceneErrorBoundary onError={markCabinPreparationFailed}>
+                  <Suspense fallback={null}>
+                    <CabinInterior
+                      islandRef={islandRef}
+                      lightsRef={lightsRef}
+                      onPrepared={markCabinPrepared}
+                      onPreparationError={markCabinPreparationFailed}
+                      qualityTier={qualityTier}
+                      visible={isCabinInteriorRevealed}
+                      reducedMotion={reducedMotion}
+                      photosInteractive={
+                        interactionState === "cabinCloseup" && !isFreeModeEnabled && !gallerySelection && !controllerSelection && !pokerPickup
+                      }
+                      onPhotoSelect={openGalleryDetail}
+                      onVhsSelect={openVhs}
+                      onControllerSelect={openController}
+                      onPokerCaseSelect={openPokerCase}
+                    />
+                  </Suspense>
+                </SceneErrorBoundary>
               )}
             </SceneErrorBoundary>
           </Canvas>

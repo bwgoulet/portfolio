@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useEffect, useRef } from 'react';
+import { memo, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { Group } from 'three';
@@ -13,6 +13,7 @@ const setInteractiveCursor = (isPointer: boolean) => {
 };
 
 type CabinProps = {
+  visible: boolean;
   interactiveEnabled: boolean;
   hovered: boolean;
   isDoorOpen: boolean;
@@ -24,6 +25,7 @@ type CabinProps = {
 };
 
 export const Cabin = memo(function Cabin({
+  visible,
   interactiveEnabled,
   hovered,
   isDoorOpen,
@@ -38,8 +40,9 @@ export const Cabin = memo(function Cabin({
   const hasNotifiedDoorCompleteRef = useRef(false);
   const DOOR_OPEN_ANGLE = -Math.PI * 0.52;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isDoorOpen) {
+      if (doorPivotRef.current) doorPivotRef.current.rotation.y = 0;
       hasNotifiedDoorStartRef.current = false;
       hasNotifiedDoorCompleteRef.current = false;
       return;
@@ -52,7 +55,7 @@ export const Cabin = memo(function Cabin({
 
   useFrame((_, delta) => {
     const doorPivot = doorPivotRef.current;
-    if (!doorPivot) return;
+    if (!visible || !doorPivot) return;
 
     const target = isDoorOpen ? DOOR_OPEN_ANGLE : 0;
     const rotationDelta = (target - doorPivot.rotation.y) * Math.min(1, delta * 8);
@@ -86,6 +89,7 @@ export const Cabin = memo(function Cabin({
   return (
     <group
       ref={cabinRef}
+      visible={visible}
       position={SCENE_ANCHORS.cabin}
       rotation={[0, -0.46, 0]}
       scale={1.28}
