@@ -29,6 +29,7 @@ export function useOverlayDismiss(onClose: () => void, dialogRef: RefObject<HTML
     onClick(event) {
       const pressedBackdrop = backdropPress.current !== null;
       backdropPress.current = null;
+      if (event.target instanceof Element && event.target.closest("a[href]")) return;
       if (pressedBackdrop && event.target === event.currentTarget) {
         event.stopPropagation();
         onClose();

@@ -160,7 +160,7 @@ export function IntroductionSpread({ origin, reducedMotion, onClose }: {
               {INTRODUCTION_PARAGRAPHS.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
               <div className="introduction-spread__links">
                 <a href={INTRODUCTION_CONTACT.resumeHref} target="_blank" rel="noreferrer">View official resume <span aria-hidden="true">↗</span></a>
-                <a href={`mailto:${INTRODUCTION_CONTACT.email}`}>Email</a>
+                <a href={INTRODUCTION_CONTACT.emailHref}>Email</a>
               </div>
             </section>
           </div>

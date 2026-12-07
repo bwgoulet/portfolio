@@ -1527,7 +1527,7 @@ export function AdventureScene() {
               projects.
             </p>
             <div className="resume-contact-actions">
-              <a href={`mailto:${INTRODUCTION_CONTACT.email}`}>
+              <a href={INTRODUCTION_CONTACT.emailHref}>
                 <span>Email</span>
                 <strong>{INTRODUCTION_CONTACT.email}</strong>
               </a>
