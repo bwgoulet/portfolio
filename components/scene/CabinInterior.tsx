@@ -30,6 +30,7 @@ import {
   type GalleryMediaOrigin,
 } from "./galleryPresentation";
 import { createControllerPickup } from "./galleryController";
+import { createControllerMoldings } from "./galleryControllerMoldings";
 import { CabinPokerCase } from "./CabinPokerCase";
 import type { GalleryPokerPickup } from "./galleryPoker";
 import { GalleryShelves } from "./GalleryShelves";
@@ -70,6 +71,8 @@ const DESK_SHELF_DEPTH = 0.16;
 const DESK_SHELF_THICKNESS = 0.032;
 const CONTROLLER_STAND_X = -0.165;
 const CONTROLLER_STAND_TOP = 0.035;
+// The shell clears the rear support and the shelf edge at the full hover scale.
+const CONTROLLER_SHELF_Z = 0.105;
 const CONTROLLER_SHELF_ROTATION: [number, number, number, "YXZ"] = [Math.PI / 2, -0.25, 0, "YXZ"];
 
 const TAPE_START_Z = -0.65;
@@ -241,8 +244,10 @@ export const CabinInterior = memo(function CabinInterior({
     const button = controllerScene.getObjectsByProperty("isMesh", true).find((object): object is THREE.Mesh =>
       object instanceof THREE.Mesh && !Array.isArray(object.material) && object.material.name === "Verde.001",
     );
-    return { scene: controllerScene, size: controllerSize, button };
+    const moldings = createControllerMoldings(controllerScene);
+    return { scene: controllerScene, size: controllerSize, button, moldings };
   }, [gameCubeControllerGltf.scene, quality.shadows]);
+  useEffect(() => () => gameCubeControllerModel.moldings.dispose(), [gameCubeControllerModel]);
   const crtScale = useMemo(() => {
     if (crtModel.size.y <= Number.EPSILON) return 1;
     const desiredMonitorHeight = 0.39;
@@ -255,7 +260,7 @@ export const CabinInterior = memo(function CabinInterior({
   }, [gameCubeControllerModel.size.x]);
   const controllerShelfY = CONTROLLER_STAND_TOP + gameCubeControllerModel.size.z * gameCubeControllerScale / 2;
   const controllerShelfPosition = useMemo<THREE.Vector3Tuple>(
-    () => [CONTROLLER_STAND_X, controllerShelfY, 0.038],
+    () => [CONTROLLER_STAND_X, controllerShelfY, CONTROLLER_SHELF_Z],
     [controllerShelfY],
   );
   const galleryTextureSources = useMemo(
@@ -723,6 +728,7 @@ export const CabinInterior = memo(function CabinInterior({
           scale={gameCubeControllerScale}
         >
           <primitive object={gameCubeControllerModel.scene} />
+          <primitive object={gameCubeControllerModel.moldings.group} />
         </group>
         <group position={controllerShelfPosition} rotation={CONTROLLER_SHELF_ROTATION} scale={gameCubeControllerScale}>
           <mesh
@@ -748,7 +754,7 @@ export const CabinInterior = memo(function CabinInterior({
         <SceneObjectButton
           id="controller"
           label="Pick up GameCube controller"
-          position={[CONTROLLER_STAND_X, controllerShelfY, 0.12]}
+          position={controllerShelfPosition}
           enabled={photosInteractive}
           onActivate={activateController}
           onRegister={registerGalleryControl}

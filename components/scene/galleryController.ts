@@ -1,7 +1,6 @@
 import { Euler, Quaternion, Vector3, type Camera, type Group, type Mesh, type Vector3Tuple } from "three";
 import { animateValue } from "@/lib/animation";
 import { applyHeldControllerAppearance } from "./galleryControllerAppearance";
-import { addControllerMoldings } from "./galleryControllerMoldings";
 import type { GalleryControllerPickup } from "./galleryPresentation";
 
 const HELD_DISTANCE = 0.78;
@@ -16,10 +15,12 @@ export function createControllerPickup(
   const { scene, size: { x: modelWidth }, button } = model;
   if (!mount || modelWidth <= 0) return null;
 
-  const home = { position: new Vector3(...homePosition), rotation: holder.quaternion.clone(), scale: homeScale };
+  const readPose = () => ({ position: holder.position.clone(), rotation: holder.quaternion.clone(), scale: holder.scale.x });
+  const pickupStart = readPose();
+  const home = { position: new Vector3(...homePosition), rotation: pickupStart.rotation.clone(), scale: homeScale };
   const buttonHome = button?.position.clone();
   let restoreAppearance: (() => void) | undefined;
-  let removeMoldings: (() => void) | undefined;
+  let openingPose: typeof pickupStart | null = pickupStart;
 
   function heldPose() {
     if (!mount) return home;
@@ -43,8 +44,7 @@ export function createControllerPickup(
   function restore() {
     restoreAppearance?.();
     restoreAppearance = undefined;
-    removeMoldings?.();
-    removeMoldings = undefined;
+    openingPose = pickupStart;
     holder.position.copy(home.position);
     holder.quaternion.copy(home.rotation);
     holder.scale.setScalar(home.scale);
@@ -53,8 +53,8 @@ export function createControllerPickup(
 
   return {
     move(held, reducedMotion, onComplete) {
-      if (held) removeMoldings ??= addControllerMoldings(holder, scene);
-      const start = { position: holder.position.clone(), rotation: holder.quaternion.clone(), scale: holder.scale.x };
+      const start = (held ? openingPose : null) ?? readPose();
+      openingPose = null;
       const target = held ? heldPose() : home;
       const motion = { progress: 0 };
       const paint = (progress: number) => {
@@ -76,6 +76,7 @@ export function createControllerPickup(
         finish();
         return () => {};
       }
+      paint(0);
       const tween = animateValue(motion, {
         progress: 1,
         duration: held ? 0.4 : 0.32,

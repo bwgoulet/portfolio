@@ -99,12 +99,10 @@ function makeStickRidges(surface: SurfaceHeight) {
   return geometry;
 }
 
-export function addControllerMoldings(holder: Group, model: Group) {
-  holder.updateWorldMatrix(true, true);
-  const world = holder.matrixWorld.clone();
-  const inverse = world.clone().invert();
-  // The pickup holder uses +Y for the controller face and -Z for its top edge.
-  const ray = new Raycaster(undefined, new Vector3(0, -1, 0).transformDirection(world));
+export function createControllerMoldings(model: Group) {
+  // The centered model is still detached, so its world space matches the pickup holder's local space.
+  model.updateWorldMatrix(true, true);
+  const ray = new Raycaster(undefined, new Vector3(0, -1, 0));
   const details = new Group();
   const meshes: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
   const controls = model.getObjectsByProperty("isMesh", true);
@@ -118,9 +116,9 @@ export function addControllerMoldings(holder: Group, model: Group) {
     return (x, z) => {
       const key = `${x.toFixed(5)},${z.toFixed(5)}`;
       if (!heights.has(key)) {
-        ray.ray.origin.set(x, 3, z).applyMatrix4(world);
+        ray.ray.origin.set(x, 3, z);
         const hit = ray.intersectObject(mesh, false)[0];
-        heights.set(key, hit?.point.applyMatrix4(inverse).y);
+        heights.set(key, hit?.point.y);
       }
       return heights.get(key);
     };
@@ -144,13 +142,13 @@ export function addControllerMoldings(holder: Group, model: Group) {
   }
   const stick = findControl(GRAY_CONTROLS);
   if (stick) addDetail(stick, makeStickRidges(surface(stick)), 0.93);
-  holder.add(details);
-
-  return () => {
-    holder.remove(details);
-    for (const detail of meshes) {
-      detail.geometry.dispose();
-      detail.material.dispose();
-    }
+  return {
+    group: details,
+    dispose() {
+      for (const detail of meshes) {
+        detail.geometry.dispose();
+        detail.material.dispose();
+      }
+    },
   };
 }
