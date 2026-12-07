@@ -246,8 +246,8 @@ export const CABIN_DISPLAY_GRIDS = CABIN_INTERIOR_ARTWORKS.filter(({ id }) =>
 );
 
 const DRAGON_GATE_IMAGE_SIZE: [number, number] = [1024, 1536];
-const DRAGON_GATE_PRINT_HEIGHT = 0.236;
-const DRAGON_GATE_FRAME_BORDER = 0.009;
+const DRAGON_GATE_PRINT_HEIGHT = 0.59;
+const DRAGON_GATE_FRAME_BORDER = 0.0225;
 
 export const DRAGON_GATE_ARTWORK = {
   id: "artwork-dragon-gate",

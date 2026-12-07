@@ -864,7 +864,7 @@ export const CabinInterior = memo(function CabinInterior({
 
       <GalleryShelves />
 
-      <group position={[0.447, 0.804, -0.749]} ref={dragonFrameRef}>
+      <group position={[0.25, 0.53, -0.76 + DRAGON_FRAME_DEPTH / 2]} ref={dragonFrameRef}>
         <group>
           <mesh position={[0, 0, -0.006]}>
             <boxGeometry args={[DRAGON_PRINT_WIDTH, DRAGON_PRINT_HEIGHT, 0.006]} />
