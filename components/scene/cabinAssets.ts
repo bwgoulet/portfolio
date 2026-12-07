@@ -13,13 +13,21 @@ export type GalleryPhoto = {
   descriptionList?: string[];
 };
 
+export type GalleryFramedPrint = {
+  imageSize: [number, number];
+  frameSize: [number, number];
+  border: number;
+  backNote: string[];
+};
+
 export type GalleryDetail = Pick<
   GalleryPhoto,
   "id" | "imageSrc" | "textureSrc" | "title" | "description"
 > & {
   descriptionList?: string[];
+  framedPrint?: GalleryFramedPrint;
   videoEmbedUrl?: string;
-  videoSrc?: string;
+  galleryVideoEmbedUrl?: string;
   videoPoster?: string;
   videoAspect?: number;
 };
@@ -41,7 +49,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/hacknc_jump.jpeg",
     textureSrc: "/gallery/thumbs/hacknc_jump.webp",
     title: "HackNC 2023",
-    description: "A picture of the team and I from HackNC 2023!",
+    description: "The team and I from HackNC 2023!",
   },
   {
     id: "photo-02",
@@ -63,7 +71,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/pywteam.jpg",
     textureSrc: "/gallery/thumbs/pywteam.webp",
     title: "Podcast YourWay",
-    description: "A picture of the team and I working on PYW.",
+    description: "The team and I working on Podcast YourWay!",
   },
   {
     id: "photo-04",
@@ -74,7 +82,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/fanclub.jpg",
     textureSrc: "/gallery/thumbs/fanclub.webp",
     title: "Moondog",
-    description: "A picture of me with my friends Mason and Calen at our weekly melee tournament!",
+    description: "My friends Mason, Calen and I at our weekly melee tournament!",
   },
   {
     id: "photo-05",
@@ -85,7 +93,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/hgod.jpg",
     textureSrc: "/gallery/thumbs/hgod.webp",
     title: "Playing Hungrybox",
-    description: "Had an opportunity to play HGod during a trip to NYC - I beat his Ness in Times Square!",
+    description: "Had an opportunity to play Hungrybox during a trip to NYC - I beat him in Times Square!",
   },
   {
     id: "photo-06",
@@ -96,7 +104,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/crater lake.jpg",
     textureSrc: "/gallery/thumbs/crater-lake.webp",
     title: "Crater Lake",
-    description: "A picture of me on my travels!",
+    description: "Me on my travels! Stopped by Crater Lake this day.",
   },
   {
     id: "photo-07",
@@ -107,7 +115,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/hellopio.jpg",
     textureSrc: "/gallery/thumbs/hellopio.webp",
     title: "UNC Smash",
-    description: "A picture of me playing in tournament at one of our UNC fests.",
+    description: "Me playing in tournament at one of our UNC fests.",
   },
   {
     id: "photo-08",
@@ -118,7 +126,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/lily.jpg",
     textureSrc: "/gallery/thumbs/lily.webp",
     title: "Santa Cruz",
-    description: "A picture of my sister and I after traveling coast to coast.",
+    description: "My sister and I after traveling coast to coast. Can't wait to go back!",
   },
   {
     id: "photo-09",
@@ -129,7 +137,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/tarheel10.jpg",
     textureSrc: "/gallery/thumbs/tarheel10.webp",
     title: "Tarheel 10",
-    description: "A picture of me after running the Tarheel 10-miler. I run it every year!",
+    description: "Me after running the Tarheel 10-miler. I run it every year!",
   },
   {
     id: "photo-10",
@@ -140,7 +148,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/grad.jpg",
     textureSrc: "/gallery/thumbs/grad.webp",
     title: "Graduation",
-    description: "A picture of my friend Noah and I at graduation!",
+    description: "My friend Noah and I at graduation!",
   },
   {
     id: "photo-11",
@@ -151,7 +159,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/acting.jpg",
     textureSrc: "/gallery/thumbs/acting.webp",
     title: "Performance",
-    description: "A picture of me performing at a comedy show. I got to work alongside SNL writers, it was super cool!",
+    description: "The cast and I performing at a comedy show. I got to work alongside SNL writers, it was super cool!",
   },
 ];
 
@@ -217,7 +225,7 @@ export const CABIN_INTERIOR_ARTWORKS: GalleryDetail[] = [
     title: "carolina in my mind",
     description:
       "A short film I made around the time I graduated from UNC.",
-    videoSrc: "https://uyycswytqalawbch.public.blob.vercel-storage.com/Carolina%20In%20My%20Mind.mp4",
+    galleryVideoEmbedUrl: "https://player.mediadelivery.net/embed/834683/b877842d-fc20-4e18-93c0-fc92aaa9d8f0",
     videoPoster: "/gallery/thumbs/vidthumb.webp",
     videoEmbedUrl: "https://www.youtube.com/embed/LED7Pzxuee8",
   },
@@ -229,13 +237,37 @@ export const CONTROLLER_VIDEO: GalleryDetail = {
   description: "",
   imageSrc: "",
   textureSrc: "",
-  videoSrc: "https://uyycswytqalawbch.public.blob.vercel-storage.com/along%20the%20watchtower.mp4",
+  galleryVideoEmbedUrl: "https://player.mediadelivery.net/embed/834683/1b25ed43-52ff-4b53-8965-0e006a959e1e",
   videoAspect: 2628 / 2160,
 };
 
 export const CABIN_DISPLAY_GRIDS = CABIN_INTERIOR_ARTWORKS.filter(({ id }) =>
   id === "artwork-mirror-cube-upper" || id === "artwork-mirror-cube-lower",
 );
+
+const DRAGON_GATE_IMAGE_SIZE: [number, number] = [1024, 1536];
+const DRAGON_GATE_PRINT_HEIGHT = 0.59;
+const DRAGON_GATE_FRAME_BORDER = 0.0225;
+
+export const DRAGON_GATE_ARTWORK = {
+  id: "artwork-dragon-gate",
+  title: "Dragon Gate",
+  description: "",
+  imageSrc: "/gallery/dragon.png",
+  textureSrc: "/gallery/thumbs/dragon.webp",
+  framedPrint: {
+    imageSize: DRAGON_GATE_IMAGE_SIZE,
+    frameSize: [
+      DRAGON_GATE_PRINT_HEIGHT * DRAGON_GATE_IMAGE_SIZE[0] / DRAGON_GATE_IMAGE_SIZE[1] + 2 * DRAGON_GATE_FRAME_BORDER,
+      DRAGON_GATE_PRINT_HEIGHT + 2 * DRAGON_GATE_FRAME_BORDER,
+    ],
+    border: DRAGON_GATE_FRAME_BORDER,
+    backNote: [
+      "There’s an old Chinese legend about a carp that swims upstream in the Yellow River. If it makes it through the perilous journey upstream to the Dragon Gate, it becomes a magnificent dragon.", 
+      "Among friends and competitors across my life, I've earned the nickname of 'The Dragon' for my love of the legend, fierce playstyle, and persistent way of life. These days, I'm trying to find what lies beyond the gate... dragons were meant to fly!"
+    ],
+  },
+} satisfies GalleryDetail;
 
 export const CABIN_INTERIOR_MODEL_ASSETS = [
   "/models/Chair.glb",
@@ -246,6 +278,7 @@ export const CABIN_INTERIOR_MODEL_ASSETS = [
 
 export const CABIN_INTERIOR_TEXTURE_ASSETS = [
   "/gallery/thumbs/vidthumb.webp",
+  DRAGON_GATE_ARTWORK.textureSrc,
   "/textures-optimized/wood_floor_worn_diff_4k.jpg",
   "/textures-optimized/stained_pine_diff_4k.jpg",
   "/textures-optimized/oak_veneer_01_diff_4k.jpg",

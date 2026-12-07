@@ -28,10 +28,12 @@ import { CameraRig } from "./CameraRig";
 import { LightingAtmosphere } from "./LightingAtmosphere";
 import { LowPolyEnvironment } from "./LowPolyEnvironment";
 import { InteractionState, InteractiveTarget } from "./types";
-import { CABIN_INTERIOR_ARTWORKS, CONTROLLER_VIDEO, GALLERY_PHOTOS } from "./cabinAssets";
+import { CABIN_INTERIOR_ARTWORKS, CONTROLLER_VIDEO, DRAGON_GATE_ARTWORK, GALLERY_PHOTOS } from "./cabinAssets";
 import type { GalleryControllerPickup, GalleryMediaOrigin } from "./galleryPresentation";
 import { GalleryViewer } from "./GalleryViewer";
 import { HeldController } from "./HeldController";
+import { HeldPokerCase } from "./HeldPokerCase";
+import type { GalleryPokerPickup } from "./galleryPoker";
 import { PROJECT_NOTES, PROJECT_NOTE_RECORD } from "./projectNotes";
 import { ProjectSheet } from "./ProjectSheet";
 import { EXPERIENCE_ENTRIES, EXPERIENCE_RECORD } from "./experienceData";
@@ -49,9 +51,9 @@ import {
 } from "@/config/sceneConfig";
 import { IntroductionLandmark } from "./IntroductionLandmark";
 import { IntroductionSpread } from "./IntroductionSpread";
-import { INTRODUCTION_CONTACT } from "./introductionData";
+import { HeldLuggageTag } from "./HeldLuggageTag";
 import type { IntroductionHandle, IntroductionOrigin } from "./introductionPresentation";
-import { OverlayCloseButton, OverlayFocusGuard, useOverlayDismiss } from "./overlayDismissal";
+import type { LuggageTagPickup } from "./luggageTagPickup";
 import { SceneLoadingOverlay, type SceneBundle } from "./SceneLoadingOverlay";
 
 const loadCabinInterior = () => import("./CabinInterior");
@@ -398,14 +400,13 @@ export function AdventureScene() {
     pickup: GalleryControllerPickup;
     closing: boolean;
   } | null>(null);
+  const [pokerPickup, setPokerPickup] = useState<GalleryPokerPickup | null>(null);
   const [selectedStateId, setSelectedStateId] = useState<string | null>(null);
   const [introductionDialog, setIntroductionDialog] = useState<
-    { kind: "introduction"; origin: IntroductionOrigin | null } | { kind: "resume" } | null
+    { kind: "introduction"; origin: IntroductionOrigin | null } | { kind: "resume"; pickup: LuggageTagPickup; closing: boolean } | null
   >(null);
   const [isIntroductionCloseupHovered, setIsIntroductionCloseupHovered] =
     useState(false);
-  const [isKeyCardHovered, setIsKeyCardHovered] = useState(false);
-  const [isKeyCardFocused, setIsKeyCardFocused] = useState(false);
   const [chasing50Journal, setChasing50Journal] = useState<{ origin: Chasing50BookOrigin | null } | null>(null);
   const [isChasing50CloseupHovered, setIsChasing50CloseupHovered] =
     useState(false);
@@ -507,6 +508,7 @@ export function AdventureScene() {
     experienceSelection !== null ||
     gallerySelection !== null ||
     controllerSelection !== null ||
+    pokerPickup !== null ||
     selectedStateId !== null ||
     introductionDialog !== null ||
     chasing50Journal !== null;
@@ -537,7 +539,7 @@ export function AdventureScene() {
   const selectedNote = projectSelection ? PROJECT_NOTE_RECORD[projectSelection.id] : null;
   const selectedExperience = experienceSelection ? EXPERIENCE_RECORD[experienceSelection.id] : null;
   const selectedGalleryPhoto = gallerySelection
-    ? ([...GALLERY_PHOTOS, ...CABIN_INTERIOR_ARTWORKS, CONTROLLER_VIDEO].find(
+    ? ([...GALLERY_PHOTOS, ...CABIN_INTERIOR_ARTWORKS, DRAGON_GATE_ARTWORK, CONTROLLER_VIDEO].find(
         (photo) => photo.id === gallerySelection.id,
       ) ?? null)
     : null;
@@ -626,21 +628,27 @@ export function AdventureScene() {
     if (!canUseIntroductionActions) return;
     const origin = introductionHandleRef.current?.capture() ?? null;
     lastTriggerRef.current = readIntroductionRef.current;
-    setIsKeyCardHovered(false);
-    setIsKeyCardFocused(false);
     setIntroductionDialog((current) => current ?? { kind: "introduction", origin });
   }, [canUseIntroductionActions]);
 
-  const openResume = useCallback(() => {
-    if (!canUseIntroductionActions) return;
+  const openResume = useCallback((pickup: LuggageTagPickup) => {
+    if (!canUseIntroductionActions) {
+      pickup.restore();
+      return;
+    }
     lastTriggerRef.current = resumeTriggerRef.current;
-    setIsKeyCardHovered(false);
-    setIsKeyCardFocused(false);
-    setIntroductionDialog((current) => current ?? { kind: "resume" });
+    setIntroductionDialog((current) => current ?? { kind: "resume", pickup, closing: false });
   }, [canUseIntroductionActions]);
 
   const closeIntroductionDialog = useCallback(() => {
-    setIntroductionDialog(null);
+    setIntroductionDialog((current) => {
+      if (current?.kind !== "resume") return null;
+      return current.closing ? current : { ...current, closing: true };
+    });
+  }, []);
+
+  const dismissResume = useCallback(() => {
+    setIntroductionDialog((current) => current?.kind === "resume" && current.closing ? null : current);
   }, []);
 
   const closeGalleryDetail = useCallback(() => {
@@ -673,7 +681,14 @@ export function AdventureScene() {
     setGallerySelection((current) => current ?? { id: CONTROLLER_VIDEO.id, origin: null, closing: false });
   }, []);
 
-  const resumeOverlay = useOverlayDismiss(closeIntroductionDialog, modalRef);
+  const openPokerCase = useCallback((pickup: GalleryPokerPickup, control: HTMLButtonElement | null) => {
+    lastTriggerRef.current = control;
+    setPokerPickup((current) => current ?? pickup);
+  }, []);
+
+  const dismissPokerCase = useCallback(() => {
+    setPokerPickup(null);
+  }, []);
 
   const closeChasing50Journal = useCallback(() => {
     setChasing50Journal(null);
@@ -909,6 +924,7 @@ export function AdventureScene() {
       setExperienceSelection(null);
       setGallerySelection(null);
       setControllerSelection(null);
+      setPokerPickup(null);
       setIntroductionDialog(null);
       setChasing50Journal(null);
 
@@ -983,8 +999,6 @@ export function AdventureScene() {
   useEffect(() => {
     if (interactionState !== "introductionCloseup") {
       setIsIntroductionCloseupHovered(false);
-      setIsKeyCardHovered(false);
-      setIsKeyCardFocused(false);
     }
   }, [interactionState]);
 
@@ -1008,6 +1022,7 @@ export function AdventureScene() {
     setExperienceSelection(null);
     setGallerySelection(null);
     setControllerSelection(null);
+    setPokerPickup(null);
     setIntroductionDialog(null);
     setChasing50Journal(null);
   }, []);
@@ -1035,6 +1050,7 @@ export function AdventureScene() {
       setFocusTarget("cabinInterior");
       setGallerySelection(null);
       setControllerSelection(null);
+      setPokerPickup(null);
       return;
     }
 
@@ -1346,7 +1362,7 @@ export function AdventureScene() {
                   interactionState === "hoverIntroduction" ||
                   isIntroductionCloseupHovered
                 }
-                keyCardHovered={isKeyCardHovered || isKeyCardFocused}
+                reducedMotion={reducedMotion}
                 onHoverChange={(hovered) => {
                   if (interactionState === "introductionCloseup") {
                     setIsIntroductionCloseupHovered(hovered);
@@ -1361,9 +1377,7 @@ export function AdventureScene() {
                   }
                   handleFocusClick("introduction");
                 }}
-                onKeyCardHoverChange={setIsKeyCardHovered}
-                onKeyCardFocusChange={setIsKeyCardFocused}
-                onKeyCardClick={openResume}
+                onTagSelect={openResume}
                 onDetailControlRegister={registerIntroductionControl}
               />
               <Billboard
@@ -1402,10 +1416,11 @@ export function AdventureScene() {
                     visible={isCabinInteriorRevealed}
                     reducedMotion={reducedMotion}
                     photosInteractive={
-                      interactionState === "cabinCloseup" && !isFreeModeEnabled && !gallerySelection && !controllerSelection
+                      interactionState === "cabinCloseup" && !isFreeModeEnabled && !gallerySelection && !controllerSelection && !pokerPickup
                     }
                     onPhotoSelect={openGalleryDetail}
                     onControllerSelect={openController}
+                    onPokerCaseSelect={openPokerCase}
                   />
                 </Suspense>
               )}
@@ -1537,49 +1552,13 @@ export function AdventureScene() {
       )}
 
       {introductionDialog?.kind === "resume" && (
-        <div
-          className={`note-detail resume-contact-overlay ${detailCardStateClass(false)}`}
-          {...resumeOverlay.backdropProps}
-        >
-          <div
-            className={`detail-content-card introduction-detail-card resume-contact-card ${detailCardStateClass(false)}`}
-            ref={modalRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="resume-contact-title"
-            tabIndex={-1}
-            onKeyDown={resumeOverlay.onDialogKeyDown}
-          >
-            <OverlayFocusGuard start />
-            <OverlayCloseButton onClose={closeIntroductionDialog} />
-            <p className="resume-contact-eyebrow">Resume &amp; contact</p>
-            <h2 id="resume-contact-title">Let&apos;s connect.</h2>
-            <p className="resume-contact-intro">
-              View my official resume or reach out directly. I&apos;m always
-              happy to talk about engineering opportunities and interesting
-              projects.
-            </p>
-            <div className="resume-contact-actions">
-              <a href={INTRODUCTION_CONTACT.emailHref}>
-                <span>Email</span>
-                <strong>{INTRODUCTION_CONTACT.email}</strong>
-              </a>
-              <a href={INTRODUCTION_CONTACT.phoneHref}>
-                <span>Phone</span>
-                <strong>{INTRODUCTION_CONTACT.phone}</strong>
-              </a>
-              <a
-                className="resume-primary-action"
-                href={INTRODUCTION_CONTACT.resumeHref}
-                target="_blank"
-                rel="noreferrer"
-              >
-                View official resume <span aria-hidden="true">↗</span>
-              </a>
-            </div>
-            <OverlayFocusGuard />
-          </div>
-        </div>
+        <HeldLuggageTag
+          pickup={introductionDialog.pickup}
+          closing={introductionDialog.closing}
+          reducedMotion={reducedMotion}
+          onClose={closeIntroductionDialog}
+          onDismiss={dismissResume}
+        />
       )}
 
       {showChasing50BookControl && chasing50Journal && (
@@ -1601,6 +1580,10 @@ export function AdventureScene() {
           onClose={closeController}
           onDismiss={dismissController}
         />
+      )}
+
+      {interactionState === "cabinCloseup" && pokerPickup && (
+        <HeldPokerCase pickup={pokerPickup} reducedMotion={reducedMotion} onDismiss={dismissPokerCase} />
       )}
 
       {interactionState === "cabinCloseup" && gallerySelection && selectedGalleryPhoto && (

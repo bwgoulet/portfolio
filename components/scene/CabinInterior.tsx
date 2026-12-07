@@ -13,6 +13,7 @@ import {
   CABIN_DISPLAY_GRIDS,
   CABIN_INTERIOR_MODEL_ASSETS,
   CABIN_INTERIOR_TEXTURE_ASSETS,
+  DRAGON_GATE_ARTWORK,
   GALLERY_PHOTOS,
   type GalleryPhoto,
 } from "./cabinAssets";
@@ -29,6 +30,9 @@ import {
   type GalleryMediaOrigin,
 } from "./galleryPresentation";
 import { createControllerPickup } from "./galleryController";
+import { createControllerMoldings } from "./galleryControllerMoldings";
+import { CabinPokerCase } from "./CabinPokerCase";
+import type { GalleryPokerPickup } from "./galleryPoker";
 import { GalleryShelves } from "./GalleryShelves";
 import { projectLandmarkPlane } from "./landmarkProjection";
 import { SceneObjectButton } from "./SceneObjectButton";
@@ -53,6 +57,12 @@ const setInteractiveCursor = (isPointer: boolean) => {
 };
 
 const DISPLAY_GRID_TEXTURE_SOURCES = CABIN_DISPLAY_GRIDS.map(({ textureSrc }) => textureSrc);
+const { frameSize: DRAGON_FRAME_SIZE, border: DRAGON_FRAME_BORDER } = DRAGON_GATE_ARTWORK.framedPrint;
+const [DRAGON_FRAME_WIDTH, DRAGON_FRAME_HEIGHT] = DRAGON_FRAME_SIZE;
+const DRAGON_FRAME_DEPTH = 0.018;
+const DRAGON_PRINT_WIDTH = DRAGON_FRAME_WIDTH - 2 * DRAGON_FRAME_BORDER;
+const DRAGON_PRINT_HEIGHT = DRAGON_FRAME_HEIGHT - 2 * DRAGON_FRAME_BORDER;
+const DRAGON_WALNUT = "#654631";
 const FLOOR_TOP = 0.13;
 const DESK_X = -0.57;
 const DESK_SCALE = 0.016;
@@ -61,6 +71,9 @@ const DESK_SHELF_DEPTH = 0.16;
 const DESK_SHELF_THICKNESS = 0.032;
 const CONTROLLER_STAND_X = -0.165;
 const CONTROLLER_STAND_TOP = 0.035;
+// The shell clears the rear support and the shelf edge at the full hover scale.
+const CONTROLLER_SHELF_Z = 0.105;
+const CONTROLLER_SHELF_ROTATION: [number, number, number, "YXZ"] = [Math.PI / 2, -0.25, 0, "YXZ"];
 
 const TAPE_START_Z = -0.65;
 const TAPE_INSERTED_Z = -0.115;
@@ -127,6 +140,7 @@ type CabinInteriorProps = {
   photosInteractive: boolean;
   onPhotoSelect: (photoId: string, origin: GalleryMediaOrigin | null, control: HTMLButtonElement | null) => void;
   onControllerSelect: (pickup: GalleryControllerPickup, control: HTMLButtonElement | null) => void;
+  onPokerCaseSelect: (pickup: GalleryPokerPickup, control: HTMLButtonElement | null) => void;
   reducedMotion: boolean;
   qualityTier: SceneQualityTier;
 };
@@ -153,6 +167,7 @@ export const CabinInterior = memo(function CabinInterior({
   photosInteractive,
   onPhotoSelect,
   onControllerSelect,
+  onPokerCaseSelect,
   reducedMotion,
   qualityTier,
 }: CabinInteriorProps) {
@@ -229,8 +244,10 @@ export const CabinInterior = memo(function CabinInterior({
     const button = controllerScene.getObjectsByProperty("isMesh", true).find((object): object is THREE.Mesh =>
       object instanceof THREE.Mesh && !Array.isArray(object.material) && object.material.name === "Verde.001",
     );
-    return { scene: controllerScene, size: controllerSize, button };
+    const moldings = createControllerMoldings(controllerScene);
+    return { scene: controllerScene, size: controllerSize, button, moldings };
   }, [gameCubeControllerGltf.scene, quality.shadows]);
+  useEffect(() => () => gameCubeControllerModel.moldings.dispose(), [gameCubeControllerModel]);
   const crtScale = useMemo(() => {
     if (crtModel.size.y <= Number.EPSILON) return 1;
     const desiredMonitorHeight = 0.39;
@@ -242,6 +259,10 @@ export const CabinInterior = memo(function CabinInterior({
     return desiredControllerWidth / gameCubeControllerModel.size.x;
   }, [gameCubeControllerModel.size.x]);
   const controllerShelfY = CONTROLLER_STAND_TOP + gameCubeControllerModel.size.z * gameCubeControllerScale / 2;
+  const controllerShelfPosition = useMemo<THREE.Vector3Tuple>(
+    () => [CONTROLLER_STAND_X, controllerShelfY, CONTROLLER_SHELF_Z],
+    [controllerShelfY],
+  );
   const galleryTextureSources = useMemo(
     () => Array.from(new Set(GALLERY_PHOTOS.map((photo) => photo.textureSrc))),
     [],
@@ -266,14 +287,18 @@ export const CabinInterior = memo(function CabinInterior({
   );
   const displayGridTextures = useTexture(DISPLAY_GRID_TEXTURE_SOURCES);
   const displayGridGeometry = useMemo(() => CABIN_DISPLAY_GRIDS.map(({ id }) => createGalleryGridGeometry(id)), []);
+  const dragonTexture = useTexture(DRAGON_GATE_ARTWORK.textureSrc);
   const crtThumbnailTexture = useTexture(GALLERY_CRT_THUMBNAIL);
   const photoRefs = useRef<Record<string, THREE.Group | null>>({});
   const surfaceRefs = useRef<Record<string, THREE.Mesh | null>>({});
   const galleryControls = useRef<Record<string, HTMLButtonElement | null>>({});
   const cabinInteriorRef = useRef<THREE.Group | null>(null);
+  const dragonFrameRef = useRef<THREE.Group | null>(null);
   const crtRef = useRef<THREE.Group | null>(null);
   const tapeRef = useRef<THREE.Group | null>(null);
   const controllerRef = useRef<THREE.Group | null>(null);
+  const controllerHovering = useRef(false);
+  const controllerHoverTween = useRef<ReturnType<typeof animateValue> | null>(null);
   const hoveredPhotoIdRef = useRef<string | null>(null);
   const [woodFloorTexture, wallTexture, tableTexture] = useTexture([
     "/textures-optimized/wood_floor_worn_diff_4k.jpg",
@@ -284,6 +309,24 @@ export const CabinInterior = memo(function CabinInterior({
   const camera = useThree((state) => state.camera);
   const maxAnisotropy = gl.capabilities.getMaxAnisotropy();
 
+  useEffect(() => {
+    const holder = controllerRef.current;
+    return () => {
+      if (controllerHoverTween.current) {
+        controllerHoverTween.current.kill();
+        controllerHoverTween.current = null;
+        if (holder) {
+          holder.position.y = controllerShelfY;
+          holder.scale.setScalar(gameCubeControllerScale);
+        }
+      }
+      if (controllerHovering.current) {
+        controllerHovering.current = false;
+        setInteractiveCursor(false);
+      }
+    };
+  }, [controllerShelfY, gameCubeControllerScale, photosInteractive, reducedMotion]);
+
   useEffect(() => () => displayGridGeometry.forEach((geometry) => geometry.dispose()), [displayGridGeometry]);
 
   useMemo(() => {
@@ -292,6 +335,9 @@ export const CabinInterior = memo(function CabinInterior({
       texture.anisotropy = 4;
       texture.needsUpdate = true;
     });
+    dragonTexture.colorSpace = THREE.SRGBColorSpace;
+    dragonTexture.anisotropy = maxAnisotropy;
+    dragonTexture.needsUpdate = true;
     const screenAspect = GALLERY_CRT_SCREEN[0] / GALLERY_CRT_SCREEN[1];
     const image = crtThumbnailTexture.image as
       | { width: number; height: number }
@@ -315,6 +361,7 @@ export const CabinInterior = memo(function CabinInterior({
   }, [
     crtThumbnailTexture,
     displayGridTextures,
+    dragonTexture,
     maxAnisotropy,
     tableTexture,
     wallTexture,
@@ -461,14 +508,39 @@ export const CabinInterior = memo(function CabinInterior({
     activateMedia(photo.id, ...photo.size, photo);
   }
 
+  function setControllerHover(hovered: boolean) {
+    const holder = controllerRef.current;
+    if (!photosInteractive || !holder || controllerHovering.current === hovered) return;
+    controllerHovering.current = hovered;
+    setInteractiveCursor(hovered);
+    if (reducedMotion) return;
+    controllerHoverTween.current?.kill();
+    const motion = { y: holder.position.y, scale: holder.scale.x };
+    controllerHoverTween.current = animateValue(motion, {
+      y: controllerShelfY + (hovered ? 0.014 : 0),
+      scale: gameCubeControllerScale * (hovered ? 1.07 : 1),
+      duration: 0.18,
+      ease: "power2.out",
+      onUpdate: () => {
+        holder.position.y = motion.y;
+        holder.scale.setScalar(motion.scale);
+      },
+    });
+  }
+
   function activateController() {
     const holder = controllerRef.current;
     if (!photosInteractive || !holder) return;
-    gsap.killTweensOf(holder.scale);
+    const pickup = createControllerPickup(
+      holder, controllerShelfPosition, gameCubeControllerScale, gameCubeControllerModel, camera, gl.domElement,
+    );
+    if (!pickup) return;
+
+    controllerHoverTween.current?.kill();
+    controllerHoverTween.current = null;
+    controllerHovering.current = false;
     setInteractiveCursor(false);
-    const pickup = createControllerPickup(holder, gameCubeControllerScale, gameCubeControllerModel.size.x,
-      gameCubeControllerModel.button, camera, gl.domElement);
-    if (pickup) onControllerSelect(pickup, galleryControls.current.controller ?? null);
+    onControllerSelect(pickup, galleryControls.current.controller ?? null);
   }
 
   const isDisplayGridHit = <TEvent extends Event>(
@@ -625,6 +697,13 @@ export const CabinInterior = memo(function CabinInterior({
         />
       </group>
 
+      {/* The open lid stays clear of the tape as it slides into the CRT. */}
+      <CabinPokerCase
+        position={[-0.429, deskTop, 0.029]}
+        interactive={photosInteractive}
+        onSelect={onPokerCaseSelect}
+      />
+
       <group position={[-0.85, 1.085, CRT_Z]} rotation={[0, Math.PI / 2, 0]}>
         <mesh position={[0, 0, DESK_SHELF_DEPTH / 2]} receiveShadow>
           <boxGeometry args={[0.66, DESK_SHELF_THICKNESS, DESK_SHELF_DEPTH]} />
@@ -644,20 +723,23 @@ export const CabinInterior = memo(function CabinInterior({
         </mesh>
         <group
           ref={controllerRef}
-          position={[CONTROLLER_STAND_X, controllerShelfY, 0.038]}
-          rotation={[Math.PI / 2, -0.25, 0, "YXZ"]}
+          position={controllerShelfPosition}
+          rotation={CONTROLLER_SHELF_ROTATION}
           scale={gameCubeControllerScale}
         >
           <primitive object={gameCubeControllerModel.scene} />
+          <primitive object={gameCubeControllerModel.moldings.group} />
+        </group>
+        <group position={controllerShelfPosition} rotation={CONTROLLER_SHELF_ROTATION} scale={gameCubeControllerScale}>
           <mesh
             position={[0, gameCubeControllerModel.size.y / 2, 0]}
             onPointerEnter={(event) => {
-              if (!photosInteractive || !controllerRef.current) return;
+              if (!photosInteractive || event.nativeEvent.pointerType !== "mouse") return;
               event.stopPropagation();
-              setArtworkHover(controllerRef.current, true, gameCubeControllerScale);
+              setControllerHover(true);
             }}
-            onPointerLeave={() => {
-              if (photosInteractive && controllerRef.current) setArtworkHover(controllerRef.current, false, gameCubeControllerScale);
+            onPointerLeave={(event) => {
+              if (event.nativeEvent.pointerType === "mouse") setControllerHover(false);
             }}
             onClick={(event) => {
               if (!photosInteractive) return;
@@ -666,13 +748,13 @@ export const CabinInterior = memo(function CabinInterior({
             }}
           >
             <boxGeometry args={[gameCubeControllerModel.size.x + 0.25, gameCubeControllerModel.size.y + 0.15, gameCubeControllerModel.size.z + 0.17]} />
-            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+            <meshBasicMaterial visible={false} />
           </mesh>
         </group>
         <SceneObjectButton
           id="controller"
           label="Pick up GameCube controller"
-          position={[CONTROLLER_STAND_X, controllerShelfY, 0.12]}
+          position={controllerShelfPosition}
           enabled={photosInteractive}
           onActivate={activateController}
           onRegister={registerGalleryControl}
@@ -788,6 +870,59 @@ export const CabinInterior = memo(function CabinInterior({
       </group>
 
       <GalleryShelves />
+
+      <group position={[0.25, 0.53, -0.76 + DRAGON_FRAME_DEPTH / 2]} ref={dragonFrameRef}>
+        <group>
+          <mesh position={[0, 0, -0.006]}>
+            <boxGeometry args={[DRAGON_PRINT_WIDTH, DRAGON_PRINT_HEIGHT, 0.006]} />
+            <meshStandardMaterial color="#785e48" roughness={0.94} />
+          </mesh>
+          {[-1, 1].map((side) => (
+            <group key={side}>
+              <mesh position={[side * (DRAGON_FRAME_WIDTH - DRAGON_FRAME_BORDER) / 2, 0, 0]}>
+                <boxGeometry args={[DRAGON_FRAME_BORDER, DRAGON_FRAME_HEIGHT, DRAGON_FRAME_DEPTH]} />
+                <meshStandardMaterial color={DRAGON_WALNUT} roughness={0.78} />
+              </mesh>
+              <mesh position={[0, side * (DRAGON_FRAME_HEIGHT - DRAGON_FRAME_BORDER) / 2, 0]}>
+                <boxGeometry args={[DRAGON_PRINT_WIDTH, DRAGON_FRAME_BORDER, DRAGON_FRAME_DEPTH]} />
+                <meshStandardMaterial color={DRAGON_WALNUT} roughness={0.78} />
+              </mesh>
+            </group>
+          ))}
+          <mesh position={[0, 0, 0.006]}>
+            <planeGeometry args={[DRAGON_PRINT_WIDTH, DRAGON_PRINT_HEIGHT]} />
+            <meshBasicMaterial map={dragonTexture} toneMapped={false} />
+          </mesh>
+          <mesh
+            ref={(mesh) => { surfaceRefs.current[DRAGON_GATE_ARTWORK.id] = mesh; }}
+            position={[0, 0, DRAGON_FRAME_DEPTH / 2]}
+            onPointerEnter={(event) => {
+              if (!photosInteractive || !dragonFrameRef.current) return;
+              event.stopPropagation();
+              setArtworkHover(dragonFrameRef.current, true);
+            }}
+            onPointerLeave={() => {
+              if (photosInteractive && dragonFrameRef.current) setArtworkHover(dragonFrameRef.current, false);
+            }}
+            onClick={(event) => {
+              if (!photosInteractive) return;
+              event.stopPropagation();
+              activateMedia(DRAGON_GATE_ARTWORK.id, ...DRAGON_FRAME_SIZE);
+            }}
+          >
+            <planeGeometry args={DRAGON_FRAME_SIZE} />
+            <meshBasicMaterial visible={false} />
+          </mesh>
+        </group>
+        <SceneObjectButton
+          id={DRAGON_GATE_ARTWORK.id}
+          label={`View ${DRAGON_GATE_ARTWORK.title}`}
+          position={[0, 0, 0.013]}
+          enabled={photosInteractive}
+          onActivate={() => activateMedia(DRAGON_GATE_ARTWORK.id, ...DRAGON_FRAME_SIZE)}
+          onRegister={registerGalleryControl}
+        />
+      </group>
 
       {GALLERY_PHOTOS.map((photo) => (
         <group

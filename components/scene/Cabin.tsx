@@ -4,9 +4,8 @@ import { memo, useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { Group } from 'three';
-import { PALETTE, SCENE_ANCHORS } from '@/config/sceneConfig';
-import { VISUAL_TOKENS } from '@/config/visualTokens';
-import { CabinExterior } from './CabinExterior';
+import { SCENE_ANCHORS } from '@/config/sceneConfig';
+import { CabinDoor, CabinExterior } from './CabinExterior';
 import { LANDMARK_CLICK_SLOP, pointerRemainsOnTarget } from './landmarkPointer';
 
 const setInteractiveCursor = (isPointer: boolean) => {
@@ -34,7 +33,6 @@ export const Cabin = memo(function Cabin({
   onDoorOpenComplete,
   cabinRef
 }: CabinProps) {
-  const { cabin } = VISUAL_TOKENS.scene;
   const doorPivotRef = useRef<Group>(null);
   const hasNotifiedDoorStartRef = useRef(false);
   const hasNotifiedDoorCompleteRef = useRef(false);
@@ -96,20 +94,7 @@ export const Cabin = memo(function Cabin({
       onClick={interactiveEnabled ? handleClick : undefined}
     >
       <CabinExterior />
-
-      <group position={[0, 0.35, 0.58]}>
-        <group ref={doorPivotRef} position={[-0.18, 0, 0]}>
-          <mesh position={[0.18, 0, 0]}>
-            <boxGeometry args={[0.36, 0.56, 0.06]} />
-            <meshStandardMaterial
-              color={PALETTE.cabinDoor}
-              emissive={hovered ? cabin.doorHover : cabin.doorIdle}
-              emissiveIntensity={hovered ? 0.26 : 0.05}
-              flatShading
-            />
-          </mesh>
-        </group>
-      </group>
+      <CabinDoor hovered={hovered} pivotRef={doorPivotRef} />
     </group>
   );
 });

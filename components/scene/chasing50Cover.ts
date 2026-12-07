@@ -28,7 +28,7 @@ export const { props: CHASING50_PHOTO_IMAGE } = getImageProps({
   height: 512,
 });
 
-export const CHASING50_INTRO = "I love travelling and climbing, and have wanted to travel across the country for years now. This summer I got into peakbagging, and shortly after I learned about highpointing. It's a fascinating and diverse journey; your next state might be a short walk to Jerimoth Hill, a drive 4 hours to the 'remote' Mt. Sunflower, or a multi-week expedition to Denali's chilling peak. So, I've taken up the personal project of reaching the highest point in all 50 states! I'll be tackling the northeast this fall, enjoying the foliage, and updating the map for the first time - you can track my chase for 50 here!";
+export const CHASING50_INTRO = "I love travelling and climbing, and have wanted to travel across the country for years now. This summer I got into peakbagging, and shortly after I learned about highpointing. It's a fascinating and diverse journey; your next state might be a short walk to Jerimoth Hill, a drive 4 hours to the 'remote' Mt. Sunflower, or a multi-week expedition to Denali's chilling peak. So, I've taken up the personal project of reaching the highest point in all 50 states! I'll be tackling a few more states around the new year, and updating the map as I go - you can track my chase for 50 here!";
 
 export type Chasing50BookOrigin = {
   anchor: LandmarkPlaneAnchor;

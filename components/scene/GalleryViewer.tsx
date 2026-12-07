@@ -1,15 +1,15 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { MOTION_TIERS } from "@/config/sceneConfig";
 import { animateValue } from "@/lib/animation";
-import { CABIN_DISPLAY_GRIDS, type GalleryDetail, type GalleryPhoto } from "./cabinAssets";
+import { CABIN_DISPLAY_GRIDS, type GalleryDetail, type GalleryFramedPrint, type GalleryPhoto } from "./cabinAssets";
 import {
   GALLERY_CRT_SCREEN, GALLERY_GRID_GAP, GALLERY_PRINT_INSET,
   galleryGridTiles, type GalleryMediaOrigin,
 } from "./galleryPresentation";
-import type { LandmarkPlaneAnchor } from "./landmarkProjection";
+import { fitLandmarkAnchor } from "./landmarkProjection";
 import { OverlayCloseButton, OverlayFocusGuard, useOverlayDismiss } from "./overlayDismissal";
 
 const VIDEO_ASPECT = 16 / 9;
@@ -22,18 +22,6 @@ const galleryMotion = {
   frame: { rise: 5, open: 0.38, close: 0.31, ease: "power2.inOut" },
   video: { rise: 0, open: 0.29, close: 0.24, ease: "power2.out" },
 } as const;
-
-function fitAnchor(anchor: LandmarkPlaneAnchor, bounds: DOMRect) {
-  const { center, horizontal, vertical } = anchor;
-  return {
-    xx: horizontal.x / bounds.width,
-    xy: horizontal.y / bounds.width,
-    yx: vertical.x / bounds.height,
-    yy: vertical.y / bounds.height,
-    x: center.x - (horizontal.x + vertical.x) / 2 - bounds.left,
-    y: center.y - (horizontal.y + vertical.y) / 2 - bounds.top,
-  };
-}
 
 function GalleryFrame({ entry }: { entry: GalleryDetail }) {
   return (
@@ -53,42 +41,45 @@ function GalleryFrame({ entry }: { entry: GalleryDetail }) {
   );
 }
 
-function GalleryVideo({ src, title, poster, embedUrl }: { src: string; title: string; poster?: string; embedUrl?: string }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.src = src;
-    void video.play().catch(() => { /* Native Play remains available when autoplay is blocked. */ });
-    return () => {
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
-    };
-  }, [src]);
-
+function GalleryTurnablePrint({ entry, frame, backVisible, closing, reducedMotion }: {
+  entry: GalleryDetail;
+  frame: GalleryFramedPrint;
+  backVisible: boolean;
+  closing: boolean;
+  reducedMotion: boolean;
+}) {
+  const [width, height] = frame.imageSize;
+  const hasBackNote = frame.backNote.length > 0;
   return (
-    <>
-      <video
-        ref={videoRef}
-        className="gallery-video-player"
-        poster={poster}
-        aria-label={title}
-        controls
-        playsInline
-        preload="metadata"
-        tabIndex={0}
-        onError={() => setFailed(true)}
-      />
-      {failed && (
-        <p className="gallery-video-error" role="status">
-          This video couldn’t be loaded.
-          {embedUrl && <> <a href={embedUrl.replace("/embed/", "/watch?v=")} target="_blank" rel="noreferrer">Watch on YouTube</a></>}
-        </p>
-      )}
-    </>
+    <div
+      className="gallery-artwork-stage"
+      data-closing={closing || undefined}
+      data-reduced-motion={reducedMotion || undefined}
+      style={{ "--gallery-frame-border": `${100 * frame.border / frame.frameSize[0]}%` } as CSSProperties}
+    >
+      <div className="gallery-artwork-turn" data-back={backVisible || undefined}>
+        <div className="gallery-artwork-side" aria-hidden={backVisible}>
+          <div className="gallery-print-stack">
+            <Image className="gallery-print-image" src={entry.textureSrc} alt="" width={width} height={height} unoptimized loading="eager" />
+            <Image className="gallery-print-image" src={entry.imageSrc} alt={entry.title} width={width} height={height} sizes="(max-width: 460px) 90vw, 26rem" loading="eager" />
+          </div>
+        </div>
+        <div className="gallery-artwork-side gallery-artwork-back" data-has-note={hasBackNote || undefined} inert={!backVisible}>
+          <div className="gallery-artwork-backing">
+            <div
+              className="gallery-artwork-note"
+              role={hasBackNote ? "region" : undefined}
+              aria-label={hasBackNote ? `Note on ${entry.title}` : undefined}
+              tabIndex={hasBackNote ? 0 : undefined}
+            >
+              {frame.backNote.map((paragraph, index) => (
+                <p key={index}>{paragraph}</p>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -100,12 +91,14 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
   onClose: () => void;
   onDismiss: () => void;
 }) {
-  const videoSrc = "videoSrc" in entry ? entry.videoSrc : undefined;
+  const framedPrint = "framedPrint" in entry ? entry.framedPrint : undefined;
+  const videoEmbedUrl = "galleryVideoEmbedUrl" in entry ? entry.galleryVideoEmbedUrl : undefined;
   const videoPoster = "videoPoster" in entry ? entry.videoPoster : undefined;
-  const kind = videoSrc ? "video" : CABIN_DISPLAY_GRIDS.some(({ id }) => id === entry.id) ? "frame" : "print";
-  const aspect = videoSrc ? ("videoAspect" in entry ? entry.videoAspect : undefined) ?? VIDEO_ASPECT : "size" in entry
-    ? (entry.size[0] - 2 * GALLERY_PRINT_INSET) / (entry.size[1] - 2 * GALLERY_PRINT_INSET)
-    : 1;
+  const kind = videoEmbedUrl ? "video" : framedPrint ? "artwork"
+    : CABIN_DISPLAY_GRIDS.some(({ id }) => id === entry.id) ? "frame" : "print";
+  const aspect = videoEmbedUrl ? ("videoAspect" in entry ? entry.videoAspect : undefined) ?? VIDEO_ASPECT
+    : framedPrint ? framedPrint.frameSize[0] / framedPrint.frameSize[1]
+    : "size" in entry ? (entry.size[0] - 2 * GALLERY_PRINT_INSET) / (entry.size[1] - 2 * GALLERY_PRINT_INSET) : 1;
   const overlayRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
@@ -114,6 +107,8 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
   const started = useRef(false);
   const lifted = useRef(false);
   const [ready, setReady] = useState(false);
+  const [turnedOver, setTurnedOver] = useState(false);
+  const backVisible = turnedOver && !closing;
   const { backdropProps, onDialogKeyDown } = useOverlayDismiss(onClose, dialogRef);
 
   useLayoutEffect(() => {
@@ -128,7 +123,7 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
     if (!overlay || !mount || !face) return;
 
     const motion = motionRef.current;
-    const timing = galleryMotion[kind];
+    const timing = galleryMotion[kind === "artwork" ? "frame" : kind];
     let tween: ReturnType<typeof animateValue> | undefined;
     let cancelTape: (() => void) | undefined;
 
@@ -172,7 +167,7 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
       }
       if (!started.current) {
         started.current = true;
-        Object.assign(motion, anchor ? { ...fitAnchor(anchor, bounds), opacity: 1 } : restingPose);
+        Object.assign(motion, anchor ? { ...fitLandmarkAnchor(anchor, bounds), opacity: 1 } : restingPose);
       }
       paint();
       tween = animateValue(motion, {
@@ -191,7 +186,7 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
         const bounds = mount.getBoundingClientRect();
         const anchor = lifted.current && bounds.width && bounds.height && origin?.getAnchor();
         tween = animateValue(motion, {
-          ...(anchor ? { ...fitAnchor(anchor, bounds), progress: 0, opacity: 1 } : { opacity: 0 }),
+          ...(anchor ? { ...fitLandmarkAnchor(anchor, bounds), progress: 0, opacity: 1 } : { opacity: 0 }),
           scrim: 0,
           duration: anchor ? timing.close : MOTION_TIERS.macro.overlayFadeDuration,
           ease: "power2.inOut",
@@ -230,12 +225,26 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
         <OverlayCloseButton onClose={onClose} label="Close gallery media" />
         <div className="gallery-object-mount" ref={mountRef}>
           <div className="gallery-object-face" ref={faceRef}>
-            {videoSrc ? (
+            {videoEmbedUrl ? (
               showingControls ? (
-                <GalleryVideo src={videoSrc} title={entry.title} poster={videoPoster} embedUrl={"videoEmbedUrl" in entry ? entry.videoEmbedUrl : undefined} />
+                <iframe
+                  className="gallery-video-player"
+                  src={videoEmbedUrl}
+                  title={entry.title}
+                  allow="autoplay; encrypted-media; picture-in-picture"
+                  allowFullScreen
+                />
               ) : videoPoster ? (
                 <Image className="gallery-screen-poster" src={videoPoster} alt="" width={256} height={144} unoptimized loading="eager" />
               ) : null
+            ) : framedPrint ? (
+              <GalleryTurnablePrint
+                entry={entry}
+                frame={framedPrint}
+                backVisible={backVisible}
+                closing={closing}
+                reducedMotion={reducedMotion}
+              />
             ) : kind === "frame" ? (
               <GalleryFrame entry={entry} />
             ) : (
@@ -246,7 +255,13 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
             )}
           </div>
         </div>
-        {kind !== "video" && (
+        {framedPrint ? (
+          <div className="gallery-object-caption gallery-artwork-controls" inert={!showingControls}>
+            <button className="gallery-object-action" type="button" onClick={() => setTurnedOver((turned) => !turned)}>
+              {backVisible ? "Show artwork" : "Turn over"}
+            </button>
+          </div>
+        ) : kind !== "video" && (
           <div className="gallery-object-caption" inert={!showingControls}>
             <p>{entry.description}</p>
             {entry.descriptionList?.length ? (

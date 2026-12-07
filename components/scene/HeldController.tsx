@@ -18,7 +18,7 @@ export function HeldController({ pickup, closing, covered, reducedMotion, onPlay
   const cancelPress = useRef<(() => void) | null>(null);
   const wasCovered = useRef(false);
   const [settled, setSettled] = useState(false);
-  const [buttonPosition, setButtonPosition] = useState<ReturnType<GalleryControllerPickup["getButtonPosition"]>>(null);
+  const [buttonTarget, setButtonTarget] = useState<ReturnType<GalleryControllerPickup["getButtonTarget"]>>(null);
   const { backdropProps, onDialogKeyDown } = useOverlayDismiss(onClose, dialogRef);
 
   useLayoutEffect(() => {
@@ -36,7 +36,7 @@ export function HeldController({ pickup, closing, covered, reducedMotion, onPlay
       return pickup.move(false, reducedMotion, onDismiss);
     }
     return pickup.move(true, reducedMotion, () => {
-      setButtonPosition(pickup.getButtonPosition());
+      setButtonTarget(pickup.getButtonTarget());
       setSettled(true);
     });
   }, [closing, onDismiss, pickup, reducedMotion]);
@@ -58,12 +58,14 @@ export function HeldController({ pickup, closing, covered, reducedMotion, onPlay
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(() => {
         pickup.resize();
-        setButtonPosition(pickup.getButtonPosition());
+        setButtonTarget(pickup.getButtonTarget());
       });
     };
+    const stopObserving = pickup.observeViewport(resize);
     window.addEventListener("resize", resize);
     return () => {
       window.cancelAnimationFrame(frame);
+      stopObserving();
       window.removeEventListener("resize", resize);
     };
   }, [closing, pickup, settled]);
@@ -102,7 +104,13 @@ export function HeldController({ pickup, closing, covered, reducedMotion, onPlay
             ref={buttonRef}
             aria-label="Press A to play Along the Watchtower"
             aria-haspopup="dialog"
-            style={{ left: buttonPosition?.x ?? "50%", top: buttonPosition?.y ?? "65%" }}
+            style={{
+              left: buttonTarget?.x ?? "50%",
+              top: buttonTarget?.y ?? "65%",
+              width: buttonTarget?.width,
+              height: buttonTarget?.height,
+              fontSize: buttonTarget ? Math.max(10, Math.min(19, buttonTarget.width * 0.34)) : undefined,
+            }}
             onClick={pressA}
           >
             <span aria-hidden="true">A</span>
