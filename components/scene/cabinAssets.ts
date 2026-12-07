@@ -49,7 +49,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/hacknc_jump.jpeg",
     textureSrc: "/gallery/thumbs/hacknc_jump.webp",
     title: "HackNC 2023",
-    description: "A picture of the team and I from HackNC 2023!",
+    description: "The team and I from HackNC 2023!",
   },
   {
     id: "photo-02",
@@ -71,7 +71,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/pywteam.jpg",
     textureSrc: "/gallery/thumbs/pywteam.webp",
     title: "Podcast YourWay",
-    description: "A picture of the team and I working on PYW.",
+    description: "The team and I working on Podcast YourWay!",
   },
   {
     id: "photo-04",
@@ -82,7 +82,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/fanclub.jpg",
     textureSrc: "/gallery/thumbs/fanclub.webp",
     title: "Moondog",
-    description: "A picture of me with my friends Mason and Calen at our weekly melee tournament!",
+    description: "My friends Mason, Calen and I at our weekly melee tournament!",
   },
   {
     id: "photo-05",
@@ -104,7 +104,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/crater lake.jpg",
     textureSrc: "/gallery/thumbs/crater-lake.webp",
     title: "Crater Lake",
-    description: "A picture of me on my travels!",
+    description: "Me on my travels! Stopped by Crater Lake this day.",
   },
   {
     id: "photo-07",
@@ -115,7 +115,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/hellopio.jpg",
     textureSrc: "/gallery/thumbs/hellopio.webp",
     title: "UNC Smash",
-    description: "A picture of me playing in tournament at one of our UNC fests.",
+    description: "Me playing in tournament at one of our UNC fests.",
   },
   {
     id: "photo-08",
@@ -126,7 +126,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/lily.jpg",
     textureSrc: "/gallery/thumbs/lily.webp",
     title: "Santa Cruz",
-    description: "A picture of my sister and I after traveling coast to coast.",
+    description: "My sister and I after traveling coast to coast. Can't wait to go back!",
   },
   {
     id: "photo-09",
@@ -137,7 +137,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/tarheel10.jpg",
     textureSrc: "/gallery/thumbs/tarheel10.webp",
     title: "Tarheel 10",
-    description: "A picture of me after running the Tarheel 10-miler. I run it every year!",
+    description: "Me after running the Tarheel 10-miler. I run it every year!",
   },
   {
     id: "photo-10",
@@ -148,7 +148,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/grad.jpg",
     textureSrc: "/gallery/thumbs/grad.webp",
     title: "Graduation",
-    description: "A picture of my friend Noah and I at graduation!",
+    description: "My friend Noah and I at graduation!",
   },
   {
     id: "photo-11",
@@ -159,7 +159,7 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     imageSrc: "/gallery/acting.jpg",
     textureSrc: "/gallery/thumbs/acting.webp",
     title: "Performance",
-    description: "A picture of me performing at a comedy show. I got to work alongside SNL writers, it was super cool!",
+    description: "The cast and I performing at a comedy show. I got to work alongside SNL writers, it was super cool!",
   },
 ];
 
