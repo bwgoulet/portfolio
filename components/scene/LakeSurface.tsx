@@ -46,15 +46,19 @@ const fragmentShader = /* glsl */ `
     float grazing = 1.0 - clamp(viewDirection.y, 0.0, 1.0);
     float haze = smoothstep(36.0, 245.0, distanceToEye);
 
-    vec2 waveUv = lake * vec2(0.105, 0.24) + elapsed * vec2(0.011, -0.017);
+    vec2 waveUv = lake * vec2(0.105, 0.24) + elapsed * vec2(0.007, -0.011);
     vec2 wave = texture2D(ripples, waveUv).rg * 2.0 - 1.0;
-    float rippleFade = (1.0 - smoothstep(38.0, 115.0, distanceToEye)) * mix(1.0, 0.62, shallow);
-    vec3 normal = normalize(vec3(wave.x * 0.25 * rippleFade, 1.0, wave.y * 0.35 * rippleFade));
+    float rippleFade = 1.0 - smoothstep(38.0, 115.0, distanceToEye);
+    float rippleStrength = rippleFade * mix(1.0, 1.08, shallow);
+    vec3 normal = normalize(vec3(wave.x * 0.25 * rippleStrength, 1.0, wave.y * 0.35 * rippleStrength));
     vec3 halfLight = normalize(viewDirection + vec3(0.36, 0.38, -0.85));
-    float glint = pow(max(dot(normal, halfLight), 0.0), 13.0) * 0.085 * rippleFade;
+    float glint = pow(max(dot(normal, halfLight), 0.0), 13.0) * 0.085 * rippleStrength;
+    // Break up the shoreline sheen using both channels of the existing ripple sample.
+    float crest = smoothstep(0.04, 0.36, wave.y - 0.45 * wave.x);
+    glint *= mix(1.0, 0.36 + 0.98 * crest, shallow * rippleFade);
 
     vec3 water = mix(deepColor, shallowColor, 0.85 * shallow);
-    water *= 1.0 + wave.y * 0.30 * rippleFade;
+    water *= 1.0 + wave.y * 0.30 * rippleStrength;
     water += vec3(1.0, 0.86, 0.68) * glint;
     water = mix(water, horizonColor, haze + (1.0 - haze) * grazing * grazing * 0.08);
     gl_FragColor = vec4(water, 1.0);
