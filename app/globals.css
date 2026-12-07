@@ -1494,6 +1494,7 @@ main {
 
 .gallery-controller-overlay,
 .gallery-poker-overlay,
+.gallery-vhs-overlay,
 .luggage-tag-overlay {
   position: fixed;
   z-index: 79;
@@ -1835,6 +1836,77 @@ main {
 
 .gallery-video-player {
   border: 0;
+}
+
+.gallery-vhs-overlay[data-phase="inserting"],
+.gallery-vhs-overlay[data-phase="returning"] {
+  background: radial-gradient(ellipse at center, transparent 45%, #0c0c0e88 100%);
+}
+
+.gallery-vhs-dialog {
+  position: absolute;
+  inset: 0;
+  outline: none;
+  pointer-events: none;
+}
+
+.gallery-vhs-hit,
+.gallery-vhs-label {
+  position: fixed;
+  pointer-events: auto;
+  cursor: auto;
+}
+
+.gallery-vhs-label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: safe center;
+  align-items: center;
+  gap: clamp(0.15rem, 1cqi, 0.5rem) clamp(0.35rem, 2cqi, 1rem);
+  padding: clamp(0.28rem, 2cqi, 0.9rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+  border-top: clamp(3px, 0.55vw, 8px) solid #7b332b;
+  background:
+    repeating-linear-gradient(8deg, transparent 0 5px, #76512a0a 6px 7px),
+    radial-gradient(ellipse at 40% 38%, #f0dfb7 35%, #d8bb8c 100%);
+  color: #35231d;
+  text-align: left;
+  font-family: Georgia, serif;
+}
+
+.gallery-vhs-label h2 {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: clamp(1rem, 6.1cqi, 2.25rem);
+  line-height: 1.05;
+}
+
+.gallery-vhs-label p {
+  margin: 0;
+  font-size: clamp(0.75rem, 3.2cqi, 1.08rem);
+  line-height: 1.18;
+}
+
+.gallery-vhs-label button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  border: 1px solid #522921;
+  border-radius: 3px;
+  background: #733027;
+  color: #fff4da;
+  font: 700 clamp(0.75rem, 3.15cqi, 1rem)/1 system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.gallery-vhs-label button:hover { background: #50221b; }
+
+.gallery-vhs-label button:focus-visible {
+  outline: 2px solid #46241c;
+  outline-offset: 2px;
 }
 
 .gallery-object-caption {

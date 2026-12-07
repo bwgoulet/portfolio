@@ -32,7 +32,9 @@ import {
 import { createControllerPickup } from "./galleryController";
 import { createControllerMoldings } from "./galleryControllerMoldings";
 import { CabinPokerCase } from "./CabinPokerCase";
+import { CabinVhsDeck } from "./CabinVhsDeck";
 import type { GalleryPokerPickup } from "./galleryPoker";
+import type { GalleryVhsPickup } from "./galleryVhs";
 import { GalleryShelves } from "./GalleryShelves";
 import { projectLandmarkPlane } from "./landmarkProjection";
 import { SceneObjectButton } from "./SceneObjectButton";
@@ -74,9 +76,6 @@ const CONTROLLER_STAND_TOP = 0.035;
 // The shell clears the rear support and the shelf edge at the full hover scale.
 const CONTROLLER_SHELF_Z = 0.105;
 const CONTROLLER_SHELF_ROTATION: [number, number, number, "YXZ"] = [Math.PI / 2, -0.25, 0, "YXZ"];
-
-const TAPE_START_Z = -0.65;
-const TAPE_INSERTED_Z = -0.115;
 
 const clearTextureSlot = (material: THREE.Material, slot: string) => {
   if (!(slot in material)) return;
@@ -139,6 +138,7 @@ type CabinInteriorProps = {
   visible: boolean;
   photosInteractive: boolean;
   onPhotoSelect: (photoId: string, origin: GalleryMediaOrigin | null, control: HTMLButtonElement | null) => void;
+  onVhsSelect: (pickup: GalleryVhsPickup, origin: GalleryMediaOrigin, control: HTMLButtonElement | null) => void;
   onControllerSelect: (pickup: GalleryControllerPickup, control: HTMLButtonElement | null) => void;
   onPokerCaseSelect: (pickup: GalleryPokerPickup, control: HTMLButtonElement | null) => void;
   reducedMotion: boolean;
@@ -166,6 +166,7 @@ export const CabinInterior = memo(function CabinInterior({
   visible,
   photosInteractive,
   onPhotoSelect,
+  onVhsSelect,
   onControllerSelect,
   onPokerCaseSelect,
   reducedMotion,
@@ -294,8 +295,6 @@ export const CabinInterior = memo(function CabinInterior({
   const galleryControls = useRef<Record<string, HTMLButtonElement | null>>({});
   const cabinInteriorRef = useRef<THREE.Group | null>(null);
   const dragonFrameRef = useRef<THREE.Group | null>(null);
-  const crtRef = useRef<THREE.Group | null>(null);
-  const tapeRef = useRef<THREE.Group | null>(null);
   const controllerRef = useRef<THREE.Group | null>(null);
   const controllerHovering = useRef(false);
   const controllerHoverTween = useRef<ReturnType<typeof animateValue> | null>(null);
@@ -456,9 +455,8 @@ export const CabinInterior = memo(function CabinInterior({
   function activateMedia(id: string, width: number, height: number, photo?: GalleryPhoto) {
     if (!photosInteractive) return;
     const surface = surfaceRefs.current[id];
-    const isCRT = id === GALLERY_CRT_ID;
-    const display = isCRT ? surface : surface?.parent;
-    const hoverGroup = isCRT ? crtRef.current : display?.parent;
+    const display = surface?.parent;
+    const hoverGroup = display?.parent;
     const resetHover = () => {
       hoverGroup?.scale.setScalar(1);
       if (photo) hoverGroup?.position.set(...photo.position);
@@ -467,12 +465,10 @@ export const CabinInterior = memo(function CabinInterior({
       gsap.killTweensOf(hoverGroup.scale);
       gsap.killTweensOf(hoverGroup.position);
     }
-    if (isCRT) resetHover();
     if (hoveredPhotoIdRef.current === id) hoveredPhotoIdRef.current = null;
     setInteractiveCursor(false);
 
     const project = () => surface ? projectLandmarkPlane(surface, camera, gl.domElement, width, height) : null;
-    const tape = isCRT ? tapeRef.current : null;
     onPhotoSelect(id, {
       initialAnchor: project(),
       getAnchor: () => {
@@ -483,25 +479,18 @@ export const CabinInterior = memo(function CabinInterior({
         if (!lifted) resetHover();
         if (display) display.visible = !lifted;
       },
-      insertTape: tape ? (onInserted) => {
-        tape.visible = true;
-        tape.position.z = TAPE_START_Z;
-        const tween = animateValue(tape.position, {
-          z: TAPE_INSERTED_Z,
-          duration: 0.31,
-          ease: "power2.inOut",
-          onComplete: () => {
-            tape.visible = false;
-            onInserted();
-          },
-        });
-        return () => {
-          tween.kill();
-          tape.visible = false;
-          tape.position.z = TAPE_START_Z;
-        };
-      } : undefined,
     }, galleryControls.current[id] ?? null);
+  }
+
+  function activateVhs(pickup: GalleryVhsPickup, control: HTMLButtonElement | null) {
+    const screen = surfaceRefs.current[GALLERY_CRT_ID];
+    const project = () => screen ? projectLandmarkPlane(screen, camera, gl.domElement, ...GALLERY_CRT_SCREEN) : null;
+    onVhsSelect(pickup, {
+      initialAnchor: project(),
+      getAnchor: project,
+      // The physical CRT keeps its poster while the viewer layers the player over it.
+      setLifted: () => {},
+    }, control);
   }
 
   function activatePhoto(photo: GalleryPhoto) {
@@ -630,7 +619,7 @@ export const CabinInterior = memo(function CabinInterior({
         scale={0.036}
       />
 
-      <group position={[DESK_X, deskTop, CRT_Z]} rotation={[0, Math.PI + 0.29, 0]} ref={crtRef}>
+      <group position={[DESK_X, deskTop, CRT_Z]} rotation={[0, Math.PI + 0.29, 0]}>
         <group scale={crtScale}>
           <primitive object={crtModel.scene}>
             <mesh position={[-0.13, 0.618, -0.181]} rotation={[0, Math.PI, 0]}>
@@ -645,61 +634,13 @@ export const CabinInterior = memo(function CabinInterior({
               <planeGeometry args={GALLERY_CRT_SCREEN} />
               <meshBasicMaterial color="#e0e5e2" map={crtThumbnailTexture} toneMapped={false} />
             </mesh>
-            {/* The compact deck fits between the CRT feet under the bezel. */}
-            <group position={[-0.124, -0.41, 0.065]}>
-              <mesh>
-                <boxGeometry args={[1.28, 0.2, 0.7]} />
-                <meshStandardMaterial color="#343539" roughness={0.78} />
-              </mesh>
-              <mesh position={[-0.017, 0.009, -0.351]} rotation={[0, Math.PI, 0]}>
-                <planeGeometry args={[1.01, 0.109]} />
-                <meshBasicMaterial color="#161618" />
-              </mesh>
-              <group ref={tapeRef} visible={false} position={[-0.017, 0.009, TAPE_START_Z]}>
-                <mesh>
-                  <boxGeometry args={[0.92, 0.084, 0.46]} />
-                  <meshStandardMaterial color="#222125" roughness={0.86} />
-                </mesh>
-                <mesh position={[0, 0.044, -0.02]}>
-                  <boxGeometry args={[0.62, 0.004, 0.22]} />
-                  <meshStandardMaterial color="#c3b8a2" roughness={1} />
-                </mesh>
-              </group>
-            </group>
           </primitive>
-          <mesh
-            position={[0, crtModel.size.y / 2, 0]}
-            onPointerEnter={(event) => {
-              if (!photosInteractive || !crtRef.current) return;
-              event.stopPropagation();
-              setArtworkHover(crtRef.current, true);
-            }}
-            onPointerLeave={() => {
-              if (photosInteractive && crtRef.current) setArtworkHover(crtRef.current, false);
-            }}
-            onClick={(event) => {
-              if (!photosInteractive) return;
-              event.stopPropagation();
-              activateMedia(GALLERY_CRT_ID, ...GALLERY_CRT_SCREEN);
-            }}
-          >
-            <boxGeometry args={[crtModel.size.x + 0.12, crtModel.size.y + 0.12, crtModel.size.z + 0.12]} />
-            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-          </mesh>
+          <CabinVhsDeck interactive={photosInteractive} reducedMotion={reducedMotion} crtSize={crtModel.size} onSelect={activateVhs} />
         </group>
-        <SceneObjectButton
-          id={GALLERY_CRT_ID}
-          label="Play carolina in my mind"
-          position={[0, 0.22, -0.15]}
-          enabled={photosInteractive}
-          onActivate={() => activateMedia(GALLERY_CRT_ID, ...GALLERY_CRT_SCREEN)}
-          onRegister={registerGalleryControl}
-        />
       </group>
 
-      {/* The open lid stays clear of the tape as it slides into the CRT. */}
       <CabinPokerCase
-        position={[-0.429, deskTop, 0.029]}
+        position={[-0.604, deskTop, 0.015]}
         interactive={photosInteractive}
         onSelect={onPokerCaseSelect}
       />

@@ -14,7 +14,6 @@ export type GalleryMediaOrigin = {
   initialAnchor: LandmarkPlaneAnchor | null;
   getAnchor: () => LandmarkPlaneAnchor | null;
   setLifted: (lifted: boolean) => void;
-  insertTape?: (onInserted: () => void) => () => void;
 };
 
 export type GalleryControllerPickup = {

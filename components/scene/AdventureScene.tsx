@@ -29,11 +29,13 @@ import { LightingAtmosphere } from "./LightingAtmosphere";
 import { LowPolyEnvironment } from "./LowPolyEnvironment";
 import { InteractionState, InteractiveTarget } from "./types";
 import { CABIN_INTERIOR_ARTWORKS, CONTROLLER_VIDEO, DRAGON_GATE_ARTWORK, GALLERY_PHOTOS } from "./cabinAssets";
-import type { GalleryControllerPickup, GalleryMediaOrigin } from "./galleryPresentation";
+import { GALLERY_CRT_ID, type GalleryControllerPickup, type GalleryMediaOrigin } from "./galleryPresentation";
+import { GalleryVhsViewer } from "./GalleryVhsViewer";
 import { GalleryViewer } from "./GalleryViewer";
 import { HeldController } from "./HeldController";
 import { HeldPokerCase } from "./HeldPokerCase";
 import type { GalleryPokerPickup } from "./galleryPoker";
+import type { GalleryVhsPickup } from "./galleryVhs";
 import { PROJECT_NOTES, PROJECT_NOTE_RECORD } from "./projectNotes";
 import { ProjectSheet } from "./ProjectSheet";
 import { EXPERIENCE_ENTRIES, EXPERIENCE_RECORD } from "./experienceData";
@@ -395,6 +397,7 @@ export function AdventureScene() {
     id: string;
     origin: GalleryMediaOrigin | null;
     closing: boolean;
+    vhs?: GalleryVhsPickup;
   } | null>(null);
   const [controllerSelection, setControllerSelection] = useState<{
     pickup: GalleryControllerPickup;
@@ -662,6 +665,11 @@ export function AdventureScene() {
   const openGalleryDetail = useCallback((id: string, origin: GalleryMediaOrigin | null, control: HTMLButtonElement | null) => {
     lastTriggerRef.current = control;
     setGallerySelection((current) => current ?? { id, origin, closing: false });
+  }, []);
+
+  const openVhs = useCallback((vhs: GalleryVhsPickup, origin: GalleryMediaOrigin, control: HTMLButtonElement | null) => {
+    lastTriggerRef.current = control;
+    setGallerySelection((current) => current ?? { id: GALLERY_CRT_ID, origin, closing: false, vhs });
   }, []);
 
   const openController = useCallback((pickup: GalleryControllerPickup, control: HTMLButtonElement | null) => {
@@ -1419,6 +1427,7 @@ export function AdventureScene() {
                       interactionState === "cabinCloseup" && !isFreeModeEnabled && !gallerySelection && !controllerSelection && !pokerPickup
                     }
                     onPhotoSelect={openGalleryDetail}
+                    onVhsSelect={openVhs}
                     onControllerSelect={openController}
                     onPokerCaseSelect={openPokerCase}
                   />
@@ -1586,7 +1595,17 @@ export function AdventureScene() {
         <HeldPokerCase pickup={pokerPickup} reducedMotion={reducedMotion} onDismiss={dismissPokerCase} />
       )}
 
-      {interactionState === "cabinCloseup" && gallerySelection && selectedGalleryPhoto && (
+      {interactionState === "cabinCloseup" && gallerySelection && selectedGalleryPhoto && (gallerySelection.vhs ? (
+        <GalleryVhsViewer
+          entry={selectedGalleryPhoto}
+          pickup={gallerySelection.vhs}
+          origin={gallerySelection.origin}
+          closing={gallerySelection.closing}
+          reducedMotion={reducedMotion}
+          onClose={closeGalleryDetail}
+          onDismiss={dismissGalleryDetail}
+        />
+      ) : (
         <GalleryViewer
           key={gallerySelection.id}
           entry={selectedGalleryPhoto}
@@ -1596,7 +1615,7 @@ export function AdventureScene() {
           onClose={closeGalleryDetail}
           onDismiss={dismissGalleryDetail}
         />
-      )}
+      ))}
 
       {interactionState === "dartboardCloseup" && (
         <article

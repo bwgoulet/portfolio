@@ -6,7 +6,7 @@ import { MOTION_TIERS } from "@/config/sceneConfig";
 import { animateValue } from "@/lib/animation";
 import { CABIN_DISPLAY_GRIDS, type GalleryDetail, type GalleryFramedPrint, type GalleryPhoto } from "./cabinAssets";
 import {
-  GALLERY_CRT_SCREEN, GALLERY_GRID_GAP, GALLERY_PRINT_INSET,
+  GALLERY_CRT_ID, GALLERY_CRT_SCREEN, GALLERY_GRID_GAP, GALLERY_PRINT_INSET,
   galleryGridTiles, type GalleryMediaOrigin,
 } from "./galleryPresentation";
 import { fitLandmarkAnchor } from "./landmarkProjection";
@@ -94,6 +94,7 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
   const framedPrint = "framedPrint" in entry ? entry.framedPrint : undefined;
   const videoEmbedUrl = "galleryVideoEmbedUrl" in entry ? entry.galleryVideoEmbedUrl : undefined;
   const videoPoster = "videoPoster" in entry ? entry.videoPoster : undefined;
+  const isCrtVideo = Boolean(videoEmbedUrl) && entry.id === GALLERY_CRT_ID;
   const kind = videoEmbedUrl ? "video" : framedPrint ? "artwork"
     : CABIN_DISPLAY_GRIDS.some(({ id }) => id === entry.id) ? "frame" : "print";
   const aspect = videoEmbedUrl ? ("videoAspect" in entry ? entry.videoAspect : undefined) ?? VIDEO_ASPECT
@@ -107,6 +108,7 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
   const started = useRef(false);
   const lifted = useRef(false);
   const [ready, setReady] = useState(false);
+  const [playerLoaded, setPlayerLoaded] = useState(false);
   const [turnedOver, setTurnedOver] = useState(false);
   const backVisible = turnedOver && !closing;
   const { backdropProps, onDialogKeyDown } = useOverlayDismiss(onClose, dialogRef);
@@ -125,7 +127,6 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
     const motion = motionRef.current;
     const timing = galleryMotion[kind === "artwork" ? "frame" : kind];
     let tween: ReturnType<typeof animateValue> | undefined;
-    let cancelTape: (() => void) | undefined;
 
     function paint() {
       if (!overlay || !face) return;
@@ -194,19 +195,18 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
           onComplete: finish,
         });
       }
-    } else if (!reducedMotion && !started.current && origin?.initialAnchor && origin.insertTape) {
-      cancelTape = origin.insertTape(open);
     } else {
       open();
     }
 
     return () => {
-      cancelTape?.();
       tween?.kill();
     };
   }, [closing, kind, onDismiss, origin, reducedMotion]);
 
   const showingControls = ready && !closing;
+  const mountPlayer = Boolean(videoEmbedUrl) && !closing && (ready || isCrtVideo);
+  const showPlayer = showingControls && (!isCrtVideo || playerLoaded);
   return (
     <div className="note-detail gallery-media-overlay" ref={overlayRef} {...backdropProps}>
       <div
@@ -226,17 +226,22 @@ export function GalleryViewer({ entry, origin, closing, reducedMotion, onClose, 
         <div className="gallery-object-mount" ref={mountRef}>
           <div className="gallery-object-face" ref={faceRef}>
             {videoEmbedUrl ? (
-              showingControls ? (
-                <iframe
-                  className="gallery-video-player"
-                  src={videoEmbedUrl}
-                  title={entry.title}
-                  allow="autoplay; encrypted-media; picture-in-picture"
-                  allowFullScreen
-                />
-              ) : videoPoster ? (
-                <Image className="gallery-screen-poster" src={videoPoster} alt="" width={256} height={144} unoptimized loading="eager" />
-              ) : null
+              <>
+                {videoPoster && !showPlayer && (
+                  <Image className="gallery-screen-poster" src={videoPoster} alt="" width={256} height={144} unoptimized loading="eager" />
+                )}
+                {mountPlayer && (
+                  <iframe
+                    className="gallery-video-player"
+                    src={isCrtVideo ? `${videoEmbedUrl}?autoplay=true` : videoEmbedUrl}
+                    title={entry.title}
+                    allow="autoplay; encrypted-media; picture-in-picture"
+                    allowFullScreen
+                    onLoad={isCrtVideo ? () => setPlayerLoaded(true) : undefined}
+                    style={showPlayer ? undefined : { visibility: "hidden", position: "absolute", inset: 0 }}
+                  />
+                )}
+              </>
             ) : framedPrint ? (
               <GalleryTurnablePrint
                 entry={entry}
