@@ -17,6 +17,7 @@ export type GalleryDetail = Pick<
 > & {
   descriptionList?: string[];
   videoEmbedUrl?: string;
+  videoSrc?: string;
 };
 
 export const GALLERY_PHOTOS: GalleryPhoto[] = [
@@ -205,6 +206,7 @@ export const CABIN_INTERIOR_ARTWORKS: GalleryDetail[] = [
     title: "carolina in my mind",
     description:
       "A short film I made around the time I graduated from UNC.",
+    videoSrc: "/gallery/carolina-in-my-mind.mp4",
     videoEmbedUrl: "https://www.youtube.com/embed/LED7Pzxuee8",
   },
 ];

@@ -1,12 +1,13 @@
 "use client";
 
 import gsap from "gsap";
-import { memo, useEffect, useMemo, useRef } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import { useGLTF, useTexture } from "@react-three/drei";
 import { useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { PALETTE, SCENE_ANCHORS, SCENE_QUALITY_PRESETS, type SceneQualityTier } from "@/config/sceneConfig";
 import { VISUAL_TOKENS } from "@/config/visualTokens";
+import { animateValue } from "@/lib/animation";
 
 import {
   CABIN_DISPLAY_GRIDS,
@@ -15,6 +16,19 @@ import {
   GALLERY_PHOTOS,
   type GalleryPhoto,
 } from "./cabinAssets";
+import {
+  createGalleryGridGeometry,
+  GALLERY_CRT_ID,
+  GALLERY_CRT_SCREEN,
+  GALLERY_CRT_THUMBNAIL,
+  GALLERY_FRAME_INSERT,
+  GALLERY_FRAME_SIZE,
+  GALLERY_GRID_MAT,
+  GALLERY_PRINT_INSET,
+  type GalleryMediaOrigin,
+} from "./galleryPresentation";
+import { projectLandmarkPlane } from "./landmarkProjection";
+import { SceneObjectButton } from "./SceneObjectButton";
 
 const configureRepeatingTexture = (
   texture: THREE.Texture,
@@ -36,7 +50,6 @@ const setInteractiveCursor = (isPointer: boolean) => {
 };
 
 const PHOTO_COLORS = VISUAL_TOKENS.scene.cabinInterior.photoPalette;
-const PHOTO_MAT_EDGE = 0.009;
 const DISPLAY_GRID_TEXTURE_SOURCES = CABIN_DISPLAY_GRIDS.map(({ textureSrc }) => textureSrc);
 const FLOOR_TOP = 0.13;
 const DESK_X = -0.57;
@@ -45,8 +58,8 @@ const CRT_Z = -0.385;
 const DESK_SHELF_DEPTH = 0.16;
 const DESK_SHELF_THICKNESS = 0.032;
 
-// The bezel in CRT.glb exposes a 1.69 by 1.32 opening on the model's -Z face.
-const CRT_IMAGE_SIZE: [number, number] = [1.62, 1.25];
+const TAPE_START_Z = -0.65;
+const TAPE_INSERTED_Z = -0.115;
 
 const clearTextureSlot = (material: THREE.Material, slot: string) => {
   if (!(slot in material)) return;
@@ -88,7 +101,8 @@ const forceDiffuseOnlyOnSceneMaterials = (scene: THREE.Object3D) => {
 type CabinInteriorProps = {
   visible: boolean;
   photosInteractive: boolean;
-  onPhotoSelect: (photoId: string) => void;
+  onPhotoSelect: (photoId: string, origin: GalleryMediaOrigin | null, control: HTMLButtonElement | null) => void;
+  reducedMotion: boolean;
   qualityTier: SceneQualityTier;
 };
 
@@ -113,6 +127,7 @@ export const CabinInterior = memo(function CabinInterior({
   visible,
   photosInteractive,
   onPhotoSelect,
+  reducedMotion,
   qualityTier,
 }: CabinInteriorProps) {
   const quality = SCENE_QUALITY_PRESETS[qualityTier];
@@ -220,10 +235,14 @@ export const CabinInterior = memo(function CabinInterior({
     [galleryTextureSources, galleryTextures],
   );
   const displayGridTextures = useTexture(DISPLAY_GRID_TEXTURE_SOURCES);
-  const crtThumbnailTexture = useTexture("/gallery/thumbs/vidthumb.webp");
+  const displayGridGeometry = useMemo(() => CABIN_DISPLAY_GRIDS.map(({ id }) => createGalleryGridGeometry(id)), []);
+  const crtThumbnailTexture = useTexture(GALLERY_CRT_THUMBNAIL);
   const photoRefs = useRef<Record<string, THREE.Group | null>>({});
+  const surfaceRefs = useRef<Record<string, THREE.Mesh | null>>({});
+  const galleryControls = useRef<Record<string, HTMLButtonElement | null>>({});
   const cabinInteriorRef = useRef<THREE.Group | null>(null);
   const crtRef = useRef<THREE.Group | null>(null);
+  const tapeRef = useRef<THREE.Group | null>(null);
   const hoveredPhotoIdRef = useRef<string | null>(null);
   const [woodFloorTexture, wallTexture, tableTexture] = useTexture([
     "/textures-optimized/wood_floor_worn_diff_4k.jpg",
@@ -231,7 +250,10 @@ export const CabinInterior = memo(function CabinInterior({
     "/textures-optimized/oak_veneer_01_diff_4k.jpg",
   ]);
   const gl = useThree((state) => state.gl);
+  const camera = useThree((state) => state.camera);
   const maxAnisotropy = gl.capabilities.getMaxAnisotropy();
+
+  useEffect(() => () => displayGridGeometry.forEach((geometry) => geometry.dispose()), [displayGridGeometry]);
 
   useMemo(() => {
     displayGridTextures.forEach((texture) => {
@@ -239,7 +261,7 @@ export const CabinInterior = memo(function CabinInterior({
       texture.anisotropy = 4;
       texture.needsUpdate = true;
     });
-    const screenAspect = CRT_IMAGE_SIZE[0] / CRT_IMAGE_SIZE[1];
+    const screenAspect = GALLERY_CRT_SCREEN[0] / GALLERY_CRT_SCREEN[1];
     const image = crtThumbnailTexture.image as
       | { width: number; height: number }
       | undefined;
@@ -295,6 +317,7 @@ export const CabinInterior = memo(function CabinInterior({
     const group = photoRefs.current[photo.id];
     if (!group) return;
     setInteractiveCursor(true);
+    if (reducedMotion) return;
     gsap.killTweensOf(group.scale);
     gsap.killTweensOf(group.position);
     gsap.to(group.scale, {
@@ -317,6 +340,7 @@ export const CabinInterior = memo(function CabinInterior({
     const group = photoRefs.current[photo.id];
     if (!group) return;
     setInteractiveCursor(false);
+    if (reducedMotion) return;
     gsap.killTweensOf(group.scale);
     gsap.killTweensOf(group.position);
     gsap.to(group.scale, {
@@ -336,6 +360,7 @@ export const CabinInterior = memo(function CabinInterior({
   const setArtworkHover = (object: THREE.Object3D, hovered: boolean) => {
     const scale = hovered ? 1.03 : 1;
     setInteractiveCursor(hovered);
+    if (reducedMotion) return;
     gsap.killTweensOf(object.scale);
     gsap.to(object.scale, {
       x: scale,
@@ -345,6 +370,65 @@ export const CabinInterior = memo(function CabinInterior({
       ease: "power2.out",
     });
   };
+
+  const registerGalleryControl = useCallback((id: string, control: HTMLButtonElement | null) => {
+    galleryControls.current[id] = control;
+  }, []);
+
+  function activateMedia(id: string, width: number, height: number, photo?: GalleryPhoto) {
+    if (!photosInteractive) return;
+    const surface = surfaceRefs.current[id];
+    const isCRT = id === GALLERY_CRT_ID;
+    const display = isCRT ? surface : surface?.parent;
+    const hoverGroup = isCRT ? crtRef.current : display?.parent;
+    const resetHover = () => {
+      hoverGroup?.scale.setScalar(1);
+      if (photo) hoverGroup?.position.set(...photo.position);
+    };
+    if (hoverGroup) {
+      gsap.killTweensOf(hoverGroup.scale);
+      gsap.killTweensOf(hoverGroup.position);
+    }
+    if (isCRT) resetHover();
+    if (hoveredPhotoIdRef.current === id) hoveredPhotoIdRef.current = null;
+    setInteractiveCursor(false);
+
+    const project = () => surface ? projectLandmarkPlane(surface, camera, gl.domElement, width, height) : null;
+    const tape = isCRT ? tapeRef.current : null;
+    onPhotoSelect(id, {
+      initialAnchor: project(),
+      getAnchor: () => {
+        resetHover();
+        return project();
+      },
+      setLifted: (lifted) => {
+        if (!lifted) resetHover();
+        if (display) display.visible = !lifted;
+      },
+      insertTape: tape ? (onInserted) => {
+        tape.visible = true;
+        tape.position.z = TAPE_START_Z;
+        const tween = animateValue(tape.position, {
+          z: TAPE_INSERTED_Z,
+          duration: 0.31,
+          ease: "power2.inOut",
+          onComplete: () => {
+            tape.visible = false;
+            onInserted();
+          },
+        });
+        return () => {
+          tween.kill();
+          tape.visible = false;
+          tape.position.z = TAPE_START_Z;
+        };
+      } : undefined,
+    }, galleryControls.current[id] ?? null);
+  }
+
+  function activatePhoto(photo: GalleryPhoto) {
+    activateMedia(photo.id, photo.size[0] + 0.016, photo.size[1] + 0.016, photo);
+  }
 
   const isDisplayGridHit = <TEvent extends Event>(
     event: ThreeEvent<TEvent>,
@@ -440,10 +524,35 @@ export const CabinInterior = memo(function CabinInterior({
               <planeGeometry args={[1.73, 1.36]} />
               <meshBasicMaterial color="#1a1c1a" toneMapped={false} />
             </mesh>
-            <mesh position={[-0.13, 0.618, -0.194]} rotation={[0, Math.PI, 0]}>
-              <planeGeometry args={CRT_IMAGE_SIZE} />
+            <mesh
+              ref={(mesh) => { surfaceRefs.current[GALLERY_CRT_ID] = mesh; }}
+              position={[-0.13, 0.618, -0.194]}
+              rotation={[0, Math.PI, 0]}
+            >
+              <planeGeometry args={GALLERY_CRT_SCREEN} />
               <meshBasicMaterial color="#e0e5e2" map={crtThumbnailTexture} toneMapped={false} />
             </mesh>
+            {/* The compact deck fits between the CRT feet under the bezel. */}
+            <group position={[-0.124, -0.41, 0.065]}>
+              <mesh>
+                <boxGeometry args={[1.28, 0.2, 0.7]} />
+                <meshStandardMaterial color="#343539" roughness={0.78} />
+              </mesh>
+              <mesh position={[-0.017, 0.009, -0.351]} rotation={[0, Math.PI, 0]}>
+                <planeGeometry args={[1.01, 0.109]} />
+                <meshBasicMaterial color="#161618" />
+              </mesh>
+              <group ref={tapeRef} visible={false} position={[-0.017, 0.009, TAPE_START_Z]}>
+                <mesh>
+                  <boxGeometry args={[0.92, 0.084, 0.46]} />
+                  <meshStandardMaterial color="#222125" roughness={0.86} />
+                </mesh>
+                <mesh position={[0, 0.044, -0.02]}>
+                  <boxGeometry args={[0.62, 0.004, 0.22]} />
+                  <meshStandardMaterial color="#c3b8a2" roughness={1} />
+                </mesh>
+              </group>
+            </group>
           </primitive>
           <mesh
             position={[0, crtModel.size.y / 2, 0]}
@@ -453,18 +562,26 @@ export const CabinInterior = memo(function CabinInterior({
               setArtworkHover(crtRef.current, true);
             }}
             onPointerLeave={() => {
-              if (crtRef.current) setArtworkHover(crtRef.current, false);
+              if (photosInteractive && crtRef.current) setArtworkHover(crtRef.current, false);
             }}
             onClick={(event) => {
               if (!photosInteractive) return;
               event.stopPropagation();
-              onPhotoSelect("artwork-crt-video");
+              activateMedia(GALLERY_CRT_ID, ...GALLERY_CRT_SCREEN);
             }}
           >
             <boxGeometry args={[crtModel.size.x + 0.12, crtModel.size.y + 0.12, crtModel.size.z + 0.12]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
         </group>
+        <SceneObjectButton
+          id={GALLERY_CRT_ID}
+          label="Play carolina in my mind"
+          position={[0, 0.22, -0.15]}
+          enabled={photosInteractive}
+          onActivate={() => activateMedia(GALLERY_CRT_ID, ...GALLERY_CRT_SCREEN)}
+          onRegister={registerGalleryControl}
+        />
       </group>
 
       <group position={[-0.85, 1.085, CRT_Z]} rotation={[0, Math.PI / 2, 0]}>
@@ -506,22 +623,35 @@ export const CabinInterior = memo(function CabinInterior({
               setArtworkHover(event.eventObject, true);
             }}
             onPointerLeave={(event) => {
-              setArtworkHover(event.eventObject, false);
+              if (photosInteractive) setArtworkHover(event.eventObject, false);
             }}
             onClick={(event) => {
               if (!isDisplayGridHit(event)) return;
               event.stopPropagation();
-              onPhotoSelect(artwork.id);
+              activateMedia(artwork.id, GALLERY_FRAME_SIZE, GALLERY_FRAME_SIZE);
             }}
           >
-            <mesh receiveShadow>
-              <boxGeometry args={[0.302, 0.302, 0.036]} />
-              <meshStandardMaterial color={cabinInterior.shelfWood} roughness={0.94} />
-            </mesh>
-            <mesh position={[0, 0, 0.019]}>
-              <planeGeometry args={[0.272, 0.272]} />
-              <meshBasicMaterial map={displayGridTextures[index]} color="#d9d5cb" toneMapped={false} />
-            </mesh>
+            <group>
+              <mesh receiveShadow>
+                <boxGeometry args={[GALLERY_FRAME_SIZE, GALLERY_FRAME_SIZE, 0.036]} />
+                <meshStandardMaterial color={cabinInterior.shelfWood} roughness={0.94} />
+              </mesh>
+              <mesh ref={(mesh) => { surfaceRefs.current[artwork.id] = mesh; }} position={[0, 0, 0.019]}>
+                <planeGeometry args={[GALLERY_FRAME_INSERT, GALLERY_FRAME_INSERT]} />
+                <meshBasicMaterial color={GALLERY_GRID_MAT} toneMapped={false} />
+              </mesh>
+              <mesh geometry={displayGridGeometry[index]} position={[0, 0, 0.02]}>
+                <meshBasicMaterial map={displayGridTextures[index]} toneMapped={false} />
+              </mesh>
+            </group>
+            <SceneObjectButton
+              id={artwork.id}
+              label={`View ${artwork.title}`}
+              position={[0, 0, 0.025]}
+              enabled={photosInteractive}
+              onActivate={() => activateMedia(artwork.id, GALLERY_FRAME_SIZE, GALLERY_FRAME_SIZE)}
+              onRegister={registerGalleryControl}
+            />
           </group>
         ))}
       </group>
@@ -626,28 +756,20 @@ export const CabinInterior = memo(function CabinInterior({
             photoRefs.current[photo.id] = group;
           }}
         >
-          <mesh>
-            <planeGeometry args={photo.size} />
-            <meshBasicMaterial
-              color={PHOTO_COLORS[index % PHOTO_COLORS.length]}
-            />
-          </mesh>
-          <mesh name={`gallery-photo-${photo.id}`} position={[0, 0, 0.001]}>
-            <planeGeometry
-              args={[photo.size[0] - 2 * PHOTO_MAT_EDGE, photo.size[1] - 2 * PHOTO_MAT_EDGE]}
-            />
-            <meshBasicMaterial
-              color="#e0d7ca"
-              map={galleryTextureBySrc[photo.textureSrc]}
-              toneMapped={false}
-            />
-          </mesh>
-          <mesh position={[0, 0, -0.002]}>
-            <planeGeometry
-              args={[photo.size[0] + 0.016, photo.size[1] + 0.016]}
-            />
-            <meshStandardMaterial color={PALETTE.cabinWall} flatShading />
-          </mesh>
+          <group>
+            <mesh>
+              <planeGeometry args={photo.size} />
+              <meshBasicMaterial color={PHOTO_COLORS[index % PHOTO_COLORS.length]} />
+            </mesh>
+            <mesh name={`gallery-photo-${photo.id}`} position={[0, 0, 0.001]}>
+              <planeGeometry args={[photo.size[0] - 2 * GALLERY_PRINT_INSET, photo.size[1] - 2 * GALLERY_PRINT_INSET]} />
+              <meshBasicMaterial color="#e0d7ca" map={galleryTextureBySrc[photo.textureSrc]} toneMapped={false} />
+            </mesh>
+            <mesh ref={(mesh) => { surfaceRefs.current[photo.id] = mesh; }} position={[0, 0, -0.002]}>
+              <planeGeometry args={[photo.size[0] + 0.016, photo.size[1] + 0.016]} />
+              <meshStandardMaterial color={PALETTE.cabinWall} flatShading />
+            </mesh>
+          </group>
           <mesh
             position={[photo.pinOffsetX, photo.size[1] * 0.5 + 0.012, 0.004]}
             castShadow
@@ -679,7 +801,7 @@ export const CabinInterior = memo(function CabinInterior({
             onClick={(event) => {
               if (!photosInteractive) return;
               event.stopPropagation();
-              onPhotoSelect(photo.id);
+              activatePhoto(photo);
             }}
           >
             <boxGeometry
@@ -687,6 +809,14 @@ export const CabinInterior = memo(function CabinInterior({
             />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
+          <SceneObjectButton
+            id={photo.id}
+            label={`View ${photo.title}`}
+            position={[0, 0, 0.025]}
+            enabled={photosInteractive}
+            onActivate={() => activatePhoto(photo)}
+            onRegister={registerGalleryControl}
+          />
         </group>
       ))}
     </group>

@@ -3,7 +3,6 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, useProgress } from "@react-three/drei";
 import dynamic from "next/dynamic";
-import Image from "next/image";
 import {
   Component,
   Suspense,
@@ -30,6 +29,8 @@ import { LightingAtmosphere } from "./LightingAtmosphere";
 import { LowPolyEnvironment } from "./LowPolyEnvironment";
 import { InteractionState, InteractiveTarget } from "./types";
 import { CABIN_INTERIOR_ARTWORKS, GALLERY_PHOTOS } from "./cabinAssets";
+import type { GalleryMediaOrigin } from "./galleryPresentation";
+import { GalleryViewer } from "./GalleryViewer";
 import { PROJECT_NOTES, PROJECT_NOTE_RECORD } from "./projectNotes";
 import { ProjectSheet } from "./ProjectSheet";
 import { EXPERIENCE_ENTRIES, EXPERIENCE_RECORD } from "./experienceData";
@@ -387,9 +388,11 @@ export function AdventureScene() {
     origin: ExperiencePatchOrigin | null;
     closing: boolean;
   } | null>(null);
-  const [selectedGalleryPhotoId, setSelectedGalleryPhotoId] = useState<
-    string | null
-  >(null);
+  const [gallerySelection, setGallerySelection] = useState<{
+    id: string;
+    origin: GalleryMediaOrigin | null;
+    closing: boolean;
+  } | null>(null);
   const [selectedStateId, setSelectedStateId] = useState<string | null>(null);
   const [introductionDialog, setIntroductionDialog] = useState<
     { kind: "introduction"; origin: IntroductionOrigin | null } | { kind: "resume" } | null
@@ -497,7 +500,7 @@ export function AdventureScene() {
   const isDetailDialogOpen =
     projectSelection !== null ||
     experienceSelection !== null ||
-    selectedGalleryPhotoId !== null ||
+    gallerySelection !== null ||
     selectedStateId !== null ||
     introductionDialog !== null ||
     chasing50Journal !== null;
@@ -527,9 +530,9 @@ export function AdventureScene() {
 
   const selectedNote = projectSelection ? PROJECT_NOTE_RECORD[projectSelection.id] : null;
   const selectedExperience = experienceSelection ? EXPERIENCE_RECORD[experienceSelection.id] : null;
-  const selectedGalleryPhoto = selectedGalleryPhotoId
+  const selectedGalleryPhoto = gallerySelection
     ? ([...GALLERY_PHOTOS, ...CABIN_INTERIOR_ARTWORKS].find(
-        (photo) => photo.id === selectedGalleryPhotoId,
+        (photo) => photo.id === gallerySelection.id,
       ) ?? null)
     : null;
   const selectedState = selectedStateId ? STATE_STORIES[selectedStateId] : null;
@@ -635,17 +638,19 @@ export function AdventureScene() {
   }, []);
 
   const closeGalleryDetail = useCallback(() => {
-    setSelectedGalleryPhotoId(null);
+    setGallerySelection((current) => current && !current.closing ? { ...current, closing: true } : current);
   }, []);
 
-  const openGalleryDetail = useCallback((photoId: string) => {
-    // The cabin's 3D media targets have no DOM control to restore focus to.
-    lastTriggerRef.current = null;
-    setSelectedGalleryPhotoId(photoId);
+  const dismissGalleryDetail = useCallback(() => {
+    setGallerySelection((current) => current?.closing ? null : current);
+  }, []);
+
+  const openGalleryDetail = useCallback((id: string, origin: GalleryMediaOrigin | null, control: HTMLButtonElement | null) => {
+    lastTriggerRef.current = control;
+    setGallerySelection((current) => current ?? { id, origin, closing: false });
   }, []);
 
   const resumeOverlay = useOverlayDismiss(closeIntroductionDialog, modalRef);
-  const galleryOverlay = useOverlayDismiss(closeGalleryDetail, modalRef);
 
   const closeChasing50Journal = useCallback(() => {
     setChasing50Journal(null);
@@ -879,7 +884,7 @@ export function AdventureScene() {
       setIsCabinDoorOpen(target === "cabin");
       setProjectSelection(null);
       setExperienceSelection(null);
-      setSelectedGalleryPhotoId(null);
+      setGallerySelection(null);
       setIntroductionDialog(null);
       setChasing50Journal(null);
 
@@ -977,7 +982,7 @@ export function AdventureScene() {
     setInteractionState("transitioning");
     setProjectSelection(null);
     setExperienceSelection(null);
-    setSelectedGalleryPhotoId(null);
+    setGallerySelection(null);
     setIntroductionDialog(null);
     setChasing50Journal(null);
   }, []);
@@ -1003,7 +1008,7 @@ export function AdventureScene() {
       setIsFreeModeEnabled(false);
       setInteractionState("transitioning");
       setFocusTarget("cabinInterior");
-      setSelectedGalleryPhotoId(null);
+      setGallerySelection(null);
       return;
     }
 
@@ -1369,8 +1374,9 @@ export function AdventureScene() {
                   <CabinInterior
                     qualityTier={qualityTier}
                     visible={isCabinInteriorRevealed}
+                    reducedMotion={reducedMotion}
                     photosInteractive={
-                      interactionState === "cabinCloseup" && !isFreeModeEnabled
+                      interactionState === "cabinCloseup" && !isFreeModeEnabled && !gallerySelection
                     }
                     onPhotoSelect={openGalleryDetail}
                   />
@@ -1558,68 +1564,16 @@ export function AdventureScene() {
         />
       )}
 
-      {interactionState === "cabinCloseup" && selectedGalleryPhoto && (
-        <div className={`note-detail gallery-media-overlay ${detailCardStateClass(false)}`} {...galleryOverlay.backdropProps}>
-          <div
-            className={`detail-content-card gallery-detail-card darts-detail-card ${detailCardStateClass(
-              false,
-            )}`}
-            ref={modalRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="gallery-title"
-            tabIndex={-1}
-            onKeyDown={galleryOverlay.onDialogKeyDown}
-          >
-            <OverlayFocusGuard start />
-            <OverlayCloseButton onClose={closeGalleryDetail} label="Close gallery media" />
-            {"videoEmbedUrl" in selectedGalleryPhoto &&
-            selectedGalleryPhoto.videoEmbedUrl ? (
-              <div
-                style={{
-                  position: "relative",
-                  width: "100%",
-                  paddingBottom: "56.25%",
-                  borderRadius: 16,
-                  overflow: "hidden",
-                  marginBottom: "0.8rem",
-                }}
-              >
-                <iframe
-                  src={selectedGalleryPhoto.videoEmbedUrl}
-                  title={selectedGalleryPhoto.title}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  allowFullScreen
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    width: "100%",
-                    height: "100%",
-                    border: 0,
-                  }}
-                />
-              </div>
-            ) : (
-              <Image
-                src={selectedGalleryPhoto.imageSrc}
-                alt={selectedGalleryPhoto.title}
-                width={720}
-                height={480}
-              />
-            )}
-            <h2 id="gallery-title">{selectedGalleryPhoto.title}</h2>
-            <p>{selectedGalleryPhoto.description}</p>
-            {selectedGalleryPhoto.descriptionList?.length ? (
-              <ul>
-                {selectedGalleryPhoto.descriptionList.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            ) : null}
-            <OverlayFocusGuard />
-          </div>
-        </div>
+      {interactionState === "cabinCloseup" && gallerySelection && selectedGalleryPhoto && (
+        <GalleryViewer
+          key={gallerySelection.id}
+          entry={selectedGalleryPhoto}
+          origin={gallerySelection.origin}
+          closing={gallerySelection.closing}
+          reducedMotion={reducedMotion}
+          onClose={closeGalleryDetail}
+          onDismiss={dismissGalleryDetail}
+        />
       )}
 
       {interactionState === "dartboardCloseup" && (
