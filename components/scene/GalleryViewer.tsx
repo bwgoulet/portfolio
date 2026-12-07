@@ -64,7 +64,7 @@ function GalleryTurnablePrint({ entry, frame, backVisible, closing, reducedMotio
             <Image className="gallery-print-image" src={entry.imageSrc} alt={entry.title} width={width} height={height} sizes="(max-width: 460px) 90vw, 26rem" loading="eager" />
           </div>
         </div>
-        <div className="gallery-artwork-side gallery-artwork-back" inert={!backVisible}>
+        <div className="gallery-artwork-side gallery-artwork-back" data-has-note={hasBackNote || undefined} inert={!backVisible}>
           <div className="gallery-artwork-backing">
             <div
               className="gallery-artwork-note"

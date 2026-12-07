@@ -1745,54 +1745,77 @@ main {
 }
 
 .gallery-artwork-back {
+  padding: clamp(5px, 2vw, 12px);
   transform: rotateY(180deg) translateZ(var(--gallery-frame-depth));
 }
 
 .gallery-artwork-backing {
-  position: relative;
+  --scroll-rod: clamp(5px, 1.15vw, 8px);
+  display: grid;
+  grid-template-rows: var(--scroll-rod) minmax(min-content, 1fr) var(--scroll-rod);
   height: 100%;
-  background: #795f49;
-  box-shadow: inset 0 0 0.7rem #3b24196e;
+  padding: clamp(3px, 1vw, 5px);
+  background:
+    repeating-linear-gradient(42deg, #d1a67412 0 1px, transparent 1px 4px),
+    #634534;
+  box-shadow: inset 0 0 8px #301b1490;
 }
 
 .gallery-artwork-backing::before,
 .gallery-artwork-backing::after {
-  position: absolute;
-  z-index: 1;
-  top: 9%;
-  width: 21%;
-  height: clamp(0.55rem, 3vw, 1rem);
-  background: #d7bb8bbb;
+  margin-inline: -2px;
+  border-radius: 2px;
+  background: linear-gradient(#715036, #a68259 26%, #795435 70%, #483024);
   pointer-events: none;
   content: "";
 }
 
-.gallery-artwork-backing::before { left: 8%; transform: rotate(-13deg); }
-.gallery-artwork-backing::after { right: 8%; transform: rotate(11deg); }
-
 .gallery-artwork-note {
-  position: absolute;
-  inset: 11.5% 9%;
-  box-sizing: border-box;
-  padding: clamp(0.85rem, 4vw, 1.6rem);
-  overflow: auto;
-  overscroll-behavior: contain;
-  overflow-wrap: anywhere;
-  background: #f4ead4;
-  color: #302318;
-  box-shadow: 0 2px 5px #2b171557;
-  font: 1rem/1.55 system-ui, sans-serif;
+  min-width: 0;
+  padding: clamp(7px, 2vw, 13px) clamp(9px, 3vw, 17px);
+  overflow-wrap: break-word;
+  background:
+    linear-gradient(90deg, #935b2630, transparent 8%, transparent 92%, #935b2628),
+    repeating-linear-gradient(96deg, #7750220a 0 1px, transparent 1px 5px),
+    radial-gradient(ellipse at 26% 28%, #f6e8c9, #ebd5aa);
+  color: #3b271b;
+  box-shadow: inset 0 4px 8px -6px #452815cc, inset 0 -4px 8px -6px #452815cc;
+  font: 400 clamp(1rem, 4.35vw, 1.375rem)/1.38 var(--vt-heading-family, Georgia, "Times New Roman", serif);
   text-align: left;
   white-space: pre-wrap;
 }
 
+.gallery-artwork-note p { margin: 0; }
+
 .gallery-artwork-note p + p {
-  margin-top: 0.85em;
+  margin-block-start: 0.75em;
 }
 
 .gallery-artwork-note:focus-visible {
   outline: 2px solid #654631;
   outline-offset: -3px;
+}
+
+@media (max-height: 560px), (max-height: 700px) and (orientation: landscape) {
+  /* Widen the scroll while keeping the flip centered on the artwork mount. */
+  .gallery-artwork-back[data-has-note] {
+    inset-block-start: calc(var(--gallery-edge) / -2);
+    inset-inline: 50% auto;
+    width: min(36rem, calc(100vw - var(--gallery-edge)));
+    transform: translateX(-50%) rotateY(180deg) translateZ(var(--gallery-frame-depth));
+  }
+
+  .gallery-artwork-note {
+    padding-block: 7px;
+    font-size: clamp(0.9375rem, calc(var(--gallery-height) * 0.033), 1.375rem);
+    line-height: 1.3;
+  }
+}
+
+@media (max-height: 560px) and (max-width: 400px) {
+  .gallery-artwork-note {
+    font-size: clamp(0.9375rem, calc(var(--gallery-height) * 0.033), 1.0625rem);
+  }
 }
 
 .gallery-artwork-controls { overflow: visible; }
