@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { MOTION_TIERS } from "@/config/sceneConfig";
 import { animateValue } from "@/lib/animation";
 import type { BillboardNoteOrigin, NoteAnchor } from "./Billboard";
+import { OverlayCloseButton, OverlayFocusGuard, useOverlayDismiss } from "./overlayDismissal";
 import type { ProjectNote } from "./projectNotes";
 
 export function ProjectLinks({ project }: { project: ProjectNote }) {
@@ -81,13 +82,13 @@ export function ProjectSheet({
   const sheetRef = useRef<HTMLDivElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
   const faceRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
   const motionRef = useRef({ ...restingSheet });
   const hasStarted = useRef(false);
   const hasBullets = Boolean(project.bullets?.length);
+  const { backdropProps, onDialogKeyDown } = useOverlayDismiss(onClose, sheetRef);
 
   useLayoutEffect(() => {
-    closeRef.current?.focus({ preventScroll: true });
+    sheetRef.current?.focus({ preventScroll: true });
     origin?.setLifted(true);
     return () => origin?.setLifted(false);
   }, [origin]);
@@ -157,12 +158,7 @@ export function ProjectSheet({
   }, [closing, onDismiss, origin, reducedMotion]);
 
   return (
-    <div
-      className="project-sheet-overlay"
-      onClick={(event) => {
-        if (event.currentTarget === event.target) onClose();
-      }}
-    >
+    <div className="project-sheet-overlay" {...backdropProps}>
       <div className="project-sheet-scrim" ref={scrimRef} aria-hidden="true" />
       <div className="project-sheet-positioner" ref={positionerRef} data-text-only={!project.detailImageSrc || undefined}>
         <div
@@ -172,22 +168,10 @@ export function ProjectSheet({
           aria-modal="true"
           aria-labelledby={titleId}
           tabIndex={-1}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              onClose();
-            } else if (event.key === "Tab" && event.shiftKey && event.target === closeRef.current) {
-              event.preventDefault();
-              const controls = event.currentTarget.querySelectorAll<HTMLElement>(".project-sheet__body, a[href]");
-              controls[controls.length - 1]?.focus();
-            }
-          }}
+          onKeyDown={onDialogKeyDown}
         >
-          <div className="project-sheet__toolbar">
-            <button type="button" className="project-sheet__close" ref={closeRef} onClick={onClose}>
-              Close <span aria-hidden="true">×</span>
-            </button>
-          </div>
+          <OverlayFocusGuard start />
+          <OverlayCloseButton onClose={onClose} />
           <div className="project-sheet__body" tabIndex={0} role="region" aria-label="Project sheet">
             <div className="project-sheet__intro">
               <header>
@@ -233,7 +217,7 @@ export function ProjectSheet({
               />
             )}
           </div>
-          <span className="project-sheet__focus-end" tabIndex={0} onFocus={() => closeRef.current?.focus()} />
+          <OverlayFocusGuard />
         </div>
       </div>
     </div>

@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { CHASING50_INTRO, CHASING50_TITLE } from "./chasing50Cover";
+import { OverlayCloseButton, OverlayFocusGuard, useOverlayDismiss } from "./overlayDismissal";
 import type { StateMedia, StateStory } from "./stateEntries";
 import { JournalMapPreview } from "./UnitedStatesMap";
 
@@ -205,7 +206,7 @@ function pauseOnDetach(video: HTMLVideoElement | null) {
 
 function JournalMediaViewer({ item, captionId, onClose }: { item: StateMedia; captionId: string; onClose: () => void }) {
   const viewerRef = useRef<HTMLDivElement>(null);
-  const backdropPressed = useRef(false);
+  const { backdropProps, onDialogKeyDown } = useOverlayDismiss(onClose, viewerRef);
   const [failed, setFailed] = useState(false);
   const [intrinsicRatio, setIntrinsicRatio] = useState<number>();
   const video = isVideo(item);
@@ -222,84 +223,65 @@ function JournalMediaViewer({ item, captionId, onClose }: { item: StateMedia; ca
     <div
       className="note-detail state-journal-viewer"
       style={{ "--journal-viewer-ratio": ratio } as CSSProperties}
-      ref={viewerRef}
-      role="dialog"
-      aria-modal="true"
-      aria-label={item.alt}
-      aria-describedby={descriptionId}
-      tabIndex={-1}
-      onPointerDown={(event) => {
-        backdropPressed.current = event.target === event.currentTarget;
-      }}
-      onPointerCancel={() => { backdropPressed.current = false; }}
-      onClick={(event) => {
-        const startedOnBackdrop = backdropPressed.current;
-        backdropPressed.current = false;
-        if (startedOnBackdrop && event.target === event.currentTarget) {
-          onClose();
-        } else if (document.activeElement === document.body) {
-          event.currentTarget.focus({ preventScroll: true });
-        }
-      }}
-      onKeyDown={(event) => {
-        if (event.defaultPrevented) return;
-        if (event.key === "Escape") {
-          event.preventDefault();
-          event.stopPropagation();
-          if (!event.repeat) onClose();
-        } else if (event.key === "Tab" && event.shiftKey && (event.target === event.currentTarget || event.target instanceof HTMLButtonElement)) {
-          event.preventDefault();
-          (event.currentTarget.querySelector("video") ?? event.currentTarget).focus({ preventScroll: true });
-        }
-      }}
+      {...backdropProps}
     >
-      <button className="state-journal__announcement" type="button" tabIndex={-1} onClick={onClose}>
-        Close media viewer
-      </button>
-      {video ? (
-        failed ? <p className="state-journal-viewer__error" role="status">This clip couldn’t be played.</p> : (
-          <video
+      <div
+        className="state-journal-viewer__panel"
+        ref={viewerRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={item.alt}
+        aria-describedby={descriptionId}
+        tabIndex={-1}
+        onKeyDown={onDialogKeyDown}
+      >
+        <OverlayFocusGuard start />
+        <OverlayCloseButton onClose={onClose} label="Close media viewer" />
+        {video ? (
+          failed ? <p className="state-journal-viewer__error" role="status">This clip couldn’t be played.</p> : (
+            <video
+              className="state-journal-viewer__media"
+              ref={pauseOnDetach}
+              src={item.src}
+              poster={item.posterSrc ?? item.thumbnailSrc}
+              controls
+              playsInline
+              preload="metadata"
+              aria-label={item.alt}
+              aria-describedby={descriptionId}
+              tabIndex={0}
+              onLoadedMetadata={({ currentTarget }) => {
+                if (currentTarget.videoWidth && currentTarget.videoHeight) {
+                  setIntrinsicRatio(currentTarget.videoWidth / currentTarget.videoHeight);
+                }
+              }}
+              onError={() => {
+                viewerRef.current?.focus({ preventScroll: true });
+                setFailed(true);
+              }}
+            >
+              Your browser does not support this video format.
+            </video>
+          )
+        ) : (
+          <Image
             className="state-journal-viewer__media"
-            ref={pauseOnDetach}
             src={item.src}
-            poster={item.posterSrc ?? item.thumbnailSrc}
-            controls
-            playsInline
-            preload="metadata"
-            aria-label={item.alt}
-            aria-describedby={descriptionId}
-            tabIndex={0}
-            onLoadedMetadata={({ currentTarget }) => {
-              if (currentTarget.videoWidth && currentTarget.videoHeight) {
-                setIntrinsicRatio(currentTarget.videoWidth / currentTarget.videoHeight);
+            alt={item.alt}
+            width={width}
+            height={height}
+            sizes="100vw"
+            loading="eager"
+            onLoad={({ currentTarget }) => {
+              if (currentTarget.naturalWidth && currentTarget.naturalHeight) {
+                setIntrinsicRatio(currentTarget.naturalWidth / currentTarget.naturalHeight);
               }
             }}
-            onError={() => {
-              viewerRef.current?.focus({ preventScroll: true });
-              setFailed(true);
-            }}
-          >
-            Your browser does not support this video format.
-          </video>
-        )
-      ) : (
-        <Image
-          className="state-journal-viewer__media"
-          src={item.src}
-          alt={item.alt}
-          width={width}
-          height={height}
-          sizes="100vw"
-          loading="eager"
-          onLoad={({ currentTarget }) => {
-            if (currentTarget.naturalWidth && currentTarget.naturalHeight) {
-              setIntrinsicRatio(currentTarget.naturalWidth / currentTarget.naturalHeight);
-            }
-          }}
-        />
-      )}
-      {descriptionId && <span className="state-journal__announcement" id={descriptionId}>{item.caption}</span>}
-      <span className="state-journal__focus-end" tabIndex={0} onFocus={() => viewerRef.current?.focus({ preventScroll: true })} />
+          />
+        )}
+        {descriptionId && <span className="state-journal__announcement" id={descriptionId}>{item.caption}</span>}
+        <OverlayFocusGuard />
+      </div>
     </div>
   );
 }
@@ -336,12 +318,12 @@ function JournalBook({
   { story: StateStory; intro?: never } | { story?: never; intro: JournalIntro }
 )) {
   const dialogRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
   const pagesRef = useRef<HTMLDivElement>(null);
   const returnToMedia = useRef<{ trigger: HTMLButtonElement; scrollTop: number } | null>(null);
   const [page, setPage] = useState(0);
   const [turn, setTurn] = useState<PageTurn | null>(null);
   const [viewingMedia, setViewingMedia] = useState<StateMedia | null>(null);
+  const { backdropProps, onDialogKeyDown } = useOverlayDismiss(onClose, dialogRef);
   const narrow = useSyncExternalStore(subscribeToJournalWidth, isNarrowJournal, () => false);
   const mountainName = story?.status === "complete" && story.mountainName;
   const title = mountainName || story?.name || "Introduction";
@@ -407,9 +389,7 @@ function JournalBook({
   return (
     <div
       className={`note-detail state-journal-overlay ${motionClass}`}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+      {...(!viewingMedia && backdropProps)}
     >
       <div
         className="state-journal"
@@ -422,20 +402,8 @@ function JournalBook({
         inert={Boolean(viewingMedia)}
         tabIndex={-1}
         onKeyDown={(event) => {
+          onDialogKeyDown(event);
           if (event.defaultPrevented) return;
-          if (event.key === "Escape") {
-            event.preventDefault();
-            if (!event.repeat) onClose();
-            return;
-          }
-
-          if (event.key === "Tab" && event.shiftKey && (event.target === event.currentTarget || event.target === closeRef.current)) {
-            event.preventDefault();
-            const controls = event.currentTarget.querySelectorAll<HTMLElement>("button:not([tabindex='-1']), .state-journal__pages");
-            controls[controls.length - 1]?.focus();
-            return;
-          }
-
           if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
           if (pages.length > 1) {
@@ -444,9 +412,8 @@ function JournalBook({
           }
         }}
       >
-        <button className="state-journal__close" ref={closeRef} type="button" onClick={onClose}>
-          Close <span aria-hidden="true">×</span>
-        </button>
+        <OverlayFocusGuard start />
+        <OverlayCloseButton onClose={onClose} />
         <div className="state-journal__paper">
           <header className="state-journal__identity">
             <span>{CHASING50_TITLE}</span>
@@ -503,7 +470,7 @@ function JournalBook({
             </div>
           )}
         </div>
-        <span className="state-journal__focus-end" tabIndex={0} onFocus={() => closeRef.current?.focus()} />
+        <OverlayFocusGuard />
       </div>
 
       {intro?.openingCover}

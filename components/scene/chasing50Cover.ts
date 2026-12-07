@@ -9,12 +9,6 @@ export const CHASING50_COVER_WIDTH = 0.48;
 export const CHASING50_COVER_HEIGHT = 0.60;
 export const CHASING50_COVER_RATIO = CHASING50_COVER_WIDTH / CHASING50_COVER_HEIGHT;
 export const CHASING50_COVER_SPINE = { width: 0.1, color: "#273d31", seamWidth: 0.005, seamColor: "#536655" };
-export const CHASING50_COVER_CLOTH = {
-  spacing: 1 / 96,
-  threadWidth: 1 / 384,
-  shadow: "rgba(14, 27, 19, 0.15)",
-  highlight: "rgba(222, 222, 195, 0.08)",
-};
 export const CHASING50_PHOTO = {
   left: 0.19,
   top: 0.15,

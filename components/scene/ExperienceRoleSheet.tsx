@@ -6,6 +6,7 @@ import { MOTION_TIERS } from "@/config/sceneConfig";
 import { animateValue } from "@/lib/animation";
 import type { ExperienceEntry } from "./experienceData";
 import type { ExperiencePatchOrigin, PatchAnchor } from "./experiencePatch";
+import { OverlayCloseButton, OverlayFocusGuard, useOverlayDismiss } from "./overlayDismissal";
 
 const restingPatch = { xx: 1, xy: 0, yx: 0, yy: 1, x: 0, y: 0, lift: 1, reveal: 1, opacity: 1 };
 
@@ -42,14 +43,15 @@ export function ExperienceRoleSheet({
   const mountRef = useRef<HTMLDivElement>(null);
   const patchRef = useRef<HTMLDivElement>(null);
   const artworkRef = useRef<HTMLCanvasElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const motionRef = useRef({ ...restingPatch });
   const startedRef = useRef(false);
+  const { backdropProps, onDialogKeyDown } = useOverlayDismiss(onClose, dialogRef);
 
   useLayoutEffect(() => {
     const context = artworkRef.current?.getContext("2d");
     if (origin && context) context.drawImage(origin.artwork, 0, 0);
-    closeRef.current?.focus({ preventScroll: true });
+    dialogRef.current?.focus({ preventScroll: true });
     origin?.setLifted(true);
     return () => origin?.setLifted(false);
   }, [origin]);
@@ -122,36 +124,22 @@ export function ExperienceRoleSheet({
     <div
       className="experience-sheet-overlay"
       ref={overlayRef}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+      {...backdropProps}
     >
       <div className="experience-sheet__scrim" aria-hidden="true" />
       <div
         className="experience-sheet"
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${titleId}-company ${titleId}`}
         tabIndex={-1}
-        onClick={(event) => {
-          if (document.activeElement === document.body) event.currentTarget.focus({ preventScroll: true });
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            if (!event.repeat) onClose();
-          } else if (event.key === "Tab" && event.shiftKey && (event.target === closeRef.current || event.target === event.currentTarget)) {
-            event.preventDefault();
-            const controls = event.currentTarget.querySelectorAll<HTMLElement>(".experience-sheet__body, a[href]");
-            controls[controls.length - 1]?.focus();
-          }
-        }}
+        onKeyDown={onDialogKeyDown}
       >
+        <OverlayFocusGuard start />
+        <OverlayCloseButton onClose={onClose} />
         <div className="experience-sheet__surface" aria-hidden="true" />
         <header className="experience-sheet__header">
-          <button className="experience-sheet__close" ref={closeRef} type="button" aria-label="Close" onClick={onClose}>
-            <span className="experience-sheet__close-label">Close</span> <span aria-hidden="true">×</span>
-          </button>
           <div className="experience-sheet__mount" ref={mountRef} aria-hidden="true">
             <div className="experience-sheet__patch" ref={patchRef}>
               {origin ? (
@@ -192,7 +180,7 @@ export function ExperienceRoleSheet({
             </section>
           </div>
         </div>
-        <span className="experience-sheet__focus-end" tabIndex={0} onFocus={() => closeRef.current?.focus({ preventScroll: true })} />
+        <OverlayFocusGuard />
       </div>
     </div>
   );

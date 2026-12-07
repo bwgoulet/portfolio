@@ -49,6 +49,7 @@ import { IntroductionLandmark } from "./IntroductionLandmark";
 import { IntroductionSpread } from "./IntroductionSpread";
 import { INTRODUCTION_CONTACT } from "./introductionData";
 import type { IntroductionHandle, IntroductionOrigin } from "./introductionPresentation";
+import { OverlayCloseButton, OverlayFocusGuard, useOverlayDismiss } from "./overlayDismissal";
 import { SceneLoadingOverlay, type SceneBundle } from "./SceneLoadingOverlay";
 
 const loadCabinInterior = () => import("./CabinInterior");
@@ -367,6 +368,8 @@ export function AdventureScene() {
   const chasing50MapRef = useRef<HTMLElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const lastTriggerRef = useRef<HTMLElement | SVGElement | null>(null);
+  const backToIslandRef = useRef<HTMLButtonElement>(null);
+  const wasDetailDialogOpen = useRef(false);
   const noteTitleId = useId();
   const experienceTitleId = useId();
   const stateTitleId = useId();
@@ -635,6 +638,15 @@ export function AdventureScene() {
     setSelectedGalleryPhotoId(null);
   }, []);
 
+  const openGalleryDetail = useCallback((photoId: string) => {
+    // The cabin's 3D media targets have no DOM control to restore focus to.
+    lastTriggerRef.current = null;
+    setSelectedGalleryPhotoId(photoId);
+  }, []);
+
+  const resumeOverlay = useOverlayDismiss(closeIntroductionDialog, modalRef);
+  const galleryOverlay = useOverlayDismiss(closeGalleryDetail, modalRef);
+
   const closeChasing50Journal = useCallback(() => {
     setChasing50Journal(null);
   }, []);
@@ -805,48 +817,16 @@ export function AdventureScene() {
   }, [interactionState]);
 
   useEffect(() => {
-    if (!isDetailDialogOpen || !modalRef.current) return;
-    const dialog = modalRef.current;
-    const focusableSelectors = [
-      "button:not([disabled])",
-      "[href]",
-      "input:not([disabled])",
-      "select:not([disabled])",
-      "textarea:not([disabled])",
-      '[tabindex]:not([tabindex="-1"])',
-    ].join(",");
-    const focusableNodes = Array.from(
-      dialog.querySelectorAll<HTMLElement>(focusableSelectors),
-    );
-    const firstFocusable = focusableNodes[0] ?? dialog;
-    const lastFocusable = focusableNodes[focusableNodes.length - 1] ?? dialog;
-    firstFocusable.focus();
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") return;
-      if (focusableNodes.length < 2) {
-        event.preventDefault();
-        firstFocusable.focus();
-        return;
-      }
-      if (event.shiftKey && document.activeElement === firstFocusable) {
-        event.preventDefault();
-        lastFocusable.focus();
-      } else if (!event.shiftKey && document.activeElement === lastFocusable) {
-        event.preventDefault();
-        firstFocusable.focus();
-      }
-    };
-
-    dialog.addEventListener("keydown", onKeyDown);
-    return () => {
-      dialog.removeEventListener("keydown", onKeyDown);
-    };
+    if (isDetailDialogOpen) modalRef.current?.focus({ preventScroll: true });
   }, [isDetailDialogOpen]);
 
   useEffect(() => {
-    if (isDetailDialogOpen) return;
-    lastTriggerRef.current?.focus({ preventScroll: true });
+    const wasOpen = wasDetailDialogOpen.current;
+    wasDetailDialogOpen.current = isDetailDialogOpen;
+    if (isDetailDialogOpen || !wasOpen) return;
+    const trigger = lastTriggerRef.current;
+    (trigger?.isConnected ? trigger : backToIslandRef.current)?.focus({ preventScroll: true });
+    lastTriggerRef.current = null;
   }, [isDetailDialogOpen]);
 
   const preloadCabin = useCallback(() => {
@@ -1145,7 +1125,7 @@ export function AdventureScene() {
         className={`scene-stage ${
           isDetailDialogOpen ? "scene-stage--locked" : ""
         }`}
-        aria-hidden={isDetailDialogOpen}
+        inert={isDetailDialogOpen}
       >
         {cabinTransitionFadeState !== "idle" && (
           <div
@@ -1392,9 +1372,7 @@ export function AdventureScene() {
                     photosInteractive={
                       interactionState === "cabinCloseup" && !isFreeModeEnabled
                     }
-                    onPhotoSelect={(photoId) =>
-                      setSelectedGalleryPhotoId(photoId)
-                    }
+                    onPhotoSelect={openGalleryDetail}
                   />
                 </Suspense>
               )}
@@ -1475,6 +1453,7 @@ export function AdventureScene() {
         ) : (
           <button
             className="scene-back scene-back--island"
+            ref={backToIslandRef}
             type="button"
             disabled={isTransitioning || isCabinExitTransitionPending}
             onClick={handleReturnClick}
@@ -1527,15 +1506,7 @@ export function AdventureScene() {
       {introductionDialog?.kind === "resume" && (
         <div
           className={`note-detail resume-contact-overlay ${detailCardStateClass(false)}`}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) closeIntroductionDialog();
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              if (!event.repeat) closeIntroductionDialog();
-            }
-          }}
+          {...resumeOverlay.backdropProps}
         >
           <div
             className={`detail-content-card introduction-detail-card resume-contact-card ${detailCardStateClass(false)}`}
@@ -1544,10 +1515,10 @@ export function AdventureScene() {
             aria-modal="true"
             aria-labelledby="resume-contact-title"
             tabIndex={-1}
+            onKeyDown={resumeOverlay.onDialogKeyDown}
           >
-            <button className="detail-close resume-contact-close" type="button" onClick={closeIntroductionDialog}>
-              Close <span aria-hidden="true">×</span>
-            </button>
+            <OverlayFocusGuard start />
+            <OverlayCloseButton onClose={closeIntroductionDialog} />
             <p className="resume-contact-eyebrow">Resume &amp; contact</p>
             <h2 id="resume-contact-title">Let&apos;s connect.</h2>
             <p className="resume-contact-intro">
@@ -1573,6 +1544,7 @@ export function AdventureScene() {
                 View official resume <span aria-hidden="true">↗</span>
               </a>
             </div>
+            <OverlayFocusGuard />
           </div>
         </div>
       )}
@@ -1587,30 +1559,20 @@ export function AdventureScene() {
       )}
 
       {interactionState === "cabinCloseup" && selectedGalleryPhoto && (
-        <article
-          className={`note-detail ${detailCardStateClass(false)}`}
-          aria-live="polite"
-          onClick={closeGalleryDetail}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              closeGalleryDetail();
-            }
-          }}
-        >
+        <div className={`note-detail gallery-media-overlay ${detailCardStateClass(false)}`} {...galleryOverlay.backdropProps}>
           <div
             className={`detail-content-card gallery-detail-card darts-detail-card ${detailCardStateClass(
               false,
             )}`}
             ref={modalRef}
-            onClick={(event) => event.stopPropagation()}
             role="dialog"
             aria-modal="true"
             aria-labelledby="gallery-title"
             tabIndex={-1}
+            onKeyDown={galleryOverlay.onDialogKeyDown}
           >
+            <OverlayFocusGuard start />
+            <OverlayCloseButton onClose={closeGalleryDetail} label="Close gallery media" />
             {"videoEmbedUrl" in selectedGalleryPhoto &&
             selectedGalleryPhoto.videoEmbedUrl ? (
               <div
@@ -1655,8 +1617,9 @@ export function AdventureScene() {
                 ))}
               </ul>
             ) : null}
+            <OverlayFocusGuard />
           </div>
-        </article>
+        </div>
       )}
 
       {interactionState === "dartboardCloseup" && (

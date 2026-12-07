@@ -5,7 +5,6 @@ import { useThree } from "@react-three/fiber";
 import { CanvasTexture, SRGBColorSpace, type Group, type Mesh } from "three";
 import { ISLAND_GROUND_INTERACTION_MIN_Y } from "@/config/sceneConfig";
 import {
-  CHASING50_COVER_CLOTH,
   CHASING50_COVER_COLOR,
   CHASING50_COVER_HEIGHT,
   CHASING50_COVER_RATIO,
@@ -40,13 +39,6 @@ function useCoverTexture() {
       context.fillRect(0, 0, spine, height);
       context.fillStyle = CHASING50_COVER_SPINE.seamColor;
       context.fillRect(spine, 0, width * CHASING50_COVER_SPINE.seamWidth, height);
-
-      const spacing = width * CHASING50_COVER_CLOTH.spacing;
-      const threadWidth = width * CHASING50_COVER_CLOTH.threadWidth;
-      context.fillStyle = CHASING50_COVER_CLOTH.shadow;
-      for (let x = 0; x < width; x += spacing) context.fillRect(x, 0, threadWidth, height);
-      context.fillStyle = CHASING50_COVER_CLOTH.highlight;
-      for (let y = 0; y < height; y += spacing) context.fillRect(0, y, width, threadWidth);
     }
     const cover = new CanvasTexture(canvas);
     cover.colorSpace = SRGBColorSpace;
@@ -173,11 +165,12 @@ export function Chasing50Trailhead({
       <LandmarkTitle position={[0, TRAIL_SIGN_HEIGHT, TRAIL_SIGN_FACE_Z + 0.001]} size={[1.045, 0.29]} fontSize={0.216} painted>
         {CHASING50_TITLE}
       </LandmarkTitle>
-      <mesh position={[0, 0.162, 0.162]} rotation={[1.06, 0, 0]} castShadow receiveShadow>
-        <boxGeometry args={[0.075, 0.33, 0.065]} />
+      <mesh position={[0, 0.175, 0.182]} rotation={[1.06, 0, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.075, 0.378, 0.065]} />
         <meshStandardMaterial color="#80664c" roughness={0.92} />
       </mesh>
-      <group position={[0.185, 0.422, 0.296]} rotation={[-0.54, 0, 0]}>
+      {/* Compensate for the offset approach so the front edges line up with the sign. */}
+      <group position={[0.09, 0.422, 0.296]} rotation={[-0.54, 0.38, 0, "YXZ"]}>
         {/* The back board shares the book's lean and the lip catches its bottom edge. */}
         <mesh position={[0, -0.11, -0.069]} castShadow receiveShadow>
           <boxGeometry args={[0.62, 0.39, 0.036]} />
