@@ -80,8 +80,6 @@ export const VISUAL_TOKENS = {
       backingHover: '#967a56',
       emissiveHover: '#433318',
       emissiveIdle: '#1f180f',
-      noteEmissiveActive: '#534212',
-      noteEmissiveIdle: '#32270d',
       notePin: '#875034'
     },
     cabin: {

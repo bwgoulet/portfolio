@@ -17,7 +17,7 @@ type CameraRigProps = {
 // Keep the close-up objects in frame at narrow aspect ratios so they remain tappable.
 const CLOSEUP_MIN_ASPECT: Partial<Record<FocusTarget, number>> = {
   billboard: 1.12,
-  tablets: 1.48,
+  campfire: 1.48,
   introduction: 0.6,
   chasing50: 1.45,
 };

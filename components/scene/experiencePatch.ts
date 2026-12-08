@@ -1,22 +1,23 @@
-import { CanvasTexture, SRGBColorSpace, type Camera, type Mesh } from "three";
-import { projectLandmarkPlane, type LandmarkPlaneAnchor } from "./landmarkProjection";
+import { CanvasTexture, SRGBColorSpace } from "three";
+import type { LandmarkPlaneAnchor } from "./landmarkProjection";
 
 const artworkWidth = 256;
 const artworkHeight = 192;
-export const EXPERIENCE_PATCH_WIDTH = 0.34;
+const logoPadding = 26;
+export const EXPERIENCE_PATCH_WIDTH = 0.5;
 export const EXPERIENCE_PATCH_HEIGHT = EXPERIENCE_PATCH_WIDTH * artworkHeight / artworkWidth;
 
-export type PatchAnchor = LandmarkPlaneAnchor;
-
-export type ExperiencePatchOrigin = {
+export type CrewPatchOrigin = {
   artwork: HTMLCanvasElement;
-  initialAnchor: PatchAnchor | null;
-  getAnchor: () => PatchAnchor | null;
+  initialAnchor: LandmarkPlaneAnchor | null;
+  getAnchor: () => LandmarkPlaneAnchor | null;
   setLifted: (lifted: boolean) => void;
 };
 
+export type ExperiencePatchOrigin = CrewPatchOrigin;
+
 export type ExperiencePatchesHandle = {
-  capture: (entryId: string) => ExperiencePatchOrigin | null;
+  capture: (entryId: string, fromTimeline?: boolean) => ExperiencePatchOrigin | null;
 };
 
 export function createExperiencePatch(logo: HTMLImageElement, entryId: string) {
@@ -61,7 +62,10 @@ export function createExperiencePatch(logo: HTMLImageElement, entryId: string) {
     const logoWidth = logo.naturalWidth || logo.width;
     const logoHeight = logo.naturalHeight || logo.height;
     if (logoWidth && logoHeight) {
-      const scale = Math.min(artworkWidth * 0.72 / logoWidth, artworkHeight * 0.73 / logoHeight);
+      const scale = Math.min(
+        (artworkWidth - 2 * logoPadding) / logoWidth,
+        (artworkHeight - 2 * logoPadding) / logoHeight,
+      );
       const width = logoWidth * scale;
       const height = logoHeight * scale;
       context.drawImage(logo, (artworkWidth - width) / 2, (artworkHeight - height) / 2, width, height);
@@ -71,8 +75,4 @@ export function createExperiencePatch(logo: HTMLImageElement, entryId: string) {
   const texture = new CanvasTexture(artwork);
   texture.colorSpace = SRGBColorSpace;
   return { artwork, texture };
-}
-
-export function projectExperiencePatch(mesh: Mesh, camera: Camera, canvas: HTMLCanvasElement): PatchAnchor | null {
-  return projectLandmarkPlane(mesh, camera, canvas, EXPERIENCE_PATCH_WIDTH, EXPERIENCE_PATCH_HEIGHT);
 }

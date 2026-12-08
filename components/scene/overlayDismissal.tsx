@@ -9,6 +9,19 @@ function focusDialogEdge(dialog: HTMLElement, last: boolean) {
   ((last ? controls[controls.length - 1] : controls[0]) ?? dialog).focus({ preventScroll: true });
 }
 
+export function handleOverlayKeyDown(event: KeyboardEvent<HTMLElement>, onClose: () => void) {
+  if (event.defaultPrevented) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) onClose();
+  } else if (event.key === "Tab" && (event.target === event.currentTarget ||
+    (event.target instanceof HTMLElement && event.target.tabIndex < 0))) {
+    event.preventDefault();
+    focusDialogEdge(event.currentTarget, event.shiftKey);
+  }
+}
+
 export function useOverlayDismiss(onClose: () => void, dialogRef: RefObject<HTMLElement | null>) {
   const backdropPress = useRef<{ x: number; y: number } | null>(null);
 
@@ -40,16 +53,7 @@ export function useOverlayDismiss(onClose: () => void, dialogRef: RefObject<HTML
   };
 
   function onDialogKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.defaultPrevented) return;
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      if (!event.repeat) onClose();
-    } else if (event.key === "Tab" && (event.target === event.currentTarget ||
-      (event.target instanceof HTMLElement && event.target.tabIndex < 0))) {
-      event.preventDefault();
-      focusDialogEdge(event.currentTarget, event.shiftKey);
-    }
+    handleOverlayKeyDown(event, onClose);
   }
 
   return { backdropProps, onDialogKeyDown };

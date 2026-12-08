@@ -46,7 +46,7 @@ export function createIntroductionLabel() {
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.font = "700 62px Georgia, serif";
-  context.fillText("Introduction", artwork.width / 2, artwork.height / 2 + 1, 402);
+  context.fillText("About Me", artwork.width / 2, artwork.height / 2 + 1, 402);
   return artwork;
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  CAMERA_PRESETS,
   PALETTE,
   SCENE_ANCHORS,
   SCENE_QUALITY_PRESETS,
@@ -9,7 +10,7 @@ import {
 import { VISUAL_TOKENS } from "@/config/visualTokens";
 import { Clone, useGLTF, useTexture } from "@react-three/drei";
 import type { RefObject } from "react";
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import {
@@ -17,16 +18,16 @@ import {
   SRGBColorSpace,
 } from "three";
 import type { Group } from "three";
-import type { InteractiveTarget } from "./types";
 import { SceneObjectButton } from "./SceneObjectButton";
-import { EXPERIENCE_ENTRIES } from "./experienceData";
+import { captureProjectMarkerView } from "./projectMarkerMotion";
+import { PROJECT_NOTE_RECORD } from "./projectNotes";
 import {
-  createExperiencePatch,
-  EXPERIENCE_PATCH_HEIGHT,
-  EXPERIENCE_PATCH_WIDTH,
-  projectExperiencePatch,
-  type ExperiencePatchesHandle,
-} from "./experiencePatch";
+  createTrailMarkerArtwork,
+  fitTrailMarkerToStump,
+  TRAIL_MARKER_FACE_RADIUS,
+  type ProjectMarkerId,
+  type ProjectMarkerOrigin,
+} from "./projectTrailMarker";
 import {
   CLEARING_PINES,
   FOREST_FLOOR_CENTER_Z,
@@ -146,65 +147,113 @@ function Tree({
   );
 }
 
-type CampfireExperienceProps = {
-  interactiveEnabled: boolean;
-  detailInteractiveEnabled: boolean;
-  showDetailControls: boolean;
-  hovered: boolean;
-  onHoverChange: (hovered: boolean) => void;
-  onClick: (target: InteractiveTarget) => void;
-  onDetailSelect: (entryId: string) => void;
-  onDetailControlRegister: (id: string, control: HTMLButtonElement | null) => void;
-  activeEntryId: string | null;
-  patchesRef: RefObject<ExperiencePatchesHandle | null>;
+const PROJECT_STUMPS = [
+  // Clockwise from the front-left stump in the Projects close-up.
+  { id: "cloudify", position: [0.36, 1.12, 4.97], yaw: 0.14 },
+  { id: "fast-wallet", position: [0.09, 1.12, 3.94], yaw: 0.08 },
+  { id: "brevity", position: [0.69, 1.12, 3.13], yaw: -0.02 },
+  { id: "unc-smash", position: [1.85, 1.12, 3.36], yaw: -0.18 },
+  { id: "portfolio", position: [2.46, 1.12, 4.23], yaw: -0.34 },
+  { id: "poker-tracker", position: [2.18, 1.12, 5.23], yaw: -0.3 },
+] satisfies { id: ProjectMarkerId; position: THREE.Vector3Tuple; yaw: number }[];
+
+const STUMP_SCALE = 0.12;
+const { position: campfireCameraPosition, lookAt: campfireLookAt } = CAMERA_PRESETS.campfire;
+const STUMP_MARKER_YAW = Math.atan2(
+  campfireCameraPosition[0] - campfireLookAt[0],
+  campfireCameraPosition[2] - campfireLookAt[2]
+);
+
+export type ProjectStumpsHandle = {
+  capture: (projectId: string, fromTimeline?: boolean) => ProjectMarkerOrigin | null;
 };
 
-function CampfireExperience({
+type CampfireProjectsProps = {
+  interactiveEnabled: boolean;
+  projectsInteractive: boolean;
+  showProjectControls: boolean;
+  hovered: boolean;
+  onHoverChange: (hovered: boolean) => void;
+  onClick: () => void;
+  onProjectClick: (projectId: string) => void;
+  onProjectControlRegister: (id: string, control: HTMLButtonElement | null) => void;
+  stumpsHandleRef: RefObject<ProjectStumpsHandle | null>;
+};
+
+function CampfireProjects({
   interactiveEnabled,
-  detailInteractiveEnabled,
-  showDetailControls,
+  projectsInteractive,
+  showProjectControls,
   hovered,
   onHoverChange,
   onClick,
-  onDetailSelect,
-  onDetailControlRegister,
-  activeEntryId,
-  patchesRef,
-}: CampfireExperienceProps) {
-  const [hoveredPatchId, setHoveredPatchId] = useState<string | null>(null);
-  const patchMeshes = useRef<Record<string, THREE.Mesh | null>>({});
+  onProjectClick,
+  onProjectControlRegister,
+  stumpsHandleRef,
+}: CampfireProjectsProps) {
+  const [hoveredProjectId, setHoveredProjectId] = useState<string | null>(null);
+  const [focusedProjectId, setFocusedProjectId] = useState<string | null>(null);
+  const interactionLocked = useRef(!projectsInteractive);
+  const waitForPointerMove = useRef(false);
+  const lastPointer = useRef<{ x: number; y: number } | null>(null);
+  const pointerSelectedId = useRef<string | null>(null);
+  const markerGroups = useRef<Record<string, Group | null>>({});
+  const markerFaces = useRef<Record<string, THREE.Mesh | null>>({});
   const bonfireGltf = useGLTF("/models/Bonfire.glb");
   const treeStumpGltf = useGLTF("/models/Tree stump.glb");
-  const logoTextures = useTexture(
-    EXPERIENCE_ENTRIES.map((entry) => entry.placeholderImageSrc)
-  );
   const camera = useThree((state) => state.camera);
   const gl = useThree((state) => state.gl);
-  const patches = useMemo(() => logoTextures.map((logo, index) => {
-    const patch = createExperiencePatch(logo.image as HTMLImageElement, EXPERIENCE_ENTRIES[index].id);
-    patch.texture.anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
-    return patch;
-  }), [gl, logoTextures]);
-  useEffect(() => () => patches.forEach(({ texture }) => texture.dispose()), [patches]);
+  const markers = useMemo(() => PROJECT_STUMPS.map(({ id }) => {
+    const project = PROJECT_NOTE_RECORD[id];
+    const marker = createTrailMarkerArtwork(id, project.title, project.medal);
+    marker.texture.anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
+    return marker;
+  }), [gl]);
+  useEffect(() => () => markers.forEach(({ texture }) => texture.dispose()), [markers]);
 
-  useImperativeHandle(patchesRef, () => ({
-    capture(entryId) {
-      const mesh = patchMeshes.current[entryId];
-      const patch = patches[EXPERIENCE_ENTRIES.findIndex((entry) => entry.id === entryId)];
-      if (!detailInteractiveEnabled || !mesh || !patch) return null;
+  useLayoutEffect(() => {
+    interactionLocked.current = !projectsInteractive;
+    if (projectsInteractive) return;
+    setHoveredProjectId(null);
+    setFocusedProjectId(null);
+  }, [projectsInteractive]);
 
-      const getAnchor = () => projectExperiencePatch(mesh, camera, gl.domElement);
-      const initialAnchor = getAnchor();
-      setHoveredPatchId(null);
+  useEffect(() => {
+    const handlePointerMove = ({ clientX: x, clientY: y }: PointerEvent) => {
+      const previous = lastPointer.current;
+      lastPointer.current = { x, y };
+      if (!interactionLocked.current && (previous?.x !== x || previous?.y !== y)) {
+        waitForPointerMove.current = false;
+      }
+    };
+    window.addEventListener("pointermove", handlePointerMove, true);
+    return () => window.removeEventListener("pointermove", handlePointerMove, true);
+  }, []);
+
+  useImperativeHandle(stumpsHandleRef, () => ({
+    capture(projectId, fromTimeline = false) {
+      const group = markerGroups.current[projectId];
+      const face = markerFaces.current[projectId];
+      const marker = markers[PROJECT_STUMPS.findIndex(({ id }) => id === projectId)];
+      if ((interactionLocked.current && !fromTimeline) || !group || !face || !marker) return null;
+
+      interactionLocked.current = true;
+      // Resume hover only after a new native movement, even if R3F reuses an old event.
+      waitForPointerMove.current = true;
+      if (fromTimeline) pointerSelectedId.current = null;
+      setHoveredProjectId(null);
+      setFocusedProjectId(null);
       setInteractiveCursor(false);
       return {
-        artwork: patch.artwork,
-        initialAnchor,
-        getAnchor,
-        setLifted(lifted) { mesh.visible = !lifted; },
+        finish: marker.finish,
+        stamp: marker.stamp,
+        name: marker.name,
+        medal: marker.medal,
+        getView: () => captureProjectMarkerView(face, camera, gl.domElement),
+        setLifted(lifted) { group.visible = !lifted; },
       };
     },
-  }), [camera, detailInteractiveEnabled, gl, patches]);
+  }), [camera, gl, markers]);
 
   const bonfireModel = useMemo(() => {
     const bonfireScene = bonfireGltf.scene.clone(true);
@@ -242,175 +291,136 @@ function CampfireExperience({
     return stumpScene;
   }, [treeStumpGltf.scene]);
 
-  const stumpPositions = useMemo<[number, number, number][]>(
-    () => [
-      [0.2, 1.12, 4.5],
-      [0.6, 1.12, 3.7],
-      [1.45, 1.12, 3.1],
-      [2.1, 1.12, 3.95],
-      [2.35, 1.12, 4.85],
-    ],
-    []
-  );
-  const logoRotationOffsets = useMemo<number[]>(
-    () => [0.45, 0, -.4, -0.8, -1.25],
-    []
-  );
-
-  const isExperienceHovered =
-    hovered && (interactiveEnabled || detailInteractiveEnabled);
+  const markerSeat = useMemo(() => fitTrailMarkerToStump(treeStumpModel, STUMP_SCALE), [treeStumpModel]);
+  useEffect(() => () => {
+    markerSeat.face.dispose();
+    markerSeat.rim.dispose();
+  }, [markerSeat]);
 
   useEffect(() => {
-    if (hovered) return;
-    setHoveredPatchId(null);
-  }, [hovered]);
+    updateModelHoverState(bonfireModel, hovered, 0.13, 0.03, "#4a3f33", "#14100d");
+    updateModelHoverState(treeStumpModel, hovered, 0.09, 0.02, "#40372d", "#110d0a");
+  }, [bonfireModel, hovered, treeStumpModel]);
 
-  useEffect(() => {
-    updateModelHoverState(
-      bonfireModel,
-      isExperienceHovered,
-      0.13,
-      0.03,
-      "#4a3f33",
-      "#14100d"
-    );
-    updateModelHoverState(
-      treeStumpModel,
-      isExperienceHovered,
-      0.09,
-      0.02,
-      "#40372d",
-      "#110d0a"
-    );
-  }, [bonfireModel, isExperienceHovered, treeStumpModel]);
-
-  const handleSectionPointerEnter = (event: ThreeEvent<PointerEvent>) => {
+  const handlePointerEnter = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation();
-    if (!(interactiveEnabled || detailInteractiveEnabled)) return;
     onHoverChange(true);
     setInteractiveCursor(true);
   };
 
-  const handleSectionPointerLeave = (event: ThreeEvent<PointerEvent>) => {
+  const handlePointerLeave = (event: ThreeEvent<PointerEvent>) => {
     if (pointerRemainsOnTarget(event)) return;
     onHoverChange(false);
     setInteractiveCursor(false);
   };
 
-  const handleSectionClick = (event: ThreeEvent<MouseEvent>) => {
+  const handleClick = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation();
-    if (interactiveEnabled && event.delta <= LANDMARK_CLICK_SLOP) onClick("tablets");
+    if (interactiveEnabled && event.delta <= LANDMARK_CLICK_SLOP) onClick();
   };
 
   return (
-    <group>
+    <group
+      onPointerEnter={interactiveEnabled ? handlePointerEnter : undefined}
+      onPointerMove={interactiveEnabled ? handlePointerEnter : undefined}
+      onPointerLeave={interactiveEnabled ? handlePointerLeave : undefined}
+      onClick={interactiveEnabled || showProjectControls ? handleClick : undefined}
+    >
       <group
-        position={[1.3, 1.25, 4.5]}
-        rotation={[0., -0.12, 0]}
-        scale={isExperienceHovered ? 2.08 : 2}
-        onPointerEnter={handleSectionPointerEnter}
-        onPointerMove={handleSectionPointerEnter}
-        onPointerLeave={handleSectionPointerLeave}
-        onClick={handleSectionClick}
+        position={SCENE_ANCHORS.campfire}
+        rotation={[0, -0.12, 0]}
+        scale={hovered ? 2.08 : 2}
       >
         <Clone object={bonfireModel} />
       </group>
-      {stumpPositions.map((stumpPosition, index) => {
-        const entry = EXPERIENCE_ENTRIES[index];
-        const patch = patches[index];
-        const stumpHovered = hoveredPatchId === entry?.id;
-        const stumpRotation = -0.6 + index * 0.42;
-        const handleStumpPointerEnter = (event: ThreeEvent<PointerEvent>) => {
+      <ProjectsEngraving hovered={hovered && interactiveEnabled} />
+      {PROJECT_STUMPS.map(({ id, position, yaw }, index) => {
+        const project = PROJECT_NOTE_RECORD[id];
+        const markerHovered = projectsInteractive && hoveredProjectId === id;
+        const markerFocused = projectsInteractive && focusedProjectId === id;
+
+        const handleStumpPointerMove = (event: ThreeEvent<PointerEvent>) => {
           event.stopPropagation();
-          if (interactiveEnabled || detailInteractiveEnabled) {
-            setHoveredPatchId(entry?.id ?? null);
-            onHoverChange(true);
-            setInteractiveCursor(true);
-          }
+          if (interactionLocked.current || waitForPointerMove.current) return;
+          setHoveredProjectId(id);
+          setInteractiveCursor(true);
         };
+
         const handleStumpPointerLeave = (event: ThreeEvent<PointerEvent>) => {
           if (pointerRemainsOnTarget(event)) return;
-          setHoveredPatchId((current) => (current === entry?.id ? null : current));
-          onHoverChange(false);
+          setHoveredProjectId((current) => current === id ? null : current);
           setInteractiveCursor(false);
         };
+
         const handleStumpClick = (event: ThreeEvent<MouseEvent>) => {
           event.stopPropagation();
-          if (event.delta > LANDMARK_CLICK_SLOP) return;
-          if (interactiveEnabled) onClick("tablets");
-          if (detailInteractiveEnabled && entry) onDetailSelect(entry.id);
+          if (interactionLocked.current || event.delta > LANDMARK_CLICK_SLOP) return;
+          lastPointer.current = { x: event.clientX, y: event.clientY };
+          pointerSelectedId.current = id;
+          onProjectClick(id);
+        };
+
+        const handleProjectFocus = (focusVisible: boolean, hasFocus: boolean) => {
+          const isPointerReturn = hasFocus && pointerSelectedId.current === id;
+          if (hasFocus) pointerSelectedId.current = null;
+          if (focusVisible && !isPointerReturn) {
+            setFocusedProjectId(id);
+          } else {
+            setFocusedProjectId((current) => current === id ? null : current);
+          }
         };
 
         return (
           <group
-            key={`stump-${index}`}
-            position={stumpPosition}
-            rotation={[0, stumpRotation, 0]}
-            onPointerEnter={handleStumpPointerEnter}
-            onPointerMove={handleStumpPointerEnter}
-            onPointerLeave={handleStumpPointerLeave}
-            onClick={handleStumpClick}
+            key={id}
+            position={position}
+            rotation={[0, yaw, 0]}
+            onPointerMove={projectsInteractive ? handleStumpPointerMove : undefined}
+            onPointerLeave={projectsInteractive ? handleStumpPointerLeave : undefined}
+            onClick={projectsInteractive ? handleStumpClick : undefined}
           >
-            <group scale={0.12}>
+            <group scale={STUMP_SCALE}>
               <Clone object={treeStumpModel} />
             </group>
-            {entry && patch && (
-              <>
-                <group
-                  position={[0, stumpHovered ? 0.55 : 0.54, 0]}
-                  rotation={[0, logoRotationOffsets[index], 0]}
-                >
-                  <mesh
-                    rotation={[-Math.PI / 2 + 0.42, 0, 0]}
-                    visible={entry.id !== activeEntryId}
-                    ref={(mesh) => { patchMeshes.current[entry.id] = mesh; }}
-                  >
-                    <planeGeometry args={[EXPERIENCE_PATCH_WIDTH, EXPERIENCE_PATCH_HEIGHT]} />
-                    <meshBasicMaterial
-                      map={patch.texture}
-                      alphaTest={0.45}
-                      side={THREE.DoubleSide}
-                      toneMapped={false}
-                    />
-                  </mesh>
-                  {showDetailControls && (
-                    <SceneObjectButton
-                      id={entry.id}
-                      label={entry.company}
-                      position={[0, 0, 0]}
-                      enabled={detailInteractiveEnabled}
-                      onActivate={() => onDetailSelect(entry.id)}
-                      onRegister={onDetailControlRegister}
-                    />
-                  )}
-                </group>
-                <mesh
-                  position={[0, 0.18, 0.08]}
-                  rotation={[-Math.PI / 2.6, 0, 0]}
-                  visible={stumpHovered || hovered}
-                >
-                  <ringGeometry args={[0.11, 0.135, 6]} />
+            <group ref={(group) => { markerGroups.current[id] = group; }}>
+              <mesh geometry={markerSeat.rim}>
+                <meshStandardMaterial color="#8c6940" metalness={0.32} roughness={0.63} />
+              </mesh>
+              <group position={[0, markerSeat.faceY + 0.00015, 0]} rotation={[-Math.PI / 2, STUMP_MARKER_YAW - yaw, 0, "YXZ"]}>
+                <mesh ref={(face) => { markerFaces.current[id] = face; }} geometry={markerSeat.face}>
                   <meshStandardMaterial
-                    color={environmentPalette.tabletHover}
-                    emissive={environmentPalette.tabletEmissiveHover}
-                    emissiveIntensity={0.32}
-                    transparent
-                    opacity={0.8}
+                    map={markers[index].texture}
+                    metalness={0.23}
+                    roughness={0.68}
+                    emissive="#c08b49"
+                    emissiveIntensity={markerHovered || markerFocused ? 0.14 : 0}
                   />
                 </mesh>
-              </>
-            )}
-            <mesh
-              position={[0, 0.07, 0]}
-              castShadow
-              receiveShadow
-            >
-              <cylinderGeometry args={[0.12, 0.18, 0.14, 6]} />
-              <meshStandardMaterial
-                color={environmentPalette.tabletBase}
-                flatShading
+                {markerFocused && (
+                  <mesh position={[0, 0, 0.0005]}>
+                    <ringGeometry args={[TRAIL_MARKER_FACE_RADIUS - 0.012, TRAIL_MARKER_FACE_RADIUS - 0.008, 64]} />
+                    <meshBasicMaterial color="#ffe0a6" toneMapped={false} />
+                  </mesh>
+                )}
+              </group>
+            </group>
+            {showProjectControls && (
+              <SceneObjectButton
+                id={id}
+                label={project.title}
+                position={[0, markerSeat.faceY, 0]}
+                enabled={projectsInteractive}
+                focusStyle="note"
+                showFocus={false}
+                onActivate={() => {
+                  if (interactionLocked.current) return;
+                  pointerSelectedId.current = null;
+                  onProjectClick(id);
+                }}
+                onRegister={onProjectControlRegister}
+                onFocusChange={handleProjectFocus}
               />
-            </mesh>
+            )}
           </group>
         );
       })}
@@ -537,7 +547,7 @@ function Clouds({ active, reducedMotion }: { active: boolean; reducedMotion: boo
   );
 }
 
-function ExperienceEngraving({ hovered }: { hovered: boolean }) {
+function ProjectsEngraving({ hovered }: { hovered: boolean }) {
   const baseScale = hovered ? 0.55 : 0.5;
 
   return (
@@ -551,7 +561,7 @@ function ExperienceEngraving({ hovered }: { hovered: boolean }) {
         <meshStandardMaterial color={VISUAL_TOKENS.typography.signFace} roughness={0.94} flatShading />
       </mesh>
       <LandmarkTitle position={[0, -0.13, 0.07]} size={[1.22, 0.23]} fontSize={0.218}>
-        Experience
+        Projects
       </LandmarkTitle>
     </group>
   );
@@ -617,17 +627,7 @@ type LowPolyEnvironmentProps = {
   mapInteractiveEnabled: boolean;
   mapRef: RefObject<HTMLElement | null>;
   onStateSelect: (stateId: string, trigger: SVGPathElement) => void;
-  tabletsInteractiveEnabled: boolean;
-  tabletsDetailInteractiveEnabled: boolean;
-  showExperienceControls: boolean;
-  tabletsHovered: boolean;
-  onTabletsHoverChange: (hovered: boolean) => void;
-  onTabletsClick: (target: InteractiveTarget) => void;
-  onTabletDetailSelect: (entryId: string) => void;
-  onExperienceControlRegister: (id: string, control: HTMLButtonElement | null) => void;
-  activeExperienceId: string | null;
-  experiencePatchesRef: RefObject<ExperiencePatchesHandle | null>;
-  tabletsRef: RefObject<Group | null>;
+  campfireProjects: CampfireProjectsProps;
   chasing50Trailhead: Chasing50TrailheadProps;
   reducedMotion: boolean;
   qualityTier: SceneQualityTier;
@@ -639,17 +639,7 @@ export function LowPolyEnvironment({
   mapInteractiveEnabled,
   mapRef,
   onStateSelect,
-  tabletsInteractiveEnabled,
-  tabletsDetailInteractiveEnabled,
-  showExperienceControls,
-  tabletsHovered,
-  onTabletsHoverChange,
-  onTabletsClick,
-  onTabletDetailSelect,
-  onExperienceControlRegister,
-  activeExperienceId,
-  experiencePatchesRef,
-  tabletsRef,
+  campfireProjects,
   chasing50Trailhead,
   reducedMotion,
   qualityTier,
@@ -657,36 +647,6 @@ export function LowPolyEnvironment({
   const quality = SCENE_QUALITY_PRESETS[qualityTier];
   const pines = quality.decorativeEffects ? FOREST_PINES : CLEARING_PINES;
   const forestFloorTexture = useForestFloorTexture();
-  const handleExperienceSectionHover = useCallback(
-    (event: ThreeEvent<PointerEvent>) => {
-      event.stopPropagation();
-      if (!(tabletsInteractiveEnabled || tabletsDetailInteractiveEnabled)) return;
-      onTabletsHoverChange(true);
-      setInteractiveCursor(true);
-    },
-    [
-      onTabletsHoverChange,
-      tabletsDetailInteractiveEnabled,
-      tabletsInteractiveEnabled,
-    ]
-  );
-
-  const handleExperienceSectionLeave = useCallback(
-    (event: ThreeEvent<PointerEvent>) => {
-      if (pointerRemainsOnTarget(event)) return;
-      onTabletsHoverChange(false);
-      setInteractiveCursor(false);
-    },
-    [onTabletsHoverChange]
-  );
-
-  const handleExperienceSectionClick = useCallback(
-    (event: ThreeEvent<MouseEvent>) => {
-      event.stopPropagation();
-      if (tabletsInteractiveEnabled && event.delta <= LANDMARK_CLICK_SLOP) onTabletsClick("tablets");
-    },
-    [onTabletsClick, tabletsInteractiveEnabled]
-  );
 
   return (
     <group>
@@ -709,16 +669,6 @@ export function LowPolyEnvironment({
 
       <MountainRopeBridge />
 
-      <group
-        onPointerEnter={handleExperienceSectionHover}
-        onPointerMove={handleExperienceSectionHover}
-        onPointerLeave={handleExperienceSectionLeave}
-        onClick={handleExperienceSectionClick}
-      >
-        <ExperienceEngraving
-          hovered={tabletsHovered && tabletsInteractiveEnabled}
-        />
-      </group>
       <Chasing50Trailhead {...chasing50Trailhead} />
 
       {pines.map(({ position, scale }) => (
@@ -730,20 +680,7 @@ export function LowPolyEnvironment({
         <meshStandardMaterial color={PALETTE.rock} flatShading />
       </mesh>
 
-      <group ref={tabletsRef}>
-        <CampfireExperience
-          interactiveEnabled={tabletsInteractiveEnabled}
-          detailInteractiveEnabled={tabletsDetailInteractiveEnabled}
-          showDetailControls={showExperienceControls}
-          hovered={tabletsHovered}
-          onHoverChange={onTabletsHoverChange}
-          onClick={onTabletsClick}
-          onDetailSelect={onTabletDetailSelect}
-          onDetailControlRegister={onExperienceControlRegister}
-          activeEntryId={activeExperienceId}
-          patchesRef={experiencePatchesRef}
-        />
-      </group>
+      <CampfireProjects {...campfireProjects} />
       {quality.decorativeEffects && <Clouds active={active} reducedMotion={reducedMotion} />}
       <MountainBackdrop />
       <UnitedStatesMap

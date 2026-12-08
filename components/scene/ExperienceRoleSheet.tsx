@@ -4,23 +4,13 @@ import Image from "next/image";
 import { useLayoutEffect, useRef } from "react";
 import { MOTION_TIERS } from "@/config/sceneConfig";
 import { animateValue } from "@/lib/animation";
+import { DetailMetadata } from "./DetailMetadata";
 import type { ExperienceEntry } from "./experienceData";
-import type { ExperiencePatchOrigin, PatchAnchor } from "./experiencePatch";
-import { OverlayCloseButton, OverlayFocusGuard, useOverlayDismiss } from "./overlayDismissal";
+import type { ExperiencePatchOrigin } from "./experiencePatch";
+import { fitLandmarkAnchor } from "./landmarkProjection";
+import { OverlayCloseButton, useOverlayDismiss } from "./overlayDismissal";
 
 const restingPatch = { xx: 1, xy: 0, yx: 0, yy: 1, x: 0, y: 0, lift: 1, reveal: 1, opacity: 1 };
-
-function patchTransform(anchor: PatchAnchor, bounds: DOMRect) {
-  const { center, horizontal, vertical } = anchor;
-  return {
-    xx: horizontal.x / bounds.width,
-    xy: horizontal.y / bounds.width,
-    yx: vertical.x / bounds.height,
-    yy: vertical.y / bounds.height,
-    x: center.x - (horizontal.x + vertical.x) / 2 - bounds.left,
-    y: center.y - (horizontal.y + vertical.y) / 2 - bounds.top,
-  };
-}
 
 export function ExperienceRoleSheet({
   entry,
@@ -46,7 +36,7 @@ export function ExperienceRoleSheet({
   const dialogRef = useRef<HTMLDivElement>(null);
   const motionRef = useRef({ ...restingPatch });
   const startedRef = useRef(false);
-  const { backdropProps, onDialogKeyDown } = useOverlayDismiss(onClose, dialogRef);
+  const { backdropProps } = useOverlayDismiss(onClose, dialogRef);
 
   useLayoutEffect(() => {
     const context = artworkRef.current?.getContext("2d");
@@ -74,10 +64,12 @@ export function ExperienceRoleSheet({
     };
     const finish = () => {
       if (closing) {
+        overlay.style.visibility = "hidden";
         origin?.setLifted(false);
         onDismiss();
       } else {
         patch.style.transform = "";
+        patch.style.opacity = "";
       }
     };
 
@@ -90,23 +82,23 @@ export function ExperienceRoleSheet({
     }
 
     const anchor = closing ? origin?.getAnchor() : origin?.initialAnchor;
-    const stumpPose = anchor ? patchTransform(anchor, mount) : null;
+    const patchPose = anchor ? fitLandmarkAnchor(anchor, mount) : null;
     if (!startedRef.current) {
       startedRef.current = true;
-      Object.assign(motion, stumpPose
-        ? { ...stumpPose, lift: 0, reveal: 0, opacity: 1 }
+      Object.assign(motion, patchPose
+        ? { ...patchPose, lift: 0, reveal: 0, opacity: 1 }
         : { ...restingPatch, reveal: 0, opacity: 0 });
     }
     paint();
 
     let destination: Partial<typeof restingPatch> = restingPatch;
     let duration: number = MOTION_TIERS.macro.overlayFadeDuration;
-    if (stumpPose) {
+    if (patchPose) {
       duration = closing ? MOTION_TIERS.medium.landmarkResetDuration : MOTION_TIERS.medium.landmarkNudgeDuration;
     }
     if (closing) {
-      destination = stumpPose
-        ? { ...stumpPose, lift: 0, reveal: 0, opacity: 1 }
+      destination = patchPose
+        ? { ...patchPose, lift: 0, reveal: 0, opacity: 1 }
         : { reveal: 0, opacity: 0 };
     }
 
@@ -127,16 +119,7 @@ export function ExperienceRoleSheet({
       {...backdropProps}
     >
       <div className="experience-sheet__scrim" aria-hidden="true" />
-      <div
-        className="experience-sheet"
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${titleId}-company ${titleId}`}
-        tabIndex={-1}
-        onKeyDown={onDialogKeyDown}
-      >
-        <OverlayFocusGuard start />
+      <div className="experience-sheet" ref={dialogRef} tabIndex={-1}>
         <OverlayCloseButton onClose={onClose} />
         <div className="experience-sheet__surface" aria-hidden="true" />
         <header className="experience-sheet__header">
@@ -152,10 +135,7 @@ export function ExperienceRoleSheet({
           <div className="experience-sheet__identity">
             <p className="experience-sheet__company" id={`${titleId}-company`}>{entry.company}</p>
             <h2 id={titleId}>{entry.role}</h2>
-            <div className="experience-sheet__meta">
-              <span>{entry.date}</span>
-              <span>{entry.location}</span>
-            </div>
+            <DetailMetadata date={entry.date} location={entry.location} links={entry.links} />
           </div>
         </header>
         <div className="experience-sheet__body" tabIndex={0} role="region" aria-label="Role details">
@@ -180,7 +160,6 @@ export function ExperienceRoleSheet({
             </section>
           </div>
         </div>
-        <OverlayFocusGuard />
       </div>
     </div>
   );
