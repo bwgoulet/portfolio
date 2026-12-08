@@ -7,12 +7,14 @@ const logoPadding = 26;
 export const EXPERIENCE_PATCH_WIDTH = 0.5;
 export const EXPERIENCE_PATCH_HEIGHT = EXPERIENCE_PATCH_WIDTH * artworkHeight / artworkWidth;
 
-export type ExperiencePatchOrigin = {
+export type CrewPatchOrigin = {
   artwork: HTMLCanvasElement;
   initialAnchor: LandmarkPlaneAnchor | null;
   getAnchor: () => LandmarkPlaneAnchor | null;
   setLifted: (lifted: boolean) => void;
 };
+
+export type ExperiencePatchOrigin = CrewPatchOrigin;
 
 export type ExperiencePatchesHandle = {
   capture: (entryId: string, fromTimeline?: boolean) => ExperiencePatchOrigin | null;

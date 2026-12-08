@@ -8,7 +8,7 @@ import { DetailMetadata } from "./DetailMetadata";
 import { fitLandmarkAnchor } from "./landmarkProjection";
 import { OverlayCloseButton, useOverlayDismiss } from "./overlayDismissal";
 import type { ProjectNote } from "./projectNotes";
-import type { ProjectPlaqueOrigin } from "./projectPlaque";
+import type { CrewPatchOrigin } from "./experiencePatch";
 
 // The simple portfolio cards use text links.
 export function ProjectLinks({ project }: { project: ProjectNote }) {
@@ -54,7 +54,7 @@ export function ProjectSheet({
   onDismiss,
 }: {
   project: ProjectNote;
-  origin: ProjectPlaqueOrigin | null;
+  origin: CrewPatchOrigin | null;
   titleId: string;
   closing: boolean;
   reducedMotion: boolean;
@@ -177,7 +177,7 @@ export function ProjectSheet({
           </div>
           {origin && (
             <canvas
-              className="project-sheet__plaque"
+              className="project-sheet__patch"
               ref={faceRef}
               aria-hidden="true"
               width={origin.artwork.width}

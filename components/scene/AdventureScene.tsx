@@ -28,7 +28,7 @@ import { Cabin } from "./Cabin";
 import { scheduleCabinWork } from "./cabinPreparation";
 import { CameraRig } from "./CameraRig";
 import { LightingAtmosphere } from "./LightingAtmosphere";
-import { LowPolyEnvironment, type ProjectPlaquesHandle } from "./LowPolyEnvironment";
+import { LowPolyEnvironment, type ProjectStumpsHandle } from "./LowPolyEnvironment";
 import { InteractionState, InteractiveTarget } from "./types";
 import { CABIN_INTERIOR_ARTWORKS, CONTROLLER_VIDEO, DRAGON_GATE_ARTWORK, GALLERY_PHOTOS } from "./cabinAssets";
 import { GALLERY_CRT_ID, type GalleryControllerPickup, type GalleryMediaOrigin } from "./galleryPresentation";
@@ -42,10 +42,9 @@ import type { GalleryPokerPickup } from "./galleryPoker";
 import type { GalleryVhsPickup } from "./galleryVhs";
 import { PROJECT_NOTE_RECORD } from "./projectNotes";
 import { ProjectSheet } from "./ProjectSheet";
-import type { ProjectPlaqueOrigin } from "./projectPlaque";
 import { EXPERIENCE_RECORD } from "./experienceData";
 import { ExperienceRoleSheet } from "./ExperienceRoleSheet";
-import type { ExperiencePatchOrigin, ExperiencePatchesHandle } from "./experiencePatch";
+import type { CrewPatchOrigin, ExperiencePatchOrigin, ExperiencePatchesHandle } from "./experiencePatch";
 import { STATE_STORIES } from "./stateEntries";
 import { StateDetailCard } from "./StateDetailCard";
 import { Chasing50Journal } from "./Chasing50Journal";
@@ -362,7 +361,7 @@ function FreeModeKeyboardPan({
 
 export function AdventureScene() {
   const sceneRef = useRef<HTMLElement>(null);
-  const projectPlaquesRef = useRef<ProjectPlaquesHandle>(null);
+  const projectStumpsRef = useRef<ProjectStumpsHandle>(null);
   const projectsTriggerRef = useRef<HTMLButtonElement>(null);
   const projectControlsRef = useRef<Record<string, HTMLButtonElement | null>>({});
   const cabinRef = useRef<Group>(null);
@@ -394,7 +393,7 @@ export function AdventureScene() {
   const [focusTarget, setFocusTarget] = useState<FocusTarget>("overview");
   const [projectSelection, setProjectSelection] = useState<{
     id: string;
-    origin: ProjectPlaqueOrigin | null;
+    origin: CrewPatchOrigin | null;
     closing: boolean;
   } | null>(null);
   const [experienceSelection, setExperienceSelection] = useState<{
@@ -593,7 +592,7 @@ export function AdventureScene() {
   }, []);
 
   const openProject = useCallback((id: string, control?: HTMLButtonElement) => {
-    const origin = projectPlaquesRef.current?.capture(id, Boolean(control)) ?? null;
+    const origin = projectStumpsRef.current?.capture(id, Boolean(control)) ?? null;
     lastTriggerRef.current = control ?? projectControlsRef.current[id] ?? projectsTriggerRef.current;
     setProjectSelection({ id, origin, closing: false });
   }, []);
@@ -1352,7 +1351,7 @@ export function AdventureScene() {
                   onClick: () => handleFocusClick("campfire"),
                   onProjectClick: selectProject,
                   onProjectControlRegister: registerProjectControl,
-                  plaquesHandleRef: projectPlaquesRef,
+                  stumpsHandleRef: projectStumpsRef,
                 }}
                 chasing50Trailhead={{
                   bookRef: chasing50BookRef,

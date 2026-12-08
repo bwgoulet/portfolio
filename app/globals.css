@@ -1092,7 +1092,7 @@ main {
   margin-top: 0.42rem;
 }
 
-.project-sheet__plaque {
+.project-sheet__patch {
   position: absolute;
   z-index: 2;
   inset: 0;

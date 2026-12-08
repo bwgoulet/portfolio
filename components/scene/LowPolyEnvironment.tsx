@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  CAMERA_PRESETS,
   PALETTE,
   SCENE_ANCHORS,
   SCENE_QUALITY_PRESETS,
@@ -20,7 +21,12 @@ import type { Group } from "three";
 import { SceneObjectButton } from "./SceneObjectButton";
 import { projectLandmarkPlane } from "./landmarkProjection";
 import { PROJECT_NOTE_RECORD } from "./projectNotes";
-import { createProjectPlaque, PROJECT_PLAQUE_SIZE, type ProjectPlaqueOrigin } from "./projectPlaque";
+import {
+  createExperiencePatch,
+  EXPERIENCE_PATCH_HEIGHT,
+  EXPERIENCE_PATCH_WIDTH,
+  type CrewPatchOrigin,
+} from "./experiencePatch";
 import {
   CLEARING_PINES,
   FOREST_FLOOR_CENTER_Z,
@@ -140,22 +146,26 @@ function Tree({
   );
 }
 
-const PROJECT_DISPLAY_POSITION: THREE.Vector3Tuple = [0.2, 1.245, 3.38];
-const PROJECT_DISPLAY_YAW = -0.6;
-const PROJECT_PLAQUES = [
-  { id: "fast-wallet", position: [-1.08, 0, -0.61], mountHeight: 0.19 },
-  { id: "brevity", position: [-0.11, 0, -0.61], mountHeight: 0.19 },
-  { id: "unc-smash", position: [0.86, 0, -0.61], mountHeight: 0.19 },
-  { id: "poker-tracker", position: [-0.90, 0, 0.44], mountHeight: 0.11 },
-  { id: "portfolio", position: [0.07, 0, 0.44], mountHeight: 0.11 },
-  { id: "cloudify", position: [1.04, 0, 0.44], mountHeight: 0.11 },
-] satisfies { id: string; position: THREE.Vector3Tuple; mountHeight: number }[];
+const PROJECT_STUMPS = [
+  { id: "poker-tracker", position: [0.36, 1.12, 4.97], yaw: 0.14 },
+  { id: "portfolio", position: [2.18, 1.12, 5.23], yaw: -0.3 },
+  { id: "cloudify", position: [0.09, 1.12, 3.94], yaw: 0.08 },
+  { id: "unc-smash", position: [2.46, 1.12, 4.23], yaw: -0.34 },
+  { id: "fast-wallet", position: [0.69, 1.12, 3.13], yaw: -0.02 },
+  { id: "brevity", position: [1.85, 1.12, 3.36], yaw: -0.18 },
+] satisfies { id: string; position: THREE.Vector3Tuple; yaw: number }[];
 
-const PLAQUE_PITCH = -0.545;
-const PLAQUE_DEPTH = 0.052;
+const STUMP_SCALE = 0.12;
+// Leave a small clearance over the highest part of the scaled cut face.
+const STUMP_PATCH_Y = 0.479;
+const { position: campfireCameraPosition, lookAt: campfireLookAt } = CAMERA_PRESETS.campfire;
+const STUMP_PATCH_YAW = Math.atan2(
+  campfireCameraPosition[0] - campfireLookAt[0],
+  campfireCameraPosition[2] - campfireLookAt[2]
+);
 
-export type ProjectPlaquesHandle = {
-  capture: (projectId: string, fromTimeline?: boolean) => ProjectPlaqueOrigin | null;
+export type ProjectStumpsHandle = {
+  capture: (projectId: string, fromTimeline?: boolean) => CrewPatchOrigin | null;
 };
 
 type CampfireProjectsProps = {
@@ -167,7 +177,7 @@ type CampfireProjectsProps = {
   onClick: () => void;
   onProjectClick: (projectId: string) => void;
   onProjectControlRegister: (id: string, control: HTMLButtonElement | null) => void;
-  plaquesHandleRef: RefObject<ProjectPlaquesHandle | null>;
+  stumpsHandleRef: RefObject<ProjectStumpsHandle | null>;
 };
 
 function CampfireProjects({
@@ -179,7 +189,7 @@ function CampfireProjects({
   onClick,
   onProjectClick,
   onProjectControlRegister,
-  plaquesHandleRef,
+  stumpsHandleRef,
 }: CampfireProjectsProps) {
   const [hoveredProjectId, setHoveredProjectId] = useState<string | null>(null);
   const [focusedProjectId, setFocusedProjectId] = useState<string | null>(null);
@@ -187,19 +197,18 @@ function CampfireProjects({
   const waitForPointerMove = useRef(false);
   const lastPointer = useRef<{ x: number; y: number } | null>(null);
   const pointerSelectedId = useRef<string | null>(null);
-  const plaqueGroups = useRef<Record<string, Group | null>>({});
-  const plaqueFaces = useRef<Record<string, THREE.Mesh | null>>({});
+  const patchMeshes = useRef<Record<string, THREE.Mesh | null>>({});
   const bonfireGltf = useGLTF("/models/Bonfire.glb");
-  const images = useTexture(PROJECT_PLAQUES.map(({ id }) => PROJECT_NOTE_RECORD[id].imageSrc));
+  const treeStumpGltf = useGLTF("/models/Tree stump.glb");
+  const images = useTexture(PROJECT_STUMPS.map(({ id }) => PROJECT_NOTE_RECORD[id].imageSrc));
   const camera = useThree((state) => state.camera);
   const gl = useThree((state) => state.gl);
-  const plaques = useMemo(() => images.map((image, index) => {
-    const project = PROJECT_NOTE_RECORD[PROJECT_PLAQUES[index].id];
-    const plaque = createProjectPlaque(image.image as HTMLImageElement, project.title);
-    plaque.texture.anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
-    return plaque;
+  const patches = useMemo(() => images.map((image, index) => {
+    const patch = createExperiencePatch(image.image as HTMLImageElement, PROJECT_STUMPS[index].id);
+    patch.texture.anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
+    return patch;
   }), [gl, images]);
-  useEffect(() => () => plaques.forEach(({ texture }) => texture.dispose()), [plaques]);
+  useEffect(() => () => patches.forEach(({ texture }) => texture.dispose()), [patches]);
 
   useLayoutEffect(() => {
     interactionLocked.current = !projectsInteractive;
@@ -220,14 +229,15 @@ function CampfireProjects({
     return () => window.removeEventListener("pointermove", handlePointerMove, true);
   }, []);
 
-  useImperativeHandle(plaquesHandleRef, () => ({
+  useImperativeHandle(stumpsHandleRef, () => ({
     capture(projectId, fromTimeline = false) {
-      const group = plaqueGroups.current[projectId];
-      const face = plaqueFaces.current[projectId];
-      const plaque = plaques[PROJECT_PLAQUES.findIndex(({ id }) => id === projectId)];
-      if ((interactionLocked.current && !fromTimeline) || !group || !face || !plaque) return null;
+      const mesh = patchMeshes.current[projectId];
+      const patch = patches[PROJECT_STUMPS.findIndex(({ id }) => id === projectId)];
+      if ((interactionLocked.current && !fromTimeline) || !mesh || !patch) return null;
 
-      const getAnchor = () => projectLandmarkPlane(face, camera, gl.domElement, ...PROJECT_PLAQUE_SIZE);
+      const getAnchor = () => projectLandmarkPlane(
+        mesh, camera, gl.domElement, EXPERIENCE_PATCH_WIDTH, EXPERIENCE_PATCH_HEIGHT
+      );
       interactionLocked.current = true;
       // Resume hover only after a new native movement, even if R3F reuses an old event.
       waitForPointerMove.current = true;
@@ -236,13 +246,13 @@ function CampfireProjects({
       setFocusedProjectId(null);
       setInteractiveCursor(false);
       return {
-        artwork: plaque.artwork,
+        artwork: patch.artwork,
         initialAnchor: getAnchor(),
         getAnchor,
-        setLifted(lifted) { group.visible = !lifted; },
+        setLifted(lifted) { mesh.visible = !lifted; },
       };
     },
-  }), [camera, gl, plaques]);
+  }), [camera, gl, patches]);
 
   const bonfireModel = useMemo(() => {
     const bonfireScene = bonfireGltf.scene.clone(true);
@@ -262,9 +272,28 @@ function CampfireProjects({
     return bonfireScene;
   }, [bonfireGltf.scene]);
 
+  const treeStumpModel = useMemo(() => {
+    const stumpScene = treeStumpGltf.scene.clone(true);
+    forceDiffuseOnlyOnSceneMaterials(stumpScene);
+    stumpScene.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+      }
+    });
+    stumpScene.updateMatrixWorld(true);
+    const stumpBounds = new THREE.Box3().setFromObject(stumpScene);
+    const stumpCenter = stumpBounds.getCenter(new THREE.Vector3());
+    stumpScene.position.x -= stumpCenter.x;
+    stumpScene.position.z -= stumpCenter.z;
+    stumpScene.position.y -= stumpBounds.min.y;
+    return stumpScene;
+  }, [treeStumpGltf.scene]);
+
   useEffect(() => {
     updateModelHoverState(bonfireModel, hovered, 0.13, 0.03, "#4a3f33", "#14100d");
-  }, [bonfireModel, hovered]);
+    updateModelHoverState(treeStumpModel, hovered, 0.09, 0.02, "#40372d", "#110d0a");
+  }, [bonfireModel, hovered, treeStumpModel]);
 
   const handlePointerEnter = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation();
@@ -297,105 +326,88 @@ function CampfireProjects({
       >
         <Clone object={bonfireModel} />
       </group>
-      <group position={PROJECT_DISPLAY_POSITION} rotation={[0, PROJECT_DISPLAY_YAW, 0]}>
-        <ProjectsEngraving hovered={hovered && interactiveEnabled} />
-        {PROJECT_PLAQUES.map(({ id, position, mountHeight }, index) => {
-          const project = PROJECT_NOTE_RECORD[id];
-          const plaqueHovered = projectsInteractive && hoveredProjectId === id;
-          const plaqueFocused = projectsInteractive && focusedProjectId === id;
-          const [width, height] = PROJECT_PLAQUE_SIZE;
+      <ProjectsEngraving hovered={hovered && interactiveEnabled} />
+      {PROJECT_STUMPS.map(({ id, position, yaw }, index) => {
+        const project = PROJECT_NOTE_RECORD[id];
+        const patchHovered = projectsInteractive && hoveredProjectId === id;
+        const patchFocused = projectsInteractive && focusedProjectId === id;
 
-          const handlePlaquePointerMove = (event: ThreeEvent<PointerEvent>) => {
-            event.stopPropagation();
-            if (interactionLocked.current || waitForPointerMove.current) return;
-            setHoveredProjectId(id);
-            setInteractiveCursor(true);
-          };
+        const handleStumpPointerMove = (event: ThreeEvent<PointerEvent>) => {
+          event.stopPropagation();
+          if (interactionLocked.current || waitForPointerMove.current) return;
+          setHoveredProjectId(id);
+          setInteractiveCursor(true);
+        };
 
-          const handlePlaquePointerLeave = (event: ThreeEvent<PointerEvent>) => {
-            if (pointerRemainsOnTarget(event)) return;
-            setHoveredProjectId((current) => current === id ? null : current);
-            setInteractiveCursor(false);
-          };
+        const handleStumpPointerLeave = (event: ThreeEvent<PointerEvent>) => {
+          if (pointerRemainsOnTarget(event)) return;
+          setHoveredProjectId((current) => current === id ? null : current);
+          setInteractiveCursor(false);
+        };
 
-          const handlePlaqueClick = (event: ThreeEvent<MouseEvent>) => {
-            event.stopPropagation();
-            if (interactionLocked.current || event.delta > LANDMARK_CLICK_SLOP) return;
-            lastPointer.current = { x: event.clientX, y: event.clientY };
-            pointerSelectedId.current = id;
-            onProjectClick(id);
-          };
+        const handleStumpClick = (event: ThreeEvent<MouseEvent>) => {
+          event.stopPropagation();
+          if (interactionLocked.current || event.delta > LANDMARK_CLICK_SLOP) return;
+          lastPointer.current = { x: event.clientX, y: event.clientY };
+          pointerSelectedId.current = id;
+          onProjectClick(id);
+        };
 
-          const handleProjectFocus = (focusVisible: boolean, hasFocus: boolean) => {
-            const isPointerReturn = hasFocus && pointerSelectedId.current === id;
-            if (hasFocus) pointerSelectedId.current = null;
-            if (focusVisible && !isPointerReturn) {
-              setFocusedProjectId(id);
-            } else {
-              setFocusedProjectId((current) => current === id ? null : current);
-            }
-          };
+        const handleProjectFocus = (focusVisible: boolean, hasFocus: boolean) => {
+          const isPointerReturn = hasFocus && pointerSelectedId.current === id;
+          if (hasFocus) pointerSelectedId.current = null;
+          if (focusVisible && !isPointerReturn) {
+            setFocusedProjectId(id);
+          } else {
+            setFocusedProjectId((current) => current === id ? null : current);
+          }
+        };
 
-          return (
-            <group
-              key={id}
-              position={position}
-              onPointerMove={projectsInteractive ? handlePlaquePointerMove : undefined}
-              onPointerLeave={projectsInteractive ? handlePlaquePointerLeave : undefined}
-              onClick={projectsInteractive ? handlePlaqueClick : undefined}
-            >
-              <mesh position={[0, mountHeight / 2, -0.03]} castShadow receiveShadow>
-                <boxGeometry args={[0.74, mountHeight, 0.44]} />
-                <meshStandardMaterial color="#79563d" roughness={0.94} />
-              </mesh>
-              <group
-                ref={(group) => { plaqueGroups.current[id] = group; }}
-                position={[0, mountHeight + 0.014, 0.06]}
-                rotation={[PLAQUE_PITCH, 0, 0]}
-              >
-                <mesh position={[0, height / 2, 0]} castShadow>
-                  <boxGeometry args={[width, height, PLAQUE_DEPTH]} />
-                  <meshStandardMaterial color="#8b6345" roughness={0.92} />
-                </mesh>
-                {plaqueFocused && (
-                  <mesh position={[0, height / 2, PLAQUE_DEPTH / 2 + 0.001]}>
-                    <planeGeometry args={[width + 0.024, height + 0.024]} />
-                    <meshBasicMaterial color="#ffe9b3" toneMapped={false} />
-                  </mesh>
-                )}
-                <mesh
-                  ref={(face) => { plaqueFaces.current[id] = face; }}
-                  position={[0, height / 2, PLAQUE_DEPTH / 2 + 0.002]}
-                >
-                  <planeGeometry args={PROJECT_PLAQUE_SIZE} />
-                  <meshBasicMaterial
-                    color={plaqueHovered ? "#ffffff" : "#f2eae0"}
-                    map={plaques[index].texture}
-                    toneMapped={false}
-                  />
-                </mesh>
-                {showProjectControls && (
-                  <SceneObjectButton
-                    id={id}
-                    label={project.title}
-                    position={[0, height / 2, PLAQUE_DEPTH / 2]}
-                    enabled={projectsInteractive}
-                    focusStyle="note"
-                    showFocus={false}
-                    onActivate={() => {
-                      if (interactionLocked.current) return;
-                      pointerSelectedId.current = null;
-                      onProjectClick(id);
-                    }}
-                    onRegister={onProjectControlRegister}
-                    onFocusChange={handleProjectFocus}
-                  />
-                )}
-              </group>
+        return (
+          <group
+            key={id}
+            position={position}
+            rotation={[0, yaw, 0]}
+            onPointerMove={projectsInteractive ? handleStumpPointerMove : undefined}
+            onPointerLeave={projectsInteractive ? handleStumpPointerLeave : undefined}
+            onClick={projectsInteractive ? handleStumpClick : undefined}
+          >
+            <group scale={STUMP_SCALE}>
+              <Clone object={treeStumpModel} />
             </group>
-          );
-        })}
-      </group>
+            <mesh
+              ref={(mesh) => { patchMeshes.current[id] = mesh; }}
+              position={[0, STUMP_PATCH_Y, 0]}
+              rotation={[-Math.PI / 2, STUMP_PATCH_YAW - yaw, 0, "YXZ"]}
+            >
+              <planeGeometry args={[EXPERIENCE_PATCH_WIDTH, EXPERIENCE_PATCH_HEIGHT]} />
+              <meshBasicMaterial
+                color={patchHovered ? "#ffffff" : "#f2eae0"}
+                map={patches[index].texture}
+                alphaTest={0.45}
+                toneMapped={false}
+              />
+            </mesh>
+            {showProjectControls && (
+              <SceneObjectButton
+                id={id}
+                label={project.title}
+                position={[0, STUMP_PATCH_Y, 0]}
+                enabled={projectsInteractive}
+                focusStyle="note"
+                showFocus={patchFocused}
+                onActivate={() => {
+                  if (interactionLocked.current) return;
+                  pointerSelectedId.current = null;
+                  onProjectClick(id);
+                }}
+                onRegister={onProjectControlRegister}
+                onFocusChange={handleProjectFocus}
+              />
+            )}
+          </group>
+        );
+      })}
     </group>
   );
 }
@@ -403,6 +415,7 @@ function CampfireProjects({
 useGLTF.preload("/models/Pine.glb");
 useGLTF.preload("/models/Mountain.glb");
 useGLTF.preload("/models/Bonfire.glb");
+useGLTF.preload("/models/Tree stump.glb");
 
 function MountainRopeBridge() {
   const geometry = useMemo(createBridgeGeometry, []);
@@ -523,7 +536,8 @@ function ProjectsEngraving({ hovered }: { hovered: boolean }) {
 
   return (
     <group
-      position={[0.08, 0.18, 0.89]}
+      position={[1.15, 1.37, 5.5]}
+      rotation={[0, -0.16, 0]}
       scale={baseScale}
     >
       <mesh position={[0, -0.14, 0]} castShadow receiveShadow>
