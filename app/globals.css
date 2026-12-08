@@ -1057,14 +1057,14 @@ main {
 }
 
 .project-marker__overview,
-.project-marker__reading,
+.project-marker__reading-well,
 .project-marker__flip {
   opacity: var(--marker-content);
 }
 
 .project-marker__overview {
   position: absolute;
-  inset: 34% 13% max(23.5%, var(--marker-flip-clearance));
+  inset: 34% 15% max(23.5%, var(--marker-flip-clearance));
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   gap: clamp(0.18rem, 0.8vw, 0.6rem);
@@ -1104,36 +1104,44 @@ main {
   background: #664529;
 }
 
+.project-marker__reading-well {
+  position: absolute;
+  inset: 14% 11.5% max(23.5%, var(--marker-flip-clearance));
+  border: 1px solid #8a643b;
+  border-radius: 30% 30% 22% 22% / 38% 38% 24% 24%;
+  background: #e8d6b4;
+  box-shadow: inset 0 2px 5px #63472455, 0 1px 0 #f5dba8;
+}
+
+.project-marker__reading-well:has(.project-marker__reading:focus-visible) {
+  outline: 2px solid #49301d;
+  outline-offset: 2px;
+}
+
 .project-marker__reading {
   position: absolute;
-  inset: 16% 15% max(24%, var(--marker-flip-clearance));
+  inset: 11.5% 9% 6.5%;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-color: #9e7849 #f5e8d0;
-  padding: clamp(0.65rem, calc(var(--marker-size) * 0.037), 1.55rem);
-  border: 1px solid #a9814d;
-  border-radius: 0.65rem;
-  background: #fcf2dc;
+  scrollbar-width: thin;
+  scrollbar-color: #8d704c transparent;
+  padding: 0 0.45rem 0.45rem 0;
+  outline: none;
   color: #30251b;
   font-size: 1rem;
   line-height: 1.55;
 }
 
-.project-marker__reading:focus-visible {
-  outline: 2px solid #49301d;
-  outline-offset: -3px;
-}
-
 .project-marker__reading section + section {
   margin-top: 1.15rem;
   padding-top: 1rem;
-  border-top: 1px solid #d4bc92;
+  border-top: 1px solid #ae8a5966;
 }
 
 .project-marker__reading h3 {
   margin: 0 0 0.45rem;
   color: #49301d;
-  font: 700 1.12rem/1.2 var(--vt-heading-family);
+  font: 700 1.12rem/1.2 var(--vt-heading-family, system-ui);
 }
 
 .project-marker__reading p,
@@ -1234,14 +1242,58 @@ main {
   object-fit: contain;
 }
 
-.project-marker__overview .project-visual {
-  justify-self: center;
-  width: auto;
-  height: 100%;
+.project-marker__thumbnail {
+  display: grid;
+  place-items: center;
   min-height: 0;
-  max-width: 100%;
-  background: #49301d;
-  border-color: #8a6540;
+  container-type: size;
+}
+
+.project-marker__thumbnail .project-visual {
+  width: min(100cqw, calc(100cqh * var(--project-image-ratio)));
+  overflow: hidden;
+  border: 0;
+  border-radius: clamp(0.625rem, calc(var(--marker-size) * 0.024), 1rem);
+  box-shadow: 0 0 0 1px #79552f, 0 0 0 2px #eac88c;
+}
+
+.project-marker__thumbnail .project-visual img {
+  border-radius: inherit;
+}
+
+.project-marker__thumbnail .project-visual::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 3px #39241366;
+  pointer-events: none;
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .project-marker__overview:has(.project-marker__thumbnail):has(.detail-link-row):not(:has(.project-marker__metadata > p)) {
+    inset-inline: 13%;
+    grid-template: "metadata metadata" auto "thumbnail links" minmax(44px, 1fr) / minmax(0, 1fr) auto;
+    gap: 0.15rem 0.35rem;
+
+    :is(.project-marker__metadata, .detail-metadata) {
+      display: contents;
+    }
+
+    .detail-metadata__text {
+      grid-area: metadata;
+      text-align: center;
+    }
+
+    .detail-link-row {
+      grid-area: links;
+      align-self: center;
+    }
+
+    .project-marker__thumbnail {
+      grid-area: thumbnail;
+    }
+  }
 }
 
 .simple-card--project .project-visual {

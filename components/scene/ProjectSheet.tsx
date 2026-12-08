@@ -295,7 +295,11 @@ export function ProjectSheet({
                   <DetailMetadata date={project.resumeDate} location={project.detail} links={project.links} />
                   {project.resumeMeta && <p>{project.resumeMeta}</p>}
                 </div>
-                <ProjectVisual project={project} inSheet />
+                {project.detailImageSrc && (
+                  <div className="project-marker__thumbnail">
+                    <ProjectVisual project={project} inSheet />
+                  </div>
+                )}
               </div>
               <button
                 className="project-marker__flip"
@@ -309,26 +313,28 @@ export function ProjectSheet({
             </div>
             <div className="project-marker__face project-marker__back" inert={!backActive}>
               <canvas className="project-marker__metal" ref={backMetalRef} width={512} height={512} aria-hidden="true" />
-              <div
-                className="project-marker__reading"
-                id={detailsId}
-                ref={readingRef}
-                tabIndex={0}
-                role="region"
-                aria-label={`${project.title} details`}
-              >
-                {Boolean(project.bullets?.length) && (
-                  <section>
-                    <h3>Project Details</h3>
-                    <ul>{project.bullets?.map((bullet) => <li key={bullet}>{bullet}</li>)}</ul>
-                  </section>
-                )}
-                {project.whyItMattered && (
-                  <section>
-                    <h3>Personal Relevance</h3>
-                    <p>{project.whyItMattered}</p>
-                  </section>
-                )}
+              <div className="project-marker__reading-well">
+                <div
+                  className="project-marker__reading"
+                  id={detailsId}
+                  ref={readingRef}
+                  tabIndex={0}
+                  role="region"
+                  aria-label={`${project.title} details`}
+                >
+                  {Boolean(project.bullets?.length) && (
+                    <section>
+                      <h3>Project Details</h3>
+                      <ul>{project.bullets?.map((bullet) => <li key={bullet}>{bullet}</li>)}</ul>
+                    </section>
+                  )}
+                  {project.whyItMattered && (
+                    <section>
+                      <h3>Personal Relevance</h3>
+                      <p>{project.whyItMattered}</p>
+                    </section>
+                  )}
+                </div>
               </div>
               <button className="project-marker__flip" type="button" onClick={flip}>
                 Flip to overview
