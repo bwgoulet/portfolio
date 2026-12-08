@@ -746,20 +746,27 @@ main {
 .landmark-timeline {
   position: fixed;
   z-index: 81;
+  pointer-events: none;
+}
+
+.landmark-timeline--projects {
   inset-inline: max(0.6rem, env(safe-area-inset-left, 0px)) max(0.6rem, env(safe-area-inset-right, 0px));
   bottom: var(--timeline-bottom);
   max-width: 47rem;
   margin-inline: auto;
-  padding: 0.2rem 0.6rem;
-  border: 1px solid #f8cb9833;
-  border-radius: 1rem;
-  background: #30241ce8;
-  box-shadow: 0 4px 18px #18130f50;
+  padding: calc(0.2rem + 1px) calc(0.6rem + 1px);
+}
+
+.landmark-timeline--board {
+  transform-origin: 0 45px;
 }
 
 .landmark-timeline__track {
   position: relative;
   height: 90px;
+}
+
+.landmark-timeline--projects .landmark-timeline__track {
   margin-inline: 22px;
 }
 
@@ -770,15 +777,42 @@ main {
   height: 3px;
   transform: translateY(-50%);
   border-radius: 999px;
-  background: repeating-linear-gradient(132deg, #cc8a58 0 2px, #e2a574 2px 4px);
+  background: repeating-linear-gradient(132deg, #edbd90 0 2px, #f7cda0 2px 4px);
   box-shadow: 0 1px 2px #21140d;
+  pointer-events: auto;
 }
+
+.landmark-timeline--projects .landmark-timeline__yarn {
+  box-shadow: 0 1px 2px #21140d, 0 2px 5px #21140dba;
+}
+
+.landmark-timeline--board .landmark-timeline__yarn {
+  inset-inline: -10px;
+  width: auto;
+  box-shadow: 0 1px 2px #241409a6;
+}
+
+.landmark-timeline--board .landmark-timeline__yarn::before,
+.landmark-timeline--board .landmark-timeline__yarn::after {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 24%, #f4ca93, #a9683e 65%, #4e2b1b);
+  box-shadow: 0 1px 2px #241409a6;
+  transform: translateY(-50%);
+  content: "";
+}
+
+.landmark-timeline--board .landmark-timeline__yarn::before { left: -3px; }
+.landmark-timeline--board .landmark-timeline__yarn::after { right: -3px; }
 
 .landmark-timeline__ties {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  stroke: #cf966a;
+  stroke: #edbf95;
   stroke-width: 1.35;
 }
 
@@ -798,8 +832,9 @@ main {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #eab789;
+  color: #f2c596;
   cursor: pointer;
+  pointer-events: auto;
 }
 
 .landmark-timeline__entry[aria-current="true"] {
@@ -820,7 +855,7 @@ main {
   position: relative;
   width: 10px;
   height: 12px;
-  transform: rotate(-28deg);
+  transform: translateY(calc(-1 * var(--timeline-hit-offset, 0px))) rotate(-28deg);
   border: 2px solid currentColor;
   border-radius: 40%;
   background: #a36642;
@@ -839,6 +874,17 @@ main {
 
 .landmark-timeline__knot::before { right: 5px; }
 .landmark-timeline__knot::after { left: 5px; }
+
+.landmark-timeline--projects .landmark-timeline__knot {
+  width: 12px;
+  height: 14px;
+  filter: drop-shadow(0 1px 2px #21140ddb);
+}
+
+.landmark-timeline--projects .landmark-timeline__knot::before,
+.landmark-timeline--projects .landmark-timeline__knot::after { top: 3px; }
+.landmark-timeline--projects .landmark-timeline__knot::before { right: 6px; }
+.landmark-timeline--projects .landmark-timeline__knot::after { left: 6px; }
 
 .landmark-timeline__entry[aria-current="true"] .landmark-timeline__knot {
   background: #ffe2a8;

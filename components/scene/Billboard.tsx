@@ -3,12 +3,13 @@
 import { useTexture } from '@react-three/drei';
 import { memo, useEffect, useImperativeHandle, useMemo, useRef, type RefObject } from 'react';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { MathUtils, MeshStandardMaterial, ShaderChunk, type Mesh, type Vector3Tuple } from 'three';
+import { MathUtils, MeshStandardMaterial, ShaderChunk, Vector3, type Group, type Mesh, type Vector3Tuple } from 'three';
 import { PALETTE, SCENE_ANCHORS } from '@/config/sceneConfig';
 import { VISUAL_TOKENS } from '@/config/visualTokens';
 import { EXPERIENCE_RECORD } from './experienceData';
 import { createExperiencePatch, EXPERIENCE_PATCH_HEIGHT, EXPERIENCE_PATCH_WIDTH, type ExperiencePatchesHandle } from './experiencePatch';
 import { LandmarkTitle } from './LandmarkTitle';
+import type { BoardTimelineAnchor } from './LandmarkTimeline';
 import { projectLandmarkPlane } from './landmarkProjection';
 import { SceneObjectButton } from './SceneObjectButton';
 import { LANDMARK_CLICK_SLOP, pointerRemainsOnTarget } from './landmarkPointer';
@@ -45,6 +46,7 @@ type BillboardProps = {
   onClick: () => void;
   onRoleClick: (entryId: string) => void;
   onRoleControlRegister: (id: string, control: HTMLButtonElement | null) => void;
+  onTimelineAnchorChange: (anchor: BoardTimelineAnchor | null) => void;
   patchesHandleRef: RefObject<ExperiencePatchesHandle | null>;
   reducedMotion: boolean;
 };
@@ -58,12 +60,17 @@ export const Billboard = memo(function Billboard({
   onClick,
   onRoleClick,
   onRoleControlRegister,
+  onTimelineAnchorChange,
   patchesHandleRef,
   reducedMotion,
 }: BillboardProps) {
   const billboard = VISUAL_TOKENS.scene.billboard;
   const camera = useThree((state) => state.camera);
   const gl = useThree((state) => state.gl);
+  const viewport = useThree((state) => state.size);
+  const boardRef = useRef<Group>(null);
+  const lastTimelineAnchor = useRef<BoardTimelineAnchor | null>(null);
+  const timelinePoints = useMemo(() => [new Vector3(), new Vector3(), new Vector3()], []);
   const patchMeshes = useRef<Record<string, Mesh | null>>({});
   const hoveredRoleId = useRef<string | null>(null);
   const boardMaterialRef = useRef<MeshStandardMaterial>(null);
@@ -105,6 +112,41 @@ export const Billboard = memo(function Billboard({
   }), [camera, gl, patches, rolesInteractive]);
 
   useFrame(({ clock }, delta) => {
+    const board = boardRef.current;
+    if (showRoleControls && board && viewport.width && viewport.height) {
+      board.updateWorldMatrix(true, false);
+      camera.updateWorldMatrix(true, false);
+      const project = (point: Vector3, x: number, y: number, z: number) => {
+        point.set(x, y, z).applyMatrix4(board.matrixWorld).project(camera);
+        point.x = Math.round(viewport.left + (point.x + 1) * viewport.width / 2);
+        point.y = Math.round(viewport.top + (1 - point.y) * viewport.height / 2);
+        return point;
+      };
+      const left = project(timelinePoints[0], -0.86, 1.105, 0.15);
+      const right = project(timelinePoints[1], 0.86, 1.105, 0.15);
+      const patchHitBottom = project(timelinePoints[2], -0.35, 1.17, 0.19);
+      const topOfYarn = Math.min(left.y, right.y);
+      const anchor = {
+        left: left.x,
+        y: left.y,
+        width: Math.hypot(right.x - left.x, right.y - left.y),
+        angle: Math.atan2(right.y - left.y, right.x - left.x),
+        // Extend the hit targets downward when space below the patches gets tight.
+        hitOffset: MathUtils.clamp(patchHitBottom.y + 24 - topOfYarn, 0, 22),
+        reserve: Math.max(0, viewport.top + viewport.height - topOfYarn + 24),
+      };
+      const previous = lastTimelineAnchor.current;
+      if (!previous || previous.left !== anchor.left || previous.y !== anchor.y ||
+        previous.width !== anchor.width || previous.angle !== anchor.angle ||
+        previous.hitOffset !== anchor.hitOffset || previous.reserve !== anchor.reserve) {
+        lastTimelineAnchor.current = anchor;
+        onTimelineAnchorChange(anchor);
+      }
+    } else if (lastTimelineAnchor.current) {
+      lastTimelineAnchor.current = null;
+      onTimelineAnchorChange(null);
+    }
+
     if (!reducedMotion && boardMaterialRef.current && !hovered) {
       const pulse = (Math.sin(clock.getElapsedTime() * 3.5) + 1) * 0.5;
       boardMaterialRef.current.emissiveIntensity = 0.06 + pulse * 0.015;
@@ -144,6 +186,7 @@ export const Billboard = memo(function Billboard({
 
   return (
     <group
+      ref={boardRef}
       position={SCENE_ANCHORS.billboard}
       rotation={[0, 0.42, 0]}
       onPointerEnter={interactiveEnabled ? handlePointerEnter : undefined}

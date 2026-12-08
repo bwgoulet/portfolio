@@ -36,7 +36,7 @@ import { GalleryVhsViewer } from "./GalleryVhsViewer";
 import { GalleryViewer } from "./GalleryViewer";
 import { HeldController } from "./HeldController";
 import { HeldPokerCase } from "./HeldPokerCase";
-import { LandmarkTimeline } from "./LandmarkTimeline";
+import { LandmarkTimeline, type BoardTimelineAnchor } from "./LandmarkTimeline";
 import { handleOverlayKeyDown, OverlayFocusGuard } from "./overlayDismissal";
 import type { GalleryPokerPickup } from "./galleryPoker";
 import type { GalleryVhsPickup } from "./galleryVhs";
@@ -391,6 +391,7 @@ export function AdventureScene() {
   const [interactionState, setInteractionState] =
     useState<InteractionState>("idleOverview");
   const [focusTarget, setFocusTarget] = useState<FocusTarget>("overview");
+  const [boardTimelineAnchor, setBoardTimelineAnchor] = useState<BoardTimelineAnchor | null>(null);
   const [projectSelection, setProjectSelection] = useState<{
     id: string;
     origin: CrewPatchOrigin | null;
@@ -1410,6 +1411,7 @@ export function AdventureScene() {
                 onClick={() => handleFocusClick("billboard")}
                 onRoleClick={selectExperience}
                 onRoleControlRegister={registerExperienceControl}
+                onTimelineAnchorChange={setBoardTimelineAnchor}
                 reducedMotion={reducedMotion}
               />
                 <Cabin
@@ -1535,6 +1537,9 @@ export function AdventureScene() {
       {timelineLandmark && (
         <div
           className="landmark-details"
+          style={timelineLandmark === "Experience" && boardTimelineAnchor
+            ? { "--timeline-reserve": `${boardTimelineAnchor.reserve}px` } as CSSProperties
+            : undefined}
           role={timelineTitleId ? "dialog" : undefined}
           aria-modal={timelineTitleId ? true : undefined}
           aria-labelledby={timelineTitleId}
@@ -1570,6 +1575,7 @@ export function AdventureScene() {
           <LandmarkTimeline
             key={timelineLandmark}
             landmark={timelineLandmark}
+            boardAnchor={timelineLandmark === "Experience" ? boardTimelineAnchor : null}
             activeId={projectSelection?.id ?? experienceSelection?.id}
             onSelect={timelineLandmark === "Projects" ? selectProject : selectExperience}
           />

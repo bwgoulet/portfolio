@@ -34,10 +34,19 @@ const KNOB_Y = [22, 68];
 const YARN_Y = 45;
 const TAP_GAP = 48;
 
-function positionButtons(positions: number[], width: number) {
+export type BoardTimelineAnchor = {
+  left: number;
+  y: number;
+  width: number;
+  angle: number;
+  hitOffset: number;
+  reserve: number;
+};
+
+function positionButtons(positions: number[], width: number, lanes: number) {
   const centers = positions.map((position) => position * width);
-  for (const lane of [0, 1]) {
-    const indexes = centers.map((_, index) => index).filter((index) => index % 2 === lane);
+  for (let lane = 0; lane < lanes; lane += 1) {
+    const indexes = centers.map((_, index) => index).filter((index) => index % lanes === lane);
     const gap = Math.min(TAP_GAP, width / Math.max(1, indexes.length - 1));
     let left = -gap;
     for (const index of indexes) {
@@ -56,10 +65,12 @@ function positionButtons(positions: number[], width: number) {
 
 export function LandmarkTimeline({
   landmark,
+  boardAnchor,
   activeId,
   onSelect,
 }: {
   landmark: keyof typeof TIMELINES;
+  boardAnchor?: BoardTimelineAnchor | null;
   activeId?: string;
   onSelect: (id: string, control: HTMLButtonElement) => void;
 }) {
@@ -77,16 +88,38 @@ export function LandmarkTimeline({
   }, []);
 
   const entries = TIMELINES[landmark];
-  const centers = positionButtons(entries.map(({ position }) => position), trackWidth);
+  const isOnBoard = landmark === "Experience";
+  const singleRow = isOnBoard && trackWidth >= (entries.length - 1) * 44;
+  const centers = positionButtons(entries.map(({ position }) => position), trackWidth, singleRow ? 1 : 2);
   const rows = centers.map((center, index) => {
+    if (singleRow) {
+      // A short angled tie keeps the real date visible when targets need extra room.
+      return Math.abs(center - entries[index].position * trackWidth) > 1 ? YARN_Y + 5 : YARN_Y;
+    }
     const isIsolated = centers.every((other, otherIndex) => (
       otherIndex === index || Math.abs(center - other) >= TAP_GAP
     ));
     return isIsolated ? YARN_Y : KNOB_Y[index % 2];
   });
+  const hitOffset = boardAnchor?.hitOffset ?? 0;
+  const boardStyle = isOnBoard
+    ? boardAnchor
+      ? {
+          left: boardAnchor.left,
+          top: boardAnchor.y - YARN_Y,
+          width: boardAnchor.width,
+          transform: `rotate(${boardAnchor.angle}rad)`,
+          "--timeline-hit-offset": `${hitOffset}px`,
+        } as CSSProperties
+      : { visibility: "hidden" } as const
+    : undefined;
 
   return (
-    <nav className="landmark-timeline" aria-label={`${landmark} timeline`}>
+    <nav
+      className={`landmark-timeline landmark-timeline--${isOnBoard ? "board" : "projects"}`}
+      aria-label={`${landmark} timeline`}
+      style={boardStyle}
+    >
       <div className="landmark-timeline__track" ref={trackRef}>
         <div className="landmark-timeline__yarn" aria-hidden="true" />
         <svg className="landmark-timeline__ties" width="100%" height="100%" aria-hidden="true">
@@ -113,7 +146,12 @@ export function LandmarkTimeline({
               aria-label={`${name}, ${date}`}
               aria-current={id === activeId ? "true" : undefined}
               aria-haspopup="dialog"
-              style={{ left: center, top: y, "--label-align": `${-alignment * 100}%`, "--label-rise": `${y - KNOB_Y[0]}px` } as CSSProperties}
+              style={{
+                left: center,
+                top: y + hitOffset,
+                "--label-align": `${-alignment * 100}%`,
+                "--label-rise": `${y + hitOffset - KNOB_Y[0]}px`,
+              } as CSSProperties}
               onClick={(event) => onSelect(id, event.currentTarget)}
             >
               <span className="landmark-timeline__knot" aria-hidden="true" />
