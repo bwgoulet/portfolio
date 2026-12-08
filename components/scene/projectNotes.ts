@@ -1,5 +1,11 @@
 import type { DetailLink } from "./DetailLinkRow";
 
+export type ProjectMedal = { place: 1 | 2; event: string };
+
+export function describeProjectMedal({ place, event }: ProjectMedal) {
+  return place === 1 ? `Gold medal, first place at ${event}` : `Silver medal, second place at ${event}`;
+}
+
 export type ProjectNote = {
   id: string;
   title: string;
@@ -13,6 +19,7 @@ export type ProjectNote = {
   liveUrl?: string;
   sourceUrl?: string;
   links?: readonly DetailLink[];
+  medal?: ProjectMedal;
   whyItMattered: string;
   position: [number, number, number];
   rotation: number;
@@ -27,6 +34,7 @@ export const PROJECT_NOTES: ProjectNote[] = [
     title: "Cloudify",
     detail: "University of North Carolina HackNC, Chapel Hill, NC",
     resumeDate: "November 2021",
+    medal: { place: 1, event: "HackNC 2021" },
     links: [
       { kind: "devpost", href: "https://devpost.com/software/cloudify", label: "Cloudify on Devpost" },
       { kind: "github", href: "https://github.com/bwgoulet/cloudify", label: "Cloudify on GitHub" },
@@ -67,6 +75,7 @@ export const PROJECT_NOTES: ProjectNote[] = [
     title: "Brevity",
     detail: "University of North Carolina HackNC, Chapel Hill, NC",
     resumeDate: "November 2022",
+    medal: { place: 2, event: "HackNC 2022" },
     links: [
       { kind: "devpost", href: "https://devpost.com/software/brevity-sh05n6", label: "Brevity on Devpost" },
       { kind: "github", href: "https://github.com/noahsmiths/brevity", label: "Brevity on GitHub" },

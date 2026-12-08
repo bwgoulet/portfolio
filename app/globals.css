@@ -991,6 +991,10 @@ main {
   transform-origin: center center calc(var(--marker-size) * -0.024);
 }
 
+.project-marker__rim {
+  pointer-events: none;
+}
+
 .project-marker__rim span {
   position: absolute;
   top: 50%;
@@ -1036,9 +1040,15 @@ main {
   box-shadow: 0 0 0 calc(var(--marker-size) * 0.0146) #755331;
 }
 
+.project-marker__face-content {
+  position: absolute;
+  inset: 0;
+}
+
 .project-marker__metal,
 .project-marker__stamp,
-.project-marker__name {
+.project-marker__name,
+.project-marker__medal {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1068,6 +1078,11 @@ main {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   gap: clamp(0.18rem, 0.8vw, 0.6rem);
+  pointer-events: none;
+}
+
+.project-marker__overview a {
+  pointer-events: auto;
 }
 
 .project-marker__metadata {
@@ -1086,6 +1101,7 @@ main {
 
 .project-marker__flip {
   position: absolute;
+  z-index: 1;
   top: 84%;
   left: 50%;
   transform: translate(-50%, -50%);
@@ -1098,6 +1114,10 @@ main {
   font: 650 0.82rem/1.1 system-ui, sans-serif;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.project-sheet[data-picking-up] .project-marker__flip {
+  visibility: hidden;
 }
 
 .project-marker__flip:hover {
@@ -1118,24 +1138,62 @@ main {
   outline-offset: 2px;
 }
 
-.project-marker__reading {
+.project-marker__reading-layout {
   position: absolute;
-  inset: 11.5% 9% 6.5%;
+  inset: 14% 10% 9%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(0.55rem, calc(var(--marker-size) * 0.025), 1rem);
+}
+
+.project-marker__tabs {
+  justify-self: center;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 100%;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid #a38256;
+  border-radius: 0.85rem;
+  background: #dbc69e;
+}
+
+.project-marker__tabs [role="tab"] {
+  min-height: 38px;
+  padding: 0.28rem clamp(0.28rem, calc(var(--marker-size) * 0.021), 0.85rem);
+  border: 0;
+  border-radius: 0.65rem;
+  background: transparent;
+  color: #4d351e;
+  font: 650 clamp(0.69rem, calc(var(--marker-size) * 0.039), 0.81rem)/1.15 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.project-marker__tabs [role="tab"]:hover {
+  background: #f1e0bd;
+}
+
+.project-marker__tabs [aria-selected="true"] {
+  background: #6b4a2d;
+  color: #fff2d8;
+}
+
+.project-marker__tabs [aria-selected="true"]:hover {
+  background: #785538;
+}
+
+.project-marker__reading {
+  min-width: 0;
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #8d704c transparent;
-  padding: 0 0.45rem 0.45rem 0;
+  padding: 0.12rem 0.5rem 0.5rem 0.16rem;
   outline: none;
   color: #30251b;
   font-size: 1rem;
   line-height: 1.55;
-}
-
-.project-marker__reading section + section {
-  margin-top: 1.15rem;
-  padding-top: 1rem;
-  border-top: 1px solid #ae8a5966;
 }
 
 .project-marker__reading h3 {

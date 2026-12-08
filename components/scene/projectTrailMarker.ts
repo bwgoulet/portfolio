@@ -11,11 +11,13 @@ import {
   type Group,
 } from "three";
 import type { ProjectMarkerView } from "./projectMarkerMotion";
+import type { ProjectMedal } from "./projectNotes";
 
 export type ProjectMarkerOrigin = {
   finish: HTMLCanvasElement;
   stamp: HTMLCanvasElement;
   name: HTMLCanvasElement;
+  medal: HTMLCanvasElement | null;
   getView: () => ProjectMarkerView | null;
   setLifted: (lifted: boolean) => void;
 };
@@ -37,7 +39,57 @@ function markerCanvas() {
   return canvas;
 }
 
-export function createTrailMarkerFaces(id: string, title: string) {
+function paintMedal({ place }: ProjectMedal) {
+  const canvas = markerCanvas();
+  const paint = canvas.getContext("2d");
+  if (!paint) return canvas;
+
+  paint.translate(369, 126);
+  const ribbon = new Path2D("M-19-46 Q0-52 19-46 L13-31 L5-22 H-5 L-13-31 Z");
+  paint.shadowColor = "#38290f80";
+  paint.shadowOffsetY = 3;
+  paint.shadowBlur = 4;
+  paint.fillStyle = "#4b5549";
+  paint.fill(ribbon);
+  paint.shadowColor = "transparent";
+  paint.fillStyle = "#ada17d";
+  paint.fill(new Path2D("M-4-48 H4 L3-24 H-3 Z"));
+  paint.strokeStyle = "#282f26";
+  paint.lineWidth = 1.5;
+  paint.stroke(ribbon);
+
+  const gold = place === 1;
+  const edge = gold ? "#75501d" : "#545952";
+  const glint = gold ? "#ffdf92" : "#f5f3df";
+  const metal = paint.createLinearGradient(-14, -25, 16, 27);
+  metal.addColorStop(0, glint);
+  metal.addColorStop(0.63, gold ? "#cda351" : "#bec1b6");
+  metal.addColorStop(1, gold ? "#a97b36" : "#91968c");
+  paint.beginPath();
+  paint.arc(0, 0, 30, 0, Math.PI * 2);
+  paint.fillStyle = metal;
+  paint.shadowColor = "#38290f99";
+  paint.shadowOffsetY = 3;
+  paint.shadowBlur = 4;
+  paint.fill();
+  paint.shadowColor = "transparent";
+  paint.strokeStyle = edge;
+  paint.lineWidth = 2;
+  paint.stroke();
+  paint.beginPath();
+  paint.arc(0, 0, 25, 0, Math.PI * 2);
+  paint.lineWidth = 1.5;
+  paint.strokeStyle = glint;
+  paint.stroke();
+  paint.font = "800 35px 'Segoe UI', Arial, sans-serif";
+  paint.textAlign = "center";
+  paint.textBaseline = "middle";
+  paint.fillStyle = gold ? "#442c12" : "#363b36";
+  paint.fillText(String(place), 0, 2);
+  return canvas;
+}
+
+export function createTrailMarkerFaces(id: string, title: string, medal?: ProjectMedal) {
   const finish = markerCanvas();
   const context = finish.getContext("2d");
   if (context) {
@@ -96,16 +148,17 @@ export function createTrailMarkerFaces(id: string, title: string) {
     lettering.fillStyle = "#382613";
     lettering.fillText(title, 256, 344, 388);
   }
-  return { finish, stamp, name };
+  return { finish, stamp, name, medal: medal ? paintMedal(medal) : null };
 }
 
-export function createTrailMarkerArtwork(id: ProjectMarkerId, title: string) {
-  const faces = createTrailMarkerFaces(id, title);
+export function createTrailMarkerArtwork(id: ProjectMarkerId, title: string, medal?: ProjectMedal) {
+  const faces = createTrailMarkerFaces(id, title, medal);
   const artwork = markerCanvas();
   const context = artwork.getContext("2d");
   context?.drawImage(faces.finish, 0, 0);
   context?.drawImage(faces.stamp, 0, 0);
   context?.drawImage(faces.name, 0, 0);
+  if (faces.medal) context?.drawImage(faces.medal, 0, 0);
   const texture = new CanvasTexture(artwork);
   texture.colorSpace = SRGBColorSpace;
   return { ...faces, texture };

@@ -1,12 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { MathUtils } from "three";
 import { animateValue } from "@/lib/animation";
 import { DetailMetadata } from "./DetailMetadata";
 import { OverlayCloseButton, useOverlayDismiss } from "./overlayDismissal";
-import type { ProjectNote } from "./projectNotes";
+import { describeProjectMedal, type ProjectNote } from "./projectNotes";
 import { projectMarkerTransform, type ProjectMarkerView } from "./projectMarkerMotion";
 import { createTrailMarkerFaces, type ProjectMarkerOrigin } from "./projectTrailMarker";
 
@@ -43,6 +43,69 @@ export function ProjectVisual({ project, inSheet }: { project: ProjectNote; inSh
 
 const RIM_SEGMENTS = Array.from({ length: 48 }, (_, index) => index * 360 / 48);
 
+const READING_VIEWS = [
+  { id: "details", label: "Project Details" },
+  { id: "relevance", label: "Personal Relevance" },
+] as const;
+
+type ReadingView = typeof READING_VIEWS[number]["id"];
+
+function ProjectMarkerDetails({ id, project, view, onSelect, firstTabRef }: {
+  id: string;
+  project: ProjectNote;
+  view: ReadingView;
+  onSelect: (view: ReadingView) => void;
+  firstTabRef: RefObject<HTMLButtonElement | null>;
+}) {
+  return (
+    <div className="project-marker__reading-well" id={id}>
+      <div className="project-marker__reading-layout">
+        <div className="project-marker__tabs" role="tablist" aria-label="Project information">
+          {READING_VIEWS.map(({ id: name, label }, index) => (
+            <button
+              key={name}
+              ref={index === 0 ? firstTabRef : undefined}
+              id={`${id}-${name}-tab`}
+              role="tab"
+              type="button"
+              aria-selected={view === name}
+              aria-controls={`${id}-${name}`}
+              tabIndex={view === name ? 0 : -1}
+              onClick={() => onSelect(name)}
+              onKeyDown={(event) => {
+                const { key } = event;
+                if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "Home" && key !== "End") return;
+                event.preventDefault();
+                const next = key === "Home" ? 0 : key === "End" ? READING_VIEWS.length - 1 : 1 - index;
+                onSelect(READING_VIEWS[next].id);
+                event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next]?.focus();
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {READING_VIEWS.map(({ id: name, label }) => (
+          <section
+            key={name}
+            className="project-marker__reading"
+            id={`${id}-${name}`}
+            role="tabpanel"
+            aria-labelledby={`${id}-${name}-tab`}
+            hidden={view !== name}
+            tabIndex={0}
+          >
+            <h3>{label}</h3>
+            {name === "details"
+              ? <ul>{project.bullets?.map((bullet) => <li key={bullet}>{bullet}</li>)}</ul>
+              : <p>{project.whyItMattered}</p>}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function ProjectSheet({
   project,
   origin,
@@ -68,8 +131,9 @@ export function ProjectSheet({
   const backMetalRef = useRef<HTMLCanvasElement>(null);
   const stampRef = useRef<HTMLCanvasElement>(null);
   const nameRef = useRef<HTMLCanvasElement>(null);
+  const medalRef = useRef<HTMLCanvasElement>(null);
   const flipDetailsRef = useRef<HTMLButtonElement>(null);
-  const readingRef = useRef<HTMLDivElement>(null);
+  const detailsTabRef = useRef<HTMLButtonElement>(null);
   const focusAfterFlip = useRef(false);
   const cancelFlipRef = useRef<(() => void) | null>(null);
   const motion = useRef({ pickup: 0, turn: 0 });
@@ -77,6 +141,7 @@ export function ProjectSheet({
   const [ready, setReady] = useState(false);
   const [back, setBack] = useState(false);
   const [turning, setTurning] = useState(false);
+  const [readingView, setReadingView] = useState<ReadingView>("details");
   const { backdropProps } = useOverlayDismiss(onClose, sheetRef);
   const frontActive = ready && !back && !turning && !closing;
   const backActive = ready && back && !turning && !closing;
@@ -119,16 +184,17 @@ export function ProjectSheet({
   }, [origin, paint]);
 
   useLayoutEffect(() => {
-    const faces = origin ?? createTrailMarkerFaces(project.id, project.title);
+    const faces = origin ?? createTrailMarkerFaces(project.id, project.title, project.medal);
     for (const canvas of [frontMetalRef.current, backMetalRef.current]) {
       canvas?.getContext("2d")?.drawImage(faces.finish, 0, 0);
     }
     stampRef.current?.getContext("2d")?.drawImage(faces.stamp, 0, 0);
     nameRef.current?.getContext("2d")?.drawImage(faces.name, 0, 0);
+    if (faces.medal) medalRef.current?.getContext("2d")?.drawImage(faces.medal, 0, 0);
     sheetRef.current?.focus({ preventScroll: true });
     origin?.setLifted(true);
     return () => origin?.setLifted(false);
-  }, [origin, project.id, project.title]);
+  }, [origin, project.id, project.medal, project.title]);
 
   useLayoutEffect(() => {
     const positioner = positionerRef.current;
@@ -230,7 +296,7 @@ export function ProjectSheet({
   useLayoutEffect(() => {
     if (!ready || turning || closing || !focusAfterFlip.current) return;
     focusAfterFlip.current = false;
-    (back ? readingRef.current : flipDetailsRef.current)?.focus({ preventScroll: true });
+    (back ? detailsTabRef.current : flipDetailsRef.current)?.focus({ preventScroll: true });
   }, [back, closing, ready, turning]);
 
   function flip() {
@@ -239,6 +305,7 @@ export function ProjectSheet({
     focusAfterFlip.current = true;
     sheetRef.current?.focus({ preventScroll: true });
     setBack(nextBack);
+    if (nextBack) setReadingView("details");
     const turn = nextBack ? 180 : 0;
     if (reducedMotion) {
       motion.current.turn = turn;
@@ -277,7 +344,7 @@ export function ProjectSheet({
     <div className="project-sheet-overlay" {...backdropProps}>
       <div className="project-sheet-scrim" ref={scrimRef} aria-hidden="true" />
       <div className="project-sheet-positioner" ref={positionerRef}>
-        <div className="project-sheet" ref={sheetRef} tabIndex={-1}>
+        <div className="project-sheet" ref={sheetRef} tabIndex={-1} data-picking-up={!ready || undefined}>
           <h2 className="project-marker__title" id={titleId}>{project.title}</h2>
           <OverlayCloseButton onClose={onClose} />
           <div className="project-marker__disc" ref={discRef}>
@@ -286,59 +353,58 @@ export function ProjectSheet({
                 <span key={angle} style={{ "--rim-angle": `${angle}deg` } as CSSProperties} />
               ))}
             </div>
-            <div className="project-marker__face project-marker__front" inert={!frontActive}>
-              <canvas className="project-marker__metal" ref={frontMetalRef} width={512} height={512} aria-hidden="true" />
-              <canvas className="project-marker__stamp" ref={stampRef} width={512} height={512} aria-hidden="true" />
-              <canvas className="project-marker__name" ref={nameRef} width={512} height={512} aria-hidden="true" />
-              <div className="project-marker__overview">
-                <div className="project-marker__metadata">
-                  <DetailMetadata date={project.resumeDate} location={project.detail} links={project.links} />
-                  {project.resumeMeta && <p>{project.resumeMeta}</p>}
-                </div>
-                {project.detailImageSrc && (
-                  <div className="project-marker__thumbnail">
-                    <ProjectVisual project={project} inSheet />
-                  </div>
+            {/* The disc surface still catches the pointer while its controls are inert. */}
+            <div className="project-marker__face project-marker__front">
+              <div className="project-marker__face-content" inert={!frontActive}>
+                <canvas className="project-marker__metal" ref={frontMetalRef} width={512} height={512} aria-hidden="true" />
+                <canvas className="project-marker__stamp" ref={stampRef} width={512} height={512} aria-hidden="true" />
+                <canvas className="project-marker__name" ref={nameRef} width={512} height={512} aria-hidden="true" />
+                {project.medal && (
+                  <canvas
+                    className="project-marker__medal"
+                    ref={medalRef}
+                    width={512}
+                    height={512}
+                    role="img"
+                    aria-label={describeProjectMedal(project.medal)}
+                  />
                 )}
-              </div>
-              <button
-                className="project-marker__flip"
-                type="button"
-                ref={flipDetailsRef}
-                aria-controls={detailsId}
-                onClick={flip}
-              >
-                Flip for details
-              </button>
-            </div>
-            <div className="project-marker__face project-marker__back" inert={!backActive}>
-              <canvas className="project-marker__metal" ref={backMetalRef} width={512} height={512} aria-hidden="true" />
-              <div className="project-marker__reading-well">
-                <div
-                  className="project-marker__reading"
-                  id={detailsId}
-                  ref={readingRef}
-                  tabIndex={0}
-                  role="region"
-                  aria-label={`${project.title} details`}
-                >
-                  {Boolean(project.bullets?.length) && (
-                    <section>
-                      <h3>Project Details</h3>
-                      <ul>{project.bullets?.map((bullet) => <li key={bullet}>{bullet}</li>)}</ul>
-                    </section>
-                  )}
-                  {project.whyItMattered && (
-                    <section>
-                      <h3>Personal Relevance</h3>
-                      <p>{project.whyItMattered}</p>
-                    </section>
+                <div className="project-marker__overview">
+                  <div className="project-marker__metadata">
+                    <DetailMetadata date={project.resumeDate} location={project.detail} links={project.links} />
+                    {project.resumeMeta && <p>{project.resumeMeta}</p>}
+                  </div>
+                  {project.detailImageSrc && (
+                    <div className="project-marker__thumbnail">
+                      <ProjectVisual project={project} inSheet />
+                    </div>
                   )}
                 </div>
+                <button
+                  className="project-marker__flip"
+                  type="button"
+                  ref={flipDetailsRef}
+                  aria-controls={detailsId}
+                  onClick={flip}
+                >
+                  Flip for details
+                </button>
               </div>
-              <button className="project-marker__flip" type="button" onClick={flip}>
-                Flip to overview
-              </button>
+            </div>
+            <div className="project-marker__face project-marker__back">
+              <div className="project-marker__face-content" inert={!backActive}>
+                <canvas className="project-marker__metal" ref={backMetalRef} width={512} height={512} aria-hidden="true" />
+                <ProjectMarkerDetails
+                  id={detailsId}
+                  project={project}
+                  view={readingView}
+                  onSelect={setReadingView}
+                  firstTabRef={detailsTabRef}
+                />
+                <button className="project-marker__flip" type="button" onClick={flip}>
+                  Flip to overview
+                </button>
+              </div>
             </div>
           </div>
         </div>

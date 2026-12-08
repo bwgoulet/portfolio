@@ -20,7 +20,7 @@ import {
 import type { Group } from "three";
 import { SceneObjectButton } from "./SceneObjectButton";
 import { captureProjectMarkerView } from "./projectMarkerMotion";
-import { PROJECT_NOTE_RECORD } from "./projectNotes";
+import { describeProjectMedal, PROJECT_NOTE_RECORD } from "./projectNotes";
 import {
   createTrailMarkerArtwork,
   fitTrailMarkerToStump,
@@ -204,7 +204,8 @@ function CampfireProjects({
   const camera = useThree((state) => state.camera);
   const gl = useThree((state) => state.gl);
   const markers = useMemo(() => PROJECT_STUMPS.map(({ id }) => {
-    const marker = createTrailMarkerArtwork(id, PROJECT_NOTE_RECORD[id].title);
+    const project = PROJECT_NOTE_RECORD[id];
+    const marker = createTrailMarkerArtwork(id, project.title, project.medal);
     marker.texture.anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
     return marker;
   }), [gl]);
@@ -247,6 +248,7 @@ function CampfireProjects({
         finish: marker.finish,
         stamp: marker.stamp,
         name: marker.name,
+        medal: marker.medal,
         getView: () => captureProjectMarkerView(face, camera, gl.domElement),
         setLifted(lifted) { group.visible = !lifted; },
       };
@@ -406,6 +408,7 @@ function CampfireProjects({
               <SceneObjectButton
                 id={id}
                 label={project.title}
+                description={project.medal && describeProjectMedal(project.medal)}
                 position={[0, markerSeat.faceY, 0]}
                 enabled={projectsInteractive}
                 focusStyle="note"

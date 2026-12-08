@@ -1,12 +1,13 @@
 'use client';
 
 import { Html } from '@react-three/drei';
-import { useCallback } from 'react';
+import { useCallback, useId } from 'react';
 import type { Vector3Tuple } from 'three';
 
 type SceneObjectButtonProps = {
   id: string;
   label: string;
+  description?: string;
   position: Vector3Tuple;
   enabled: boolean;
   focusStyle?: 'label' | 'note';
@@ -19,6 +20,7 @@ type SceneObjectButtonProps = {
 export function SceneObjectButton({
   id,
   label,
+  description,
   position,
   enabled,
   focusStyle = 'label',
@@ -27,6 +29,7 @@ export function SceneObjectButton({
   onRegister,
   onFocusChange,
 }: SceneObjectButtonProps) {
+  const descriptionId = useId();
   const registerControl = useCallback(
     (control: HTMLButtonElement | null) => onRegister(id, control),
     [id, onRegister],
@@ -42,6 +45,7 @@ export function SceneObjectButton({
         type="button"
         tabIndex={enabled ? 0 : -1}
         aria-label={label}
+        aria-describedby={description ? descriptionId : undefined}
         aria-haspopup="dialog"
         onClick={(event) => {
           event.stopPropagation();
@@ -52,6 +56,7 @@ export function SceneObjectButton({
       >
         {focusStyle === 'label' && <span aria-hidden="true">{label}</span>}
       </button>
+      {description && <span id={descriptionId} hidden>{description}</span>}
     </Html>
   );
 }
