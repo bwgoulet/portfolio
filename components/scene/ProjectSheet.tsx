@@ -1,14 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { useLayoutEffect, useRef, type CSSProperties } from "react";
-import { MOTION_TIERS } from "@/config/sceneConfig";
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { MathUtils } from "three";
 import { animateValue } from "@/lib/animation";
 import { DetailMetadata } from "./DetailMetadata";
-import { fitLandmarkAnchor } from "./landmarkProjection";
 import { OverlayCloseButton, useOverlayDismiss } from "./overlayDismissal";
 import type { ProjectNote } from "./projectNotes";
-import type { ProjectMarkerOrigin } from "./projectTrailMarker";
+import { projectMarkerTransform, type ProjectMarkerView } from "./projectMarkerMotion";
+import { createTrailMarkerFaces, type ProjectMarkerOrigin } from "./projectTrailMarker";
 
 // The simple portfolio cards use text links.
 export function ProjectLinks({ project }: { project: ProjectNote }) {
@@ -41,8 +41,7 @@ export function ProjectVisual({ project, inSheet }: { project: ProjectNote; inSh
   );
 }
 
-const restingMatrix = { xx: 1, xy: 0, yx: 0, yy: 1, x: 0, y: 0 };
-const restingSheet = { ...restingMatrix, detail: 1, opacity: 1, scrim: 1 };
+const RIM_SEGMENTS = Array.from({ length: 48 }, (_, index) => index * 360 / 48);
 
 export function ProjectSheet({
   project,
@@ -63,108 +62,219 @@ export function ProjectSheet({
 }) {
   const positionerRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const discRef = useRef<HTMLDivElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
-  const faceRef = useRef<HTMLCanvasElement>(null);
-  const motionRef = useRef({ ...restingSheet });
-  const hasStarted = useRef(false);
-  const hasBullets = Boolean(project.bullets?.length);
+  const frontMetalRef = useRef<HTMLCanvasElement>(null);
+  const backMetalRef = useRef<HTMLCanvasElement>(null);
+  const stampRef = useRef<HTMLCanvasElement>(null);
+  const nameRef = useRef<HTMLCanvasElement>(null);
+  const flipDetailsRef = useRef<HTMLButtonElement>(null);
+  const readingRef = useRef<HTMLDivElement>(null);
+  const focusAfterFlip = useRef(false);
+  const flipTweenRef = useRef<ReturnType<typeof animateValue> | null>(null);
+  const motion = useRef({ pickup: 0, turn: 0 });
+  const layout = useRef<{ bounds: DOMRect; view: ProjectMarkerView | null } | null>(null);
+  const [ready, setReady] = useState(false);
+  const [back, setBack] = useState(false);
+  const [turning, setTurning] = useState(false);
   const { backdropProps } = useOverlayDismiss(onClose, sheetRef);
+  const frontActive = ready && !back && !turning && !closing;
+  const backActive = ready && back && !turning && !closing;
+  const detailsId = `${titleId}-details`;
+
+  const paint = useCallback(() => {
+    const sheet = sheetRef.current;
+    const disc = discRef.current;
+    const scrim = scrimRef.current;
+    if (!sheet || !disc || !scrim) return;
+
+    const { pickup, turn } = motion.current;
+    const reveal = MathUtils.smoothstep(pickup, 0.64, 1);
+    const placement = layout.current;
+    sheet.style.transform = placement?.view && placement.bounds.width
+      ? projectMarkerTransform(placement.view, placement.bounds, pickup)
+      : "";
+    sheet.style.setProperty("--marker-stamp-scale", String(1 - 0.52 * reveal));
+    sheet.style.setProperty("--marker-name-scale", String(1 - 0.32 * reveal));
+    sheet.style.setProperty("--marker-name-offset", `${-12.8 * reveal}%`);
+    sheet.style.setProperty("--marker-content", String(MathUtils.smoothstep(reveal, 0.72, 1)));
+    disc.style.transform = `rotateY(${turn}deg)`;
+    scrim.style.opacity = String(pickup);
+  }, []);
 
   useLayoutEffect(() => {
-    if (origin) faceRef.current?.getContext("2d")?.drawImage(origin.artwork, 0, 0);
+    const faces = origin ?? createTrailMarkerFaces(project.id, project.title);
+    for (const canvas of [frontMetalRef.current, backMetalRef.current]) {
+      canvas?.getContext("2d")?.drawImage(faces.finish, 0, 0);
+    }
+    stampRef.current?.getContext("2d")?.drawImage(faces.stamp, 0, 0);
+    nameRef.current?.getContext("2d")?.drawImage(faces.name, 0, 0);
     sheetRef.current?.focus({ preventScroll: true });
     origin?.setLifted(true);
     return () => origin?.setLifted(false);
-  }, [origin]);
+  }, [origin, project.id, project.title]);
 
   useLayoutEffect(() => {
-    const bounds = positionerRef.current?.getBoundingClientRect();
-    const sheet = sheetRef.current;
-    const scrim = scrimRef.current;
-    const face = faceRef.current;
-    if (!bounds?.width || !bounds.height || !sheet || !scrim) {
-      if (closing) onDismiss();
-      return;
-    }
-
-    const motion = motionRef.current;
-    const paint = () => {
-      const lift = 12 * Math.sin(Math.PI * motion.detail);
-      sheet.style.transform = `matrix(${motion.xx}, ${motion.xy}, ${motion.yx}, ${motion.yy}, ${motion.x}, ${motion.y - lift})`;
-      const round = origin ? Math.max(0, 1 - motion.detail / 0.46) : 0;
-      sheet.style.borderRadius = round ? `calc(${round * 50}% + ${(1 - round) * 6}px)` : "";
-      sheet.style.opacity = String(motion.opacity);
-      scrim.style.opacity = String(motion.scrim);
-      if (face) {
-        const opacity = 1 - Math.max(0, Math.min(1, (motion.detail - 0.18) / 0.68));
-        face.style.opacity = String(opacity);
-        face.style.visibility = opacity > 0 ? "inherit" : "hidden";
-      }
+    const positioner = positionerRef.current;
+    if (!positioner) return;
+    const measure = () => {
+      layout.current = { bounds: positioner.getBoundingClientRect(), view: origin?.getView() ?? null };
+      paint();
     };
+    measure();
+    let frame = 0;
+    const scheduleMeasure = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(measure);
+    };
+    const resize = new ResizeObserver(scheduleMeasure);
+    resize.observe(positioner);
+    window.addEventListener("resize", scheduleMeasure);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      resize.disconnect();
+      window.removeEventListener("resize", scheduleMeasure);
+    };
+  }, [origin, paint]);
+
+  useLayoutEffect(() => {
+    let movement: ReturnType<typeof animateValue> | undefined;
     const finish = () => {
       if (closing) {
-        sheet.style.visibility = "hidden";
+        if (sheetRef.current) sheetRef.current.style.visibility = "hidden";
         origin?.setLifted(false);
         onDismiss();
       } else {
-        sheet.style.transform = "";
+        setReady(true);
       }
     };
 
-    if (reducedMotion) {
-      hasStarted.current = true;
-      Object.assign(motion, restingSheet);
+    if (closing) {
+      flipTweenRef.current?.kill();
+      // Always put the engraved face back on top before settling onto the stump.
+      focusAfterFlip.current = false;
+      if (positionerRef.current) {
+        layout.current = { bounds: positionerRef.current.getBoundingClientRect(), view: origin?.getView() ?? null };
+      }
+    } else if (sheetRef.current?.style.visibility === "hidden") {
+      // A click on the same knot can reopen a marker while it is returning.
+      sheetRef.current.style.visibility = "";
+      sheetRef.current.focus({ preventScroll: true });
+      setBack(false);
+      setTurning(false);
+      setReady(false);
+    }
+
+    const pickup = closing ? 0 : 1;
+    if (reducedMotion || !layout.current?.view) {
+      motion.current.pickup = pickup;
+      if (closing) motion.current.turn = 0;
       paint();
       finish();
       return;
     }
 
-    const anchor = closing ? origin?.getAnchor() : origin?.initialAnchor;
-    const matrix = anchor ? fitLandmarkAnchor(anchor, bounds) : null;
-    if (!hasStarted.current) {
-      hasStarted.current = true;
-      Object.assign(motion, matrix
-        ? { ...matrix, detail: 0, opacity: 1, scrim: 0 }
-        : { ...restingSheet, opacity: 0, scrim: 0 });
+    function travel() {
+      movement = animateValue(motion.current, {
+        pickup,
+        duration: closing ? 0.38 : 0.46,
+        ease: "power2.inOut",
+        onUpdate: paint,
+        onComplete: finish,
+      });
     }
-    paint();
 
-    const destination = closing
-      ? matrix ? { ...matrix, detail: 0, opacity: 1, scrim: 0 } : { opacity: 0, scrim: 0 }
-      : restingSheet;
-    const duration = matrix
-      ? closing ? MOTION_TIERS.medium.landmarkResetDuration : MOTION_TIERS.medium.landmarkNudgeDuration
-      : MOTION_TIERS.macro.overlayFadeDuration;
-    const tween = animateValue(motion, {
-      ...destination,
-      duration,
-      ease: closing ? MOTION_TIERS.medium.easeInOut : MOTION_TIERS.medium.easeOut,
+    if (closing && motion.current.turn) {
+      movement = animateValue(motion.current, {
+        turn: 0,
+        duration: 0.23,
+        ease: "power2.inOut",
+        onUpdate: paint,
+        onComplete: travel,
+      });
+    } else {
+      travel();
+    }
+    return () => { movement?.kill(); };
+  }, [closing, onDismiss, origin, paint, reducedMotion]);
+
+  useLayoutEffect(() => () => { flipTweenRef.current?.kill(); }, []);
+
+  useLayoutEffect(() => {
+    if (!ready || turning || closing || !focusAfterFlip.current) return;
+    focusAfterFlip.current = false;
+    (back ? readingRef.current : flipDetailsRef.current)?.focus({ preventScroll: true });
+  }, [back, closing, ready, turning]);
+
+  function flip() {
+    if (!ready || turning || closing) return;
+    const nextBack = !back;
+    focusAfterFlip.current = true;
+    sheetRef.current?.focus({ preventScroll: true });
+    setBack(nextBack);
+    const turn = nextBack ? 180 : 0;
+    if (reducedMotion) {
+      motion.current.turn = turn;
+      paint();
+      return;
+    }
+    setTurning(true);
+    flipTweenRef.current = animateValue(motion.current, {
+      turn,
+      duration: 0.43,
+      ease: "power2.inOut",
       onUpdate: paint,
-      onComplete: finish,
+      onComplete: () => setTurning(false),
     });
-    return () => { tween.kill(); };
-  }, [closing, onDismiss, origin, reducedMotion]);
+  }
 
   return (
     <div className="project-sheet-overlay" {...backdropProps}>
       <div className="project-sheet-scrim" ref={scrimRef} aria-hidden="true" />
-      <div className="project-sheet-positioner" ref={positionerRef} data-text-only={!project.detailImageSrc || undefined}>
+      <div className="project-sheet-positioner" ref={positionerRef}>
         <div className="project-sheet" ref={sheetRef} tabIndex={-1}>
+          <h2 className="project-marker__title" id={titleId}>{project.title}</h2>
           <OverlayCloseButton onClose={onClose} />
-          <div className="project-sheet__body" tabIndex={0} role="region" aria-label="Project sheet">
-            <div className="project-sheet__intro">
-              <header>
-                <h2 id={titleId}>{project.title}</h2>
-                <DetailMetadata date={project.resumeDate} location={project.detail} links={project.links} />
-                {project.resumeMeta && <p className="project-sheet__meta">{project.resumeMeta}</p>}
-              </header>
-              <ProjectVisual project={project} inSheet />
+          <div className="project-marker__disc" ref={discRef}>
+            <div className="project-marker__rim" aria-hidden="true">
+              {RIM_SEGMENTS.map((angle) => (
+                <span key={angle} style={{ "--rim-angle": `${angle}deg` } as CSSProperties} />
+              ))}
             </div>
-            {(hasBullets || project.whyItMattered) && (
-              <div className="project-sheet__writing" data-columns={(hasBullets && project.whyItMattered) ? true : undefined}>
-                {hasBullets && (
+            <div className="project-marker__face project-marker__front" inert={!frontActive}>
+              <canvas className="project-marker__metal" ref={frontMetalRef} width={512} height={512} aria-hidden="true" />
+              <canvas className="project-marker__stamp" ref={stampRef} width={512} height={512} aria-hidden="true" />
+              <canvas className="project-marker__name" ref={nameRef} width={512} height={512} aria-hidden="true" />
+              <div className="project-marker__overview">
+                <div className="project-marker__metadata">
+                  <DetailMetadata date={project.resumeDate} location={project.detail} links={project.links} />
+                  {project.resumeMeta && <p>{project.resumeMeta}</p>}
+                </div>
+                <ProjectVisual project={project} inSheet />
+              </div>
+              <button
+                className="project-marker__flip"
+                type="button"
+                ref={flipDetailsRef}
+                aria-controls={detailsId}
+                onClick={flip}
+              >
+                Flip for details
+              </button>
+            </div>
+            <div className="project-marker__face project-marker__back" inert={!backActive}>
+              <canvas className="project-marker__metal" ref={backMetalRef} width={512} height={512} aria-hidden="true" />
+              <div
+                className="project-marker__reading"
+                id={detailsId}
+                ref={readingRef}
+                tabIndex={0}
+                role="region"
+                aria-label={`${project.title} details`}
+              >
+                {Boolean(project.bullets?.length) && (
                   <section>
-                    <h3>Project details</h3>
+                    <h3>Project Details</h3>
                     <ul>{project.bullets?.map((bullet) => <li key={bullet}>{bullet}</li>)}</ul>
                   </section>
                 )}
@@ -175,17 +285,11 @@ export function ProjectSheet({
                   </section>
                 )}
               </div>
-            )}
+              <button className="project-marker__flip" type="button" onClick={flip}>
+                Flip to overview
+              </button>
+            </div>
           </div>
-          {origin && (
-            <canvas
-              className="project-sheet__marker"
-              ref={faceRef}
-              aria-hidden="true"
-              width={origin.artwork.width}
-              height={origin.artwork.height}
-            />
-          )}
         </div>
       </div>
     </div>

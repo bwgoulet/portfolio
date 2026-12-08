@@ -19,12 +19,11 @@ import {
 } from "three";
 import type { Group } from "three";
 import { SceneObjectButton } from "./SceneObjectButton";
-import { projectLandmarkPlane } from "./landmarkProjection";
+import { captureProjectMarkerView } from "./projectMarkerMotion";
 import { PROJECT_NOTE_RECORD } from "./projectNotes";
 import {
   createTrailMarkerArtwork,
   fitTrailMarkerToStump,
-  TRAIL_MARKER_DIAMETER,
   TRAIL_MARKER_FACE_RADIUS,
   type ProjectMarkerId,
   type ProjectMarkerOrigin,
@@ -237,9 +236,6 @@ function CampfireProjects({
       const marker = markers[PROJECT_STUMPS.findIndex(({ id }) => id === projectId)];
       if ((interactionLocked.current && !fromTimeline) || !group || !face || !marker) return null;
 
-      const getAnchor = () => projectLandmarkPlane(
-        face, camera, gl.domElement, TRAIL_MARKER_DIAMETER, TRAIL_MARKER_DIAMETER
-      );
       interactionLocked.current = true;
       // Resume hover only after a new native movement, even if R3F reuses an old event.
       waitForPointerMove.current = true;
@@ -248,9 +244,10 @@ function CampfireProjects({
       setFocusedProjectId(null);
       setInteractiveCursor(false);
       return {
-        artwork: marker.artwork,
-        initialAnchor: getAnchor(),
-        getAnchor,
+        finish: marker.finish,
+        stamp: marker.stamp,
+        name: marker.name,
+        getView: () => captureProjectMarkerView(face, camera, gl.domElement),
         setLifted(lifted) { group.visible = !lifted; },
       };
     },

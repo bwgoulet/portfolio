@@ -10,9 +10,15 @@ import {
   Vector3,
   type Group,
 } from "three";
-import type { CrewPatchOrigin } from "./experiencePatch";
+import type { ProjectMarkerView } from "./projectMarkerMotion";
 
-export type ProjectMarkerOrigin = CrewPatchOrigin;
+export type ProjectMarkerOrigin = {
+  finish: HTMLCanvasElement;
+  stamp: HTMLCanvasElement;
+  name: HTMLCanvasElement;
+  getView: () => ProjectMarkerView | null;
+  setLifted: (lifted: boolean) => void;
+};
 
 const symbols = {
   cloudify: "M8 25a6 6 0 0 1-1-12 9 9 0 0 1 17-2 7 7 0 0 1 0 14Z",
@@ -25,10 +31,15 @@ const symbols = {
 
 export type ProjectMarkerId = keyof typeof symbols;
 
-export function createTrailMarkerArtwork(id: ProjectMarkerId, title: string) {
-  const artwork = document.createElement("canvas");
-  artwork.width = artwork.height = 512;
-  const context = artwork.getContext("2d");
+function markerCanvas() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 512;
+  return canvas;
+}
+
+export function createTrailMarkerFaces(id: string, title: string) {
+  const finish = markerCanvas();
+  const context = finish.getContext("2d");
   if (context) {
     const metal = context.createLinearGradient(65, 25, 425, 490);
     metal.addColorStop(0, "#e3c994");
@@ -53,32 +64,51 @@ export function createTrailMarkerArtwork(id: ProjectMarkerId, title: string) {
       context.stroke();
     }
     context.restore();
-
-    const stamp = new Path2D(symbols[id]);
-    context.save();
-    context.translate(176, 105);
-    context.scale(5, 5);
-    context.save();
-    context.translate(0.4, 0.4);
-    context.fillStyle = "#f4dca8";
-    context.fill(stamp, "evenodd");
-    context.restore();
-    context.fillStyle = "#563c21";
-    context.fill(stamp, "evenodd");
-    context.restore();
-
-    context.textAlign = "center";
-    context.textBaseline = "alphabetic";
-    context.font = "700 48px 'Segoe UI', Arial, sans-serif";
-    context.fillStyle = "#f4dca8";
-    context.fillText(title, 257, 346, 388);
-    context.fillStyle = "#382613";
-    context.fillText(title, 256, 344, 388);
   }
 
+  const stamp = markerCanvas();
+  const engraving = stamp.getContext("2d");
+  if (engraving) {
+    const symbol = symbols[id as ProjectMarkerId];
+    if (symbol) {
+      const path = new Path2D(symbol);
+      engraving.save();
+      engraving.translate(176, 105);
+      engraving.scale(5, 5);
+      engraving.save();
+      engraving.translate(0.4, 0.4);
+      engraving.fillStyle = "#f4dca8";
+      engraving.fill(path, "evenodd");
+      engraving.restore();
+      engraving.fillStyle = "#563c21";
+      engraving.fill(path, "evenodd");
+      engraving.restore();
+    }
+  }
+  const name = markerCanvas();
+  const lettering = name.getContext("2d");
+  if (lettering) {
+    lettering.textAlign = "center";
+    lettering.textBaseline = "alphabetic";
+    lettering.font = "700 48px 'Segoe UI', Arial, sans-serif";
+    lettering.fillStyle = "#f4dca8";
+    lettering.fillText(title, 257, 346, 388);
+    lettering.fillStyle = "#382613";
+    lettering.fillText(title, 256, 344, 388);
+  }
+  return { finish, stamp, name };
+}
+
+export function createTrailMarkerArtwork(id: ProjectMarkerId, title: string) {
+  const faces = createTrailMarkerFaces(id, title);
+  const artwork = markerCanvas();
+  const context = artwork.getContext("2d");
+  context?.drawImage(faces.finish, 0, 0);
+  context?.drawImage(faces.stamp, 0, 0);
+  context?.drawImage(faces.name, 0, 0);
   const texture = new CanvasTexture(artwork);
   texture.colorSpace = SRGBColorSpace;
-  return { artwork, texture };
+  return { ...faces, texture };
 }
 
 const RADIUS = 0.176;
