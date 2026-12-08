@@ -44,7 +44,8 @@ import { PROJECT_NOTE_RECORD } from "./projectNotes";
 import { ProjectSheet } from "./ProjectSheet";
 import { EXPERIENCE_RECORD } from "./experienceData";
 import { ExperienceRoleSheet } from "./ExperienceRoleSheet";
-import type { CrewPatchOrigin, ExperiencePatchOrigin, ExperiencePatchesHandle } from "./experiencePatch";
+import type { ExperiencePatchOrigin, ExperiencePatchesHandle } from "./experiencePatch";
+import type { ProjectMarkerOrigin } from "./projectTrailMarker";
 import { STATE_STORIES } from "./stateEntries";
 import { StateDetailCard } from "./StateDetailCard";
 import { Chasing50Journal } from "./Chasing50Journal";
@@ -394,7 +395,7 @@ export function AdventureScene() {
   const [boardTimelineAnchor, setBoardTimelineAnchor] = useState<BoardTimelineAnchor | null>(null);
   const [projectSelection, setProjectSelection] = useState<{
     id: string;
-    origin: CrewPatchOrigin | null;
+    origin: ProjectMarkerOrigin | null;
     closing: boolean;
   } | null>(null);
   const [experienceSelection, setExperienceSelection] = useState<{

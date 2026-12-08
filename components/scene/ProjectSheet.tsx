@@ -8,7 +8,7 @@ import { DetailMetadata } from "./DetailMetadata";
 import { fitLandmarkAnchor } from "./landmarkProjection";
 import { OverlayCloseButton, useOverlayDismiss } from "./overlayDismissal";
 import type { ProjectNote } from "./projectNotes";
-import type { CrewPatchOrigin } from "./experiencePatch";
+import type { ProjectMarkerOrigin } from "./projectTrailMarker";
 
 // The simple portfolio cards use text links.
 export function ProjectLinks({ project }: { project: ProjectNote }) {
@@ -54,7 +54,7 @@ export function ProjectSheet({
   onDismiss,
 }: {
   project: ProjectNote;
-  origin: CrewPatchOrigin | null;
+  origin: ProjectMarkerOrigin | null;
   titleId: string;
   closing: boolean;
   reducedMotion: boolean;
@@ -91,6 +91,8 @@ export function ProjectSheet({
     const paint = () => {
       const lift = 12 * Math.sin(Math.PI * motion.detail);
       sheet.style.transform = `matrix(${motion.xx}, ${motion.xy}, ${motion.yx}, ${motion.yy}, ${motion.x}, ${motion.y - lift})`;
+      const round = origin ? Math.max(0, 1 - motion.detail / 0.46) : 0;
+      sheet.style.borderRadius = round ? `calc(${round * 50}% + ${(1 - round) * 6}px)` : "";
       sheet.style.opacity = String(motion.opacity);
       scrim.style.opacity = String(motion.scrim);
       if (face) {
@@ -177,7 +179,7 @@ export function ProjectSheet({
           </div>
           {origin && (
             <canvas
-              className="project-sheet__patch"
+              className="project-sheet__marker"
               ref={faceRef}
               aria-hidden="true"
               width={origin.artwork.width}

@@ -1138,7 +1138,7 @@ main {
   margin-top: 0.42rem;
 }
 
-.project-sheet__patch {
+.project-sheet__marker {
   position: absolute;
   z-index: 2;
   inset: 0;

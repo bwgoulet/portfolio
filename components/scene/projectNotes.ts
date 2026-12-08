@@ -121,7 +121,7 @@ export const PROJECT_NOTES: ProjectNote[] = [
     detailImageSrc: "/projects/portfolio.png",
     detailImageSize: [1919, 921],
     liveUrl: PORTFOLIO_ORIGIN,
-    whyItMattered: `This portfolio is a testament to the work I've done and the dynamic paths I've taken, a space I curated to represent my career and life for the outside observer. It is a living, breathing reflection of who I am and where I intend to be. If you're here reading this, I hope that this portfolio has captured your attention - there are few things more valuable than that in our modern world. Creating this software and art has been a cathartic and deeply reflective experience for me, and hopefully a new opportunity for you. Explore the island and find out if I'd be a good fit for your project and mission; let's build something remarkable together.`,
+    whyItMattered: `This portfolio is a testament to the work I've done and the dynamic paths I've taken, a space I curated to represent my career and life for the outside observer. It is a living, breathing reflection of who I am and where I intend to be. If you're here reading this, I hope that this portfolio has captured your attention - there are few things more valuable than that in our modern world. Creating this software and art has been a cathartic and reflective experience for me, and hopefully a new opportunity for you. Explore the island and find out if I'd be a good fit for your project and mission; let's build something remarkable together.`,
     position: [-0.14, 1.55, 0.19],
     rotation: 0.07,
     color: "#f7e5b8",

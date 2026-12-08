@@ -22,11 +22,13 @@ import { SceneObjectButton } from "./SceneObjectButton";
 import { projectLandmarkPlane } from "./landmarkProjection";
 import { PROJECT_NOTE_RECORD } from "./projectNotes";
 import {
-  createExperiencePatch,
-  EXPERIENCE_PATCH_HEIGHT,
-  EXPERIENCE_PATCH_WIDTH,
-  type CrewPatchOrigin,
-} from "./experiencePatch";
+  createTrailMarkerArtwork,
+  fitTrailMarkerToStump,
+  TRAIL_MARKER_DIAMETER,
+  TRAIL_MARKER_FACE_RADIUS,
+  type ProjectMarkerId,
+  type ProjectMarkerOrigin,
+} from "./projectTrailMarker";
 import {
   CLEARING_PINES,
   FOREST_FLOOR_CENTER_Z,
@@ -147,25 +149,24 @@ function Tree({
 }
 
 const PROJECT_STUMPS = [
-  { id: "poker-tracker", position: [0.36, 1.12, 4.97], yaw: 0.14 },
-  { id: "portfolio", position: [2.18, 1.12, 5.23], yaw: -0.3 },
-  { id: "cloudify", position: [0.09, 1.12, 3.94], yaw: 0.08 },
-  { id: "unc-smash", position: [2.46, 1.12, 4.23], yaw: -0.34 },
-  { id: "fast-wallet", position: [0.69, 1.12, 3.13], yaw: -0.02 },
-  { id: "brevity", position: [1.85, 1.12, 3.36], yaw: -0.18 },
-] satisfies { id: string; position: THREE.Vector3Tuple; yaw: number }[];
+  // Clockwise from the front-left stump in the Projects close-up.
+  { id: "cloudify", position: [0.36, 1.12, 4.97], yaw: 0.14 },
+  { id: "fast-wallet", position: [0.09, 1.12, 3.94], yaw: 0.08 },
+  { id: "brevity", position: [0.69, 1.12, 3.13], yaw: -0.02 },
+  { id: "unc-smash", position: [1.85, 1.12, 3.36], yaw: -0.18 },
+  { id: "portfolio", position: [2.46, 1.12, 4.23], yaw: -0.34 },
+  { id: "poker-tracker", position: [2.18, 1.12, 5.23], yaw: -0.3 },
+] satisfies { id: ProjectMarkerId; position: THREE.Vector3Tuple; yaw: number }[];
 
 const STUMP_SCALE = 0.12;
-// Leave a small clearance over the highest part of the scaled cut face.
-const STUMP_PATCH_Y = 0.479;
 const { position: campfireCameraPosition, lookAt: campfireLookAt } = CAMERA_PRESETS.campfire;
-const STUMP_PATCH_YAW = Math.atan2(
+const STUMP_MARKER_YAW = Math.atan2(
   campfireCameraPosition[0] - campfireLookAt[0],
   campfireCameraPosition[2] - campfireLookAt[2]
 );
 
 export type ProjectStumpsHandle = {
-  capture: (projectId: string, fromTimeline?: boolean) => CrewPatchOrigin | null;
+  capture: (projectId: string, fromTimeline?: boolean) => ProjectMarkerOrigin | null;
 };
 
 type CampfireProjectsProps = {
@@ -197,18 +198,18 @@ function CampfireProjects({
   const waitForPointerMove = useRef(false);
   const lastPointer = useRef<{ x: number; y: number } | null>(null);
   const pointerSelectedId = useRef<string | null>(null);
-  const patchMeshes = useRef<Record<string, THREE.Mesh | null>>({});
+  const markerGroups = useRef<Record<string, Group | null>>({});
+  const markerFaces = useRef<Record<string, THREE.Mesh | null>>({});
   const bonfireGltf = useGLTF("/models/Bonfire.glb");
   const treeStumpGltf = useGLTF("/models/Tree stump.glb");
-  const images = useTexture(PROJECT_STUMPS.map(({ id }) => PROJECT_NOTE_RECORD[id].imageSrc));
   const camera = useThree((state) => state.camera);
   const gl = useThree((state) => state.gl);
-  const patches = useMemo(() => images.map((image, index) => {
-    const patch = createExperiencePatch(image.image as HTMLImageElement, PROJECT_STUMPS[index].id);
-    patch.texture.anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
-    return patch;
-  }), [gl, images]);
-  useEffect(() => () => patches.forEach(({ texture }) => texture.dispose()), [patches]);
+  const markers = useMemo(() => PROJECT_STUMPS.map(({ id }) => {
+    const marker = createTrailMarkerArtwork(id, PROJECT_NOTE_RECORD[id].title);
+    marker.texture.anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
+    return marker;
+  }), [gl]);
+  useEffect(() => () => markers.forEach(({ texture }) => texture.dispose()), [markers]);
 
   useLayoutEffect(() => {
     interactionLocked.current = !projectsInteractive;
@@ -231,12 +232,13 @@ function CampfireProjects({
 
   useImperativeHandle(stumpsHandleRef, () => ({
     capture(projectId, fromTimeline = false) {
-      const mesh = patchMeshes.current[projectId];
-      const patch = patches[PROJECT_STUMPS.findIndex(({ id }) => id === projectId)];
-      if ((interactionLocked.current && !fromTimeline) || !mesh || !patch) return null;
+      const group = markerGroups.current[projectId];
+      const face = markerFaces.current[projectId];
+      const marker = markers[PROJECT_STUMPS.findIndex(({ id }) => id === projectId)];
+      if ((interactionLocked.current && !fromTimeline) || !group || !face || !marker) return null;
 
       const getAnchor = () => projectLandmarkPlane(
-        mesh, camera, gl.domElement, EXPERIENCE_PATCH_WIDTH, EXPERIENCE_PATCH_HEIGHT
+        face, camera, gl.domElement, TRAIL_MARKER_DIAMETER, TRAIL_MARKER_DIAMETER
       );
       interactionLocked.current = true;
       // Resume hover only after a new native movement, even if R3F reuses an old event.
@@ -246,13 +248,13 @@ function CampfireProjects({
       setFocusedProjectId(null);
       setInteractiveCursor(false);
       return {
-        artwork: patch.artwork,
+        artwork: marker.artwork,
         initialAnchor: getAnchor(),
         getAnchor,
-        setLifted(lifted) { mesh.visible = !lifted; },
+        setLifted(lifted) { group.visible = !lifted; },
       };
     },
-  }), [camera, gl, patches]);
+  }), [camera, gl, markers]);
 
   const bonfireModel = useMemo(() => {
     const bonfireScene = bonfireGltf.scene.clone(true);
@@ -289,6 +291,12 @@ function CampfireProjects({
     stumpScene.position.y -= stumpBounds.min.y;
     return stumpScene;
   }, [treeStumpGltf.scene]);
+
+  const markerSeat = useMemo(() => fitTrailMarkerToStump(treeStumpModel, STUMP_SCALE), [treeStumpModel]);
+  useEffect(() => () => {
+    markerSeat.face.dispose();
+    markerSeat.rim.dispose();
+  }, [markerSeat]);
 
   useEffect(() => {
     updateModelHoverState(bonfireModel, hovered, 0.13, 0.03, "#4a3f33", "#14100d");
@@ -329,8 +337,8 @@ function CampfireProjects({
       <ProjectsEngraving hovered={hovered && interactiveEnabled} />
       {PROJECT_STUMPS.map(({ id, position, yaw }, index) => {
         const project = PROJECT_NOTE_RECORD[id];
-        const patchHovered = projectsInteractive && hoveredProjectId === id;
-        const patchFocused = projectsInteractive && focusedProjectId === id;
+        const markerHovered = projectsInteractive && hoveredProjectId === id;
+        const markerFocused = projectsInteractive && focusedProjectId === id;
 
         const handleStumpPointerMove = (event: ThreeEvent<PointerEvent>) => {
           event.stopPropagation();
@@ -375,27 +383,36 @@ function CampfireProjects({
             <group scale={STUMP_SCALE}>
               <Clone object={treeStumpModel} />
             </group>
-            <mesh
-              ref={(mesh) => { patchMeshes.current[id] = mesh; }}
-              position={[0, STUMP_PATCH_Y, 0]}
-              rotation={[-Math.PI / 2, STUMP_PATCH_YAW - yaw, 0, "YXZ"]}
-            >
-              <planeGeometry args={[EXPERIENCE_PATCH_WIDTH, EXPERIENCE_PATCH_HEIGHT]} />
-              <meshBasicMaterial
-                color={patchHovered ? "#ffffff" : "#f2eae0"}
-                map={patches[index].texture}
-                alphaTest={0.45}
-                toneMapped={false}
-              />
-            </mesh>
+            <group ref={(group) => { markerGroups.current[id] = group; }}>
+              <mesh geometry={markerSeat.rim}>
+                <meshStandardMaterial color="#8c6940" metalness={0.32} roughness={0.63} />
+              </mesh>
+              <group position={[0, markerSeat.faceY + 0.00015, 0]} rotation={[-Math.PI / 2, STUMP_MARKER_YAW - yaw, 0, "YXZ"]}>
+                <mesh ref={(face) => { markerFaces.current[id] = face; }} geometry={markerSeat.face}>
+                  <meshStandardMaterial
+                    map={markers[index].texture}
+                    metalness={0.23}
+                    roughness={0.68}
+                    emissive="#c08b49"
+                    emissiveIntensity={markerHovered || markerFocused ? 0.14 : 0}
+                  />
+                </mesh>
+                {markerFocused && (
+                  <mesh position={[0, 0, 0.0005]}>
+                    <ringGeometry args={[TRAIL_MARKER_FACE_RADIUS - 0.012, TRAIL_MARKER_FACE_RADIUS - 0.008, 64]} />
+                    <meshBasicMaterial color="#ffe0a6" toneMapped={false} />
+                  </mesh>
+                )}
+              </group>
+            </group>
             {showProjectControls && (
               <SceneObjectButton
                 id={id}
                 label={project.title}
-                position={[0, STUMP_PATCH_Y, 0]}
+                position={[0, markerSeat.faceY, 0]}
                 enabled={projectsInteractive}
                 focusStyle="note"
-                showFocus={patchFocused}
+                showFocus={false}
                 onActivate={() => {
                   if (interactionLocked.current) return;
                   pointerSelectedId.current = null;
