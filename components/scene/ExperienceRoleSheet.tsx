@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useLayoutEffect, useRef } from "react";
 import { MOTION_TIERS } from "@/config/sceneConfig";
 import { animateValue } from "@/lib/animation";
-import { DetailLinkRow } from "./DetailLinkRow";
+import { DetailMetadata } from "./DetailMetadata";
 import type { ExperienceEntry } from "./experienceData";
 import type { ExperiencePatchOrigin } from "./experiencePatch";
 import { fitLandmarkAnchor } from "./landmarkProjection";
@@ -144,11 +144,7 @@ export function ExperienceRoleSheet({
           <div className="experience-sheet__identity">
             <p className="experience-sheet__company" id={`${titleId}-company`}>{entry.company}</p>
             <h2 id={titleId}>{entry.role}</h2>
-            <div className="experience-sheet__meta">
-              <span>{entry.date}</span>
-              <span>{entry.location}</span>
-              <DetailLinkRow links={entry.links} />
-            </div>
+            <DetailMetadata date={entry.date} location={entry.location} links={entry.links} />
           </div>
         </header>
         <div className="experience-sheet__body" tabIndex={0} role="region" aria-label="Role details">

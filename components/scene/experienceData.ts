@@ -87,7 +87,7 @@ export const EXPERIENCE_ENTRIES: ExperienceEntry[] = [
     id: "the-nexus",
     role: "Full-Stack Software Engineer",
     company: "The Nexus",
-    date: "March 2026 - Septemeber 2026",
+    date: "March 2026 – September 2026",
     links: [
       { kind: "website", href: "https://thenexus.gg/", label: "Visit The Nexus website" },
     ],

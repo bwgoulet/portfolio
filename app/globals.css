@@ -822,14 +822,8 @@ main {
   letter-spacing: -0.036em;
 }
 
-.project-sheet__summary {
-  max-width: 64ch;
-  margin: 0 0 0.5rem;
-  font-size: clamp(0.98rem, 1.5vw, 1.16rem);
-  line-height: 1.45;
-}
-
-.project-sheet__meta {
+.project-sheet__meta,
+.project-sheet .detail-metadata {
   margin: 0.22rem 0 0;
   color: var(--project-muted);
   font-size: 0.82rem;
@@ -850,11 +844,35 @@ main {
   text-underline-offset: 0.18em;
 }
 
+.detail-metadata {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 0.45rem;
+}
+
+.detail-metadata__text {
+  min-width: 0;
+}
+
+.detail-metadata__dot {
+  padding-inline: 0.12em;
+  opacity: 0.6;
+}
+
 .detail-link-row {
   display: flex;
-  justify-content: flex-start;
-  gap: 0.25rem;
-  margin-top: 0.2rem;
+  flex: none;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.detail-metadata__text + .detail-link-row::before {
+  content: "";
+  width: 1px;
+  height: 0.8rem;
+  background: currentColor;
+  opacity: 0.3;
 }
 
 .detail-link-row a {
@@ -872,8 +890,8 @@ main {
 
 .detail-link-row svg {
   display: block;
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 1.05rem;
+  height: 1.05rem;
 }
 
 .project-visual {
@@ -1087,22 +1105,10 @@ main {
   letter-spacing: -0.025em;
 }
 
-.experience-sheet__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.18rem 0.8rem;
+.experience-sheet .detail-metadata {
   color: #5f5c4b;
   font-size: clamp(0.72rem, 1.2vw, 0.88rem);
   line-height: 1.35;
-}
-
-.experience-sheet__meta:has(> .detail-link-row) {
-  display: grid;
-  grid-template-columns: fit-content(70%) minmax(0, 1fr);
-}
-
-.experience-sheet__meta > .detail-link-row {
-  grid-column: 1 / -1;
 }
 
 .experience-sheet__body {

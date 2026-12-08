@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { MOTION_TIERS } from "@/config/sceneConfig";
 import { animateValue } from "@/lib/animation";
-import { DetailLinkRow } from "./DetailLinkRow";
+import { DetailMetadata } from "./DetailMetadata";
 import { fitLandmarkAnchor } from "./landmarkProjection";
 import { OverlayCloseButton, OverlayFocusGuard, useOverlayDismiss } from "./overlayDismissal";
 import type { ProjectNote } from "./projectNotes";
@@ -162,10 +162,8 @@ export function ProjectSheet({
             <div className="project-sheet__intro">
               <header>
                 <h2 id={titleId}>{project.title}</h2>
-                <p className="project-sheet__summary">{project.detail}</p>
+                <DetailMetadata date={project.resumeDate} location={project.detail} links={project.links} />
                 {project.resumeMeta && <p className="project-sheet__meta">{project.resumeMeta}</p>}
-                {project.resumeDate && <p className="project-sheet__meta">{project.resumeDate}</p>}
-                <DetailLinkRow links={project.links} />
               </header>
               <ProjectVisual project={project} inSheet />
             </div>
