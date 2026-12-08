@@ -1,9 +1,12 @@
+import type { DetailLink } from "./DetailLinkRow";
+
 export type ExperienceEntry = {
   id: string;
   role: string;
   company: string;
   date: string;
   location: string;
+  links?: readonly DetailLink[];
   bullets: string[];
   placeholderImageSrc: string;
   detailImageSrc: string;
@@ -32,6 +35,9 @@ export const EXPERIENCE_ENTRIES: ExperienceEntry[] = [
     role: "Full Stack Software Engineer Intern",
     company: "UNC Department of Computer Science",
     date: "January 2024 - May 2024",
+    links: [
+      { kind: "website", href: "https://csxl.unc.edu/welcome", label: "Visit the CSXL website" },
+    ],
     location: "Chapel Hill, NC",
     bullets: [
       "Spearheaded the development of an innovative TA application platform to streamline the selection of Teaching Assistants in the Computer Science department.",
@@ -62,6 +68,9 @@ export const EXPERIENCE_ENTRIES: ExperienceEntry[] = [
     role: "Founding Engineer / Full-Stack Software Engineer",
     company: "Podcast Your Way",
     date: "June 2025 - March 2026",
+    links: [
+      { kind: "website", href: "https://www.podcastyourway.com/", label: "Visit the Podcast Your Way website" },
+    ],
     location: "Chapel Hill, NC",
     bullets: [
       "Architected and shipped an AI-powered learning platform for podcasters using Next.js, TypeScript, Supabase, and PostgreSQL, building the product from 0 to production and supporting 1,000+ users.",
@@ -79,6 +88,9 @@ export const EXPERIENCE_ENTRIES: ExperienceEntry[] = [
     role: "Full-Stack Software Engineer",
     company: "The Nexus",
     date: "March 2026 - Septemeber 2026",
+    links: [
+      { kind: "website", href: "https://thenexus.gg/", label: "Visit The Nexus website" },
+    ],
     location: "Remote",
     bullets: [
       "Architected a full-stack Next.js, TypeScript, PostgreSQL, and Supabase platform that unifies registration, scheduling, live operations, standings, and statistics for competitive SSBU crew leagues.",

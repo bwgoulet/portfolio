@@ -1,3 +1,5 @@
+import type { DetailLink } from "./DetailLinkRow";
+
 export type ProjectNote = {
   id: string;
   title: string;
@@ -10,11 +12,14 @@ export type ProjectNote = {
   detailImageSize?: [number, number];
   liveUrl?: string;
   sourceUrl?: string;
+  links?: readonly DetailLink[];
   whyItMattered: string;
   position: [number, number, number];
   rotation: number;
   color: string;
 };
+
+const PORTFOLIO_ORIGIN = "https://bengoulet.com";
 
 export const PROJECT_NOTES: ProjectNote[] = [
   {
@@ -22,6 +27,10 @@ export const PROJECT_NOTES: ProjectNote[] = [
     title: "Cloudify",
     detail: "University of North Carolina HackNC, Chapel Hill, NC",
     resumeDate: "November 2021",
+    links: [
+      { kind: "devpost", href: "https://devpost.com/software/cloudify", label: "Cloudify on Devpost" },
+      { kind: "github", href: "https://github.com/bwgoulet/cloudify", label: "Cloudify on GitHub" },
+    ],
     bullets: [
       "Created Cloudify, a user-friendly application developed to simplify local file sharing by enabling users to quickly upload files and generate shareable links locally.",
       "Acquired valuable skills in Electron, refined React expertise, and mastered working under a tight deadline, significantly contributing to personal and team growth.",
@@ -58,6 +67,10 @@ export const PROJECT_NOTES: ProjectNote[] = [
     title: "Brevity",
     detail: "University of North Carolina HackNC, Chapel Hill, NC",
     resumeDate: "November 2022",
+    links: [
+      { kind: "devpost", href: "https://devpost.com/software/brevity-sh05n6", label: "Brevity on Devpost" },
+      { kind: "github", href: "https://github.com/noahsmiths/brevity", label: "Brevity on GitHub" },
+    ],
     bullets: [
       "Created an email prioritization system that assesses urgency sentiment via the GPT-3 API, complemented by succinct summaries to streamline inbox navigation",
       "Addressed challenges such as the inadequacy of Google’s Sentiment Analysis API and the complexities of querying GPT-3 before ChatGPT, leading to a pivot to GPT-3 for improved accuracy in email urgency rating.",
@@ -96,6 +109,10 @@ export const PROJECT_NOTES: ProjectNote[] = [
     title: "Portfolio",
     detail: "Durham, NC",
     resumeDate: "March 2026 - Present",
+    links: [
+      { kind: "website", href: `${PORTFOLIO_ORIGIN}/`, label: "Visit the Portfolio website" },
+      { kind: "github", href: "https://github.com/bwgoulet/portfolio", label: "Portfolio on GitHub" },
+    ],
     bullets: [
       "Designed and built an interactive 3D portfolio where visitors explore an island to discover my projects, work experience, and personal interests.",
       "Created animations around objects visitors can pick up and use, including a project board to showcase my additional work, an experience section to highlight my skills and professional endeavors, and a dedicated gallery for highlighting the personal aspects of my life.",
@@ -103,7 +120,7 @@ export const PROJECT_NOTES: ProjectNote[] = [
     imageSrc: "/projects/chasing-50.png",
     detailImageSrc: "/projects/portfolio.png",
     detailImageSize: [1919, 921],
-    liveUrl: "https://bengoulet.com",
+    liveUrl: PORTFOLIO_ORIGIN,
     whyItMattered: `This portfolio is a testament to the work I've done and the dynamic paths I've taken, a space I curated to represent my career and life for the outside observer. It is a living, breathing reflection of who I am and where I intend to be. If you're here reading this, I hope that this portfolio has captured your attention - there are few things more valuable than that in our modern world. Creating this software and art has been a cathartic and deeply reflective experience for me, and hopefully a new opportunity for you. Explore the island and find out if I'd be a good fit for your project and mission; let's build something remarkable together.`,
     position: [-0.14, 1.55, 0.19],
     rotation: 0.07,
@@ -114,6 +131,10 @@ export const PROJECT_NOTES: ProjectNote[] = [
     title: "Poker Tracker",
     detail: "Durham, NC",
     resumeDate: "July 2026 - Present",
+    links: [
+      { kind: "website", href: "https://poker-stats-self.vercel.app/", label: "Visit the Poker Tracker website" },
+      { kind: "github", href: "https://github.com/bwgoulet/poker-stats", label: "Poker Tracker on GitHub" },
+    ],
     bullets: [
       "Built a full-stack poker analytics dashboard using Next.js, React, TypeScript, Tailwind CSS, Recharts, Zod, and SheetJS, transforming multi-season Excel workbooks into interactive player, game, and league statistics.",
       "Engineered an automated ETL pipeline that discovers new season files, parses and normalizes spreadsheet data, resolves player aliases, validates records, and reports financial reconciliation issues without modifying the source workbooks.",

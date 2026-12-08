@@ -4,10 +4,12 @@ import Image from "next/image";
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { MOTION_TIERS } from "@/config/sceneConfig";
 import { animateValue } from "@/lib/animation";
+import { DetailLinkRow } from "./DetailLinkRow";
 import { fitLandmarkAnchor, type LandmarkPlaneAnchor } from "./landmarkProjection";
 import { OverlayCloseButton, OverlayFocusGuard, useOverlayDismiss } from "./overlayDismissal";
 import type { ProjectNote } from "./projectNotes";
 
+// The simple portfolio cards use text links.
 export function ProjectLinks({ project }: { project: ProjectNote }) {
   if (!project.liveUrl && !project.sourceUrl) return null;
 
@@ -165,7 +167,7 @@ export function ProjectSheet({
                 <p className="project-sheet__summary">{project.detail}</p>
                 {project.resumeMeta && <p className="project-sheet__meta">{project.resumeMeta}</p>}
                 {project.resumeDate && <p className="project-sheet__meta">{project.resumeDate}</p>}
-                <ProjectLinks project={project} />
+                <DetailLinkRow links={project.links} />
               </header>
               <ProjectVisual project={project} inSheet />
             </div>

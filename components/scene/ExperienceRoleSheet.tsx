@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useLayoutEffect, useRef } from "react";
 import { MOTION_TIERS } from "@/config/sceneConfig";
 import { animateValue } from "@/lib/animation";
+import { DetailLinkRow } from "./DetailLinkRow";
 import type { ExperienceEntry } from "./experienceData";
 import type { ExperiencePatchOrigin } from "./experiencePatch";
 import { fitLandmarkAnchor } from "./landmarkProjection";
@@ -144,6 +145,7 @@ export function ExperienceRoleSheet({
             <div className="experience-sheet__meta">
               <span>{entry.date}</span>
               <span>{entry.location}</span>
+              <DetailLinkRow links={entry.links} />
             </div>
           </div>
         </header>
