@@ -131,7 +131,7 @@ export function ProjectSheet({
   const stampRef = useRef<HTMLCanvasElement>(null);
   const nameRef = useRef<HTMLCanvasElement>(null);
   const medalRef = useRef<HTMLCanvasElement>(null);
-  const flipDetailsRef = useRef<HTMLButtonElement>(null);
+  const flipButtonRef = useRef<HTMLButtonElement>(null);
   const detailsTabRef = useRef<HTMLButtonElement>(null);
   const focusAfterFlip = useRef(false);
   const cancelFlipRef = useRef<(() => void) | null>(null);
@@ -144,6 +144,7 @@ export function ProjectSheet({
   const { backdropProps } = useOverlayDismiss(onClose, sheetRef);
   const frontActive = ready && !back && !turning && !closing;
   const backActive = ready && back && !turning && !closing;
+  const overviewId = `${titleId}-overview`;
   const detailsId = `${titleId}-details`;
   const awardDescription = project.medal && describeProjectMedal(project.medal);
 
@@ -296,7 +297,7 @@ export function ProjectSheet({
   useLayoutEffect(() => {
     if (!ready || turning || closing || !focusAfterFlip.current) return;
     focusAfterFlip.current = false;
-    (back ? detailsTabRef.current : flipDetailsRef.current)?.focus({ preventScroll: true });
+    (back ? detailsTabRef.current : flipButtonRef.current)?.focus({ preventScroll: true });
   }, [back, closing, ready, turning]);
 
   function flip() {
@@ -344,7 +345,7 @@ export function ProjectSheet({
     <div className="project-sheet-overlay" {...backdropProps}>
       <div className="project-sheet-scrim" ref={scrimRef} aria-hidden="true" />
       <div className="project-sheet-positioner" ref={positionerRef}>
-        <div className="project-sheet" ref={sheetRef} tabIndex={-1} data-picking-up={!ready || undefined}>
+        <div className="project-sheet" ref={sheetRef} tabIndex={-1}>
           <h2 className="project-marker__title" id={titleId}>{project.title}</h2>
           <OverlayCloseButton onClose={onClose} />
           <div className="project-marker__disc" ref={discRef} data-moving={(!frontActive && !backActive) || undefined}>
@@ -353,7 +354,7 @@ export function ProjectSheet({
                 <span key={angle} style={{ "--rim-angle": `${angle}deg` } as CSSProperties} />
               ))}
             </div>
-            <div className="project-marker__face project-marker__front" inert={!frontActive}>
+            <div className="project-marker__face project-marker__front" id={overviewId} inert={!frontActive}>
               <canvas className="project-marker__metal" ref={frontMetalRef} width={512} height={512} aria-hidden="true" />
               <canvas className="project-marker__stamp" ref={stampRef} width={512} height={512} aria-hidden="true" />
               <canvas className="project-marker__name" ref={nameRef} width={512} height={512} aria-hidden="true" />
@@ -376,15 +377,6 @@ export function ProjectSheet({
                   </div>
                 )}
               </div>
-              <button
-                className="project-marker__flip"
-                type="button"
-                ref={flipDetailsRef}
-                aria-controls={detailsId}
-                onClick={flip}
-              >
-                Flip for details
-              </button>
             </div>
             <div className="project-marker__face project-marker__back" inert={!backActive}>
               <canvas className="project-marker__metal" ref={backMetalRef} width={512} height={512} aria-hidden="true" />
@@ -395,12 +387,21 @@ export function ProjectSheet({
                 onSelect={setReadingView}
                 firstTabRef={detailsTabRef}
               />
-              <button className="project-marker__flip" type="button" onClick={flip}>
-                Flip to overview
-              </button>
             </div>
           </div>
         </div>
+      </div>
+      <div className="project-sheet-controls">
+        <button
+          className="project-marker__flip"
+          type="button"
+          ref={flipButtonRef}
+          hidden={!frontActive && !backActive}
+          aria-controls={back ? overviewId : detailsId}
+          onClick={flip}
+        >
+          {back ? "Flip to overview" : "Flip for details"}
+        </button>
       </div>
     </div>
   );
