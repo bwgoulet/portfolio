@@ -347,62 +347,57 @@ export function ProjectSheet({
         <div className="project-sheet" ref={sheetRef} tabIndex={-1} data-picking-up={!ready || undefined}>
           <h2 className="project-marker__title" id={titleId}>{project.title}</h2>
           <OverlayCloseButton onClose={onClose} />
-          <div className="project-marker__disc" ref={discRef}>
+          <div className="project-marker__disc" ref={discRef} data-moving={(!frontActive && !backActive) || undefined}>
             <div className="project-marker__rim" aria-hidden="true">
               {RIM_SEGMENTS.map((angle) => (
                 <span key={angle} style={{ "--rim-angle": `${angle}deg` } as CSSProperties} />
               ))}
             </div>
-            {/* The disc surface still catches the pointer while its controls are inert. */}
-            <div className="project-marker__face project-marker__front">
-              <div className="project-marker__face-content" inert={!frontActive}>
-                <canvas className="project-marker__metal" ref={frontMetalRef} width={512} height={512} aria-hidden="true" />
-                <canvas className="project-marker__stamp" ref={stampRef} width={512} height={512} aria-hidden="true" />
-                <canvas className="project-marker__name" ref={nameRef} width={512} height={512} aria-hidden="true" />
-                {awardDescription && (
-                  <>
-                    <canvas className="project-marker__medal" ref={medalRef} width={512} height={512} aria-hidden="true" />
-                    <div className="project-marker__award" role="img" tabIndex={0} aria-label={awardDescription}>
-                      <span className="project-award-label" aria-hidden="true">{awardDescription}</span>
-                    </div>
-                  </>
-                )}
-                <div className="project-marker__overview">
-                  <div className="project-marker__metadata">
-                    <DetailMetadata date={project.resumeDate} location={project.detail} links={project.links} inProjectMarker />
-                    {project.resumeMeta && <p>{project.resumeMeta}</p>}
+            <div className="project-marker__face project-marker__front" inert={!frontActive}>
+              <canvas className="project-marker__metal" ref={frontMetalRef} width={512} height={512} aria-hidden="true" />
+              <canvas className="project-marker__stamp" ref={stampRef} width={512} height={512} aria-hidden="true" />
+              <canvas className="project-marker__name" ref={nameRef} width={512} height={512} aria-hidden="true" />
+              {awardDescription && (
+                <>
+                  <canvas className="project-marker__medal" ref={medalRef} width={512} height={512} aria-hidden="true" />
+                  <div className="project-marker__award" role="img" tabIndex={0} aria-label={awardDescription}>
+                    <span className="project-award-label" aria-hidden="true">{awardDescription}</span>
                   </div>
-                  {project.detailImageSrc && (
-                    <div className="project-marker__thumbnail">
-                      <ProjectVisual project={project} inSheet />
-                    </div>
-                  )}
+                </>
+              )}
+              <div className="project-marker__overview">
+                <div className="project-marker__metadata">
+                  <DetailMetadata date={project.resumeDate} location={project.detail} links={project.links} inProjectMarker />
+                  {project.resumeMeta && <p>{project.resumeMeta}</p>}
                 </div>
-                <button
-                  className="project-marker__flip"
-                  type="button"
-                  ref={flipDetailsRef}
-                  aria-controls={detailsId}
-                  onClick={flip}
-                >
-                  Flip for details
-                </button>
+                {project.detailImageSrc && (
+                  <div className="project-marker__thumbnail">
+                    <ProjectVisual project={project} inSheet />
+                  </div>
+                )}
               </div>
+              <button
+                className="project-marker__flip"
+                type="button"
+                ref={flipDetailsRef}
+                aria-controls={detailsId}
+                onClick={flip}
+              >
+                Flip for details
+              </button>
             </div>
-            <div className="project-marker__face project-marker__back">
-              <div className="project-marker__face-content" inert={!backActive}>
-                <canvas className="project-marker__metal" ref={backMetalRef} width={512} height={512} aria-hidden="true" />
-                <ProjectMarkerDetails
-                  id={detailsId}
-                  project={project}
-                  view={readingView}
-                  onSelect={setReadingView}
-                  firstTabRef={detailsTabRef}
-                />
-                <button className="project-marker__flip" type="button" onClick={flip}>
-                  Flip to overview
-                </button>
-              </div>
+            <div className="project-marker__face project-marker__back" inert={!backActive}>
+              <canvas className="project-marker__metal" ref={backMetalRef} width={512} height={512} aria-hidden="true" />
+              <ProjectMarkerDetails
+                id={detailsId}
+                project={project}
+                view={readingView}
+                onSelect={setReadingView}
+                firstTabRef={detailsTabRef}
+              />
+              <button className="project-marker__flip" type="button" onClick={flip}>
+                Flip to overview
+              </button>
             </div>
           </div>
         </div>

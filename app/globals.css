@@ -751,13 +751,6 @@ main {
   pointer-events: none;
 }
 
-.scene-object-description {
-  position: absolute;
-  top: calc(100% + 0.38rem);
-  left: 50%;
-  transform: translateX(-50%);
-}
-
 .landmark-details {
   --timeline-bottom: max(0.6rem, env(safe-area-inset-bottom, 0px));
   --timeline-reserve: calc(105px + var(--timeline-bottom));
@@ -1012,6 +1005,16 @@ main {
   transform-origin: center center calc(var(--marker-size) * -0.024);
 }
 
+/* Leave the moving disc clickable as a surface while both faces are inert. */
+.project-marker__disc[data-moving]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: auto;
+  cursor: auto;
+}
+
 .project-marker__rim {
   pointer-events: none;
 }
@@ -1052,18 +1055,17 @@ main {
   overflow: hidden;
   backface-visibility: hidden;
   background: #bf9c62;
-  pointer-events: auto;
+  pointer-events: none;
   cursor: auto;
+}
+
+.project-marker__face:not([inert]) {
+  pointer-events: auto;
 }
 
 .project-marker__back {
   transform: translateZ(calc(var(--marker-size) * -0.048)) rotateY(180deg);
   box-shadow: 0 0 0 calc(var(--marker-size) * 0.0146) #755331;
-}
-
-.project-marker__face-content {
-  position: absolute;
-  inset: 0;
 }
 
 .project-marker__metal,
@@ -1129,7 +1131,7 @@ main {
   pointer-events: none;
 }
 
-.project-marker__overview a {
+.project-marker__face:not([inert]) .project-marker__overview a {
   pointer-events: auto;
 }
 
@@ -1204,6 +1206,8 @@ main {
   color: #fff1d4;
   font: 650 0.82rem/1.1 system-ui, sans-serif;
   white-space: nowrap;
+  -webkit-user-select: none;
+  user-select: none;
   cursor: pointer;
 }
 

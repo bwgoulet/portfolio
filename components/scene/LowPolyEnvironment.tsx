@@ -20,7 +20,7 @@ import {
 import type { Group } from "three";
 import { SceneObjectButton } from "./SceneObjectButton";
 import { captureProjectMarkerView } from "./projectMarkerMotion";
-import { describeProjectMedal, PROJECT_NOTE_RECORD } from "./projectNotes";
+import { PROJECT_NOTE_RECORD } from "./projectNotes";
 import {
   createTrailMarkerArtwork,
   fitTrailMarkerToStump,
@@ -408,8 +408,6 @@ function CampfireProjects({
               <SceneObjectButton
                 id={id}
                 label={project.title}
-                description={project.medal && describeProjectMedal(project.medal)}
-                showDescription={markerHovered || markerFocused}
                 position={[0, markerSeat.faceY, 0]}
                 enabled={projectsInteractive}
                 focusStyle="note"
