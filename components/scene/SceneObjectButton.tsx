@@ -8,6 +8,7 @@ type SceneObjectButtonProps = {
   id: string;
   label: string;
   description?: string;
+  showDescription?: boolean;
   position: Vector3Tuple;
   enabled: boolean;
   focusStyle?: 'label' | 'note';
@@ -21,6 +22,7 @@ export function SceneObjectButton({
   id,
   label,
   description,
+  showDescription = false,
   position,
   enabled,
   focusStyle = 'label',
@@ -56,7 +58,11 @@ export function SceneObjectButton({
       >
         {focusStyle === 'label' && <span aria-hidden="true">{label}</span>}
       </button>
-      {description && <span id={descriptionId} hidden>{description}</span>}
+      {description && (
+        <span className="project-award-label scene-object-description" id={descriptionId} hidden={!showDescription}>
+          {description}
+        </span>
+      )}
     </Html>
   );
 }

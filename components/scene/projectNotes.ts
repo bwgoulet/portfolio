@@ -3,7 +3,7 @@ import type { DetailLink } from "./DetailLinkRow";
 export type ProjectMedal = { place: 1 | 2; event: string };
 
 export function describeProjectMedal({ place, event }: ProjectMedal) {
-  return place === 1 ? `Gold medal, first place at ${event}` : `Silver medal, second place at ${event}`;
+  return `${place === 1 ? "1st" : "2nd"} place overall · ${event}`;
 }
 
 export type ProjectNote = {

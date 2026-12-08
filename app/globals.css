@@ -738,6 +738,26 @@ main {
   overflow-wrap: anywhere;
 }
 
+.project-award-label {
+  width: max-content;
+  max-width: min(11rem, 55vw);
+  padding: 0.32rem 0.5rem;
+  border: 1px solid #846641;
+  border-radius: 0.4rem;
+  background: #352b20;
+  color: #fff1d5;
+  text-align: center;
+  font: 650 0.72rem/1.25 system-ui, sans-serif;
+  pointer-events: none;
+}
+
+.scene-object-description {
+  position: absolute;
+  top: calc(100% + 0.38rem);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
 .landmark-details {
   --timeline-bottom: max(0.6rem, env(safe-area-inset-bottom, 0px));
   --timeline-reserve: calc(105px + var(--timeline-bottom));
@@ -961,6 +981,7 @@ main {
   width: 100%;
   height: 100%;
   color: #2e2015;
+  border-radius: 50%;
   transform: perspective(900px);
   transform-style: preserve-3d;
 }
@@ -1066,6 +1087,33 @@ main {
   transform: translateY(var(--marker-name-offset, 0%)) scale(var(--marker-name-scale, 1));
 }
 
+.project-marker__award {
+  position: absolute;
+  z-index: 2;
+  inset: 14% 21% auto auto;
+  width: 14%;
+  height: 18%;
+  border-radius: 0.55rem;
+}
+
+.project-marker__award:focus-visible {
+  outline: 2px solid #392718;
+  outline-offset: 2px;
+}
+
+.project-marker__award .project-award-label {
+  position: absolute;
+  top: 45%;
+  right: calc(100% + 0.4rem);
+  max-width: min(11rem, calc(var(--marker-size) * 0.44));
+  transform: translateY(-50%);
+  visibility: hidden;
+}
+
+.project-marker__award:is(:hover, :focus-visible) .project-award-label {
+  visibility: visible;
+}
+
 .project-marker__overview,
 .project-marker__reading-well,
 .project-marker__flip {
@@ -1093,6 +1141,49 @@ main {
 
 .project-marker__metadata .detail-metadata {
   justify-content: center;
+}
+
+.detail-metadata--marker .detail-metadata__text {
+  position: relative;
+}
+
+.project-marker__metadata-measure {
+  visibility: hidden;
+}
+
+.project-marker__metadata-fields {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: center;
+  column-gap: 0.85em;
+}
+
+.project-marker__date,
+.project-marker__locality {
+  white-space: nowrap;
+}
+
+.project-marker__location {
+  position: relative;
+  max-width: 100%;
+}
+
+.detail-metadata--marker[data-fields-inline] .project-marker__location::before {
+  content: "·";
+  position: absolute;
+  right: calc(100% + 0.31em);
+  opacity: 0.6;
+}
+
+.detail-metadata--marker[data-links-wrapped] .detail-link-row {
+  translate: -1.5px var(--marker-link-shift, 0px);
+}
+
+.detail-metadata--marker[data-links-wrapped] .detail-link-row::before {
+  visibility: hidden;
 }
 
 .project-marker__metadata p {
@@ -1194,12 +1285,6 @@ main {
   color: #30251b;
   font-size: 1rem;
   line-height: 1.55;
-}
-
-.project-marker__reading h3 {
-  margin: 0 0 0.45rem;
-  color: #49301d;
-  font: 700 1.12rem/1.2 var(--vt-heading-family, system-ui);
 }
 
 .project-marker__reading p,
@@ -1346,6 +1431,7 @@ main {
     .detail-link-row {
       grid-area: links;
       align-self: center;
+      --marker-link-shift: 0px;
     }
 
     .project-marker__thumbnail {

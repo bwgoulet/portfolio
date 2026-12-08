@@ -85,7 +85,7 @@ function ProjectMarkerDetails({ id, project, view, onSelect, firstTabRef }: {
             </button>
           ))}
         </div>
-        {READING_VIEWS.map(({ id: name, label }) => (
+        {READING_VIEWS.map(({ id: name }) => (
           <section
             key={name}
             className="project-marker__reading"
@@ -95,7 +95,6 @@ function ProjectMarkerDetails({ id, project, view, onSelect, firstTabRef }: {
             hidden={view !== name}
             tabIndex={0}
           >
-            <h3>{label}</h3>
             {name === "details"
               ? <ul>{project.bullets?.map((bullet) => <li key={bullet}>{bullet}</li>)}</ul>
               : <p>{project.whyItMattered}</p>}
@@ -146,6 +145,7 @@ export function ProjectSheet({
   const frontActive = ready && !back && !turning && !closing;
   const backActive = ready && back && !turning && !closing;
   const detailsId = `${titleId}-details`;
+  const awardDescription = project.medal && describeProjectMedal(project.medal);
 
   const paint = useCallback(() => {
     const sheet = sheetRef.current;
@@ -359,19 +359,17 @@ export function ProjectSheet({
                 <canvas className="project-marker__metal" ref={frontMetalRef} width={512} height={512} aria-hidden="true" />
                 <canvas className="project-marker__stamp" ref={stampRef} width={512} height={512} aria-hidden="true" />
                 <canvas className="project-marker__name" ref={nameRef} width={512} height={512} aria-hidden="true" />
-                {project.medal && (
-                  <canvas
-                    className="project-marker__medal"
-                    ref={medalRef}
-                    width={512}
-                    height={512}
-                    role="img"
-                    aria-label={describeProjectMedal(project.medal)}
-                  />
+                {awardDescription && (
+                  <>
+                    <canvas className="project-marker__medal" ref={medalRef} width={512} height={512} aria-hidden="true" />
+                    <div className="project-marker__award" role="img" tabIndex={0} aria-label={awardDescription}>
+                      <span className="project-award-label" aria-hidden="true">{awardDescription}</span>
+                    </div>
+                  </>
                 )}
                 <div className="project-marker__overview">
                   <div className="project-marker__metadata">
-                    <DetailMetadata date={project.resumeDate} location={project.detail} links={project.links} />
+                    <DetailMetadata date={project.resumeDate} location={project.detail} links={project.links} inProjectMarker />
                     {project.resumeMeta && <p>{project.resumeMeta}</p>}
                   </div>
                   {project.detailImageSrc && (
