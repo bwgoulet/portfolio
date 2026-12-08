@@ -151,13 +151,11 @@ export function ProjectSheet({
 
   useLayoutEffect(() => {
     let movement: ReturnType<typeof animateValue> | undefined;
-    let deadline: number | undefined;
     let finished = false;
     const pickup = closing ? 0 : 1;
     const finish = () => {
       if (finished) return;
       finished = true;
-      window.clearTimeout(deadline);
       movement?.kill();
       motion.current.pickup = pickup;
       if (closing) motion.current.turn = 0;
@@ -190,6 +188,15 @@ export function ProjectSheet({
       return;
     }
 
+    const travelDuration = closing ? 0.38 : 0.46;
+    const turnDuration = closing && motion.current.turn ? 0.23 : 0;
+    // If the animation driver stops ticking, finish the pickup or return on time.
+    const deadline = window.setTimeout(finish, (travelDuration + turnDuration) * 1000 + 100);
+    const settle = () => {
+      window.clearTimeout(deadline);
+      finish();
+    };
+
     function move(key: "pickup" | "turn", value: number, duration: number, onComplete: () => void) {
       if (finished) return;
       try {
@@ -197,19 +204,15 @@ export function ProjectSheet({
           [key]: value,
           duration,
           ease: "power2.inOut",
-          onUpdate: () => { if (!paint()) finish(); },
+          onUpdate: () => { if (!paint()) settle(); },
           onComplete,
         });
       } catch {
-        finish();
+        settle();
       }
     }
 
-    const travelDuration = closing ? 0.38 : 0.46;
-    const turnDuration = closing && motion.current.turn ? 0.23 : 0;
-    const travel = () => move("pickup", pickup, travelDuration, finish);
-    // If the animation driver stops ticking, finish the pickup or return on time.
-    deadline = window.setTimeout(finish, (travelDuration + turnDuration) * 1000 + 100);
+    const travel = () => move("pickup", pickup, travelDuration, settle);
     if (turnDuration) {
       move("turn", 0, turnDuration, travel);
     } else {
