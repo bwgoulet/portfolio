@@ -1,17 +1,15 @@
-import { CanvasTexture, SRGBColorSpace, type Camera, type Mesh } from "three";
-import { projectLandmarkPlane, type LandmarkPlaneAnchor } from "./landmarkProjection";
+import { CanvasTexture, SRGBColorSpace } from "three";
+import type { LandmarkPlaneAnchor } from "./landmarkProjection";
 
 const artworkWidth = 256;
 const artworkHeight = 192;
 export const EXPERIENCE_PATCH_WIDTH = 0.34;
 export const EXPERIENCE_PATCH_HEIGHT = EXPERIENCE_PATCH_WIDTH * artworkHeight / artworkWidth;
 
-export type PatchAnchor = LandmarkPlaneAnchor;
-
 export type ExperiencePatchOrigin = {
   artwork: HTMLCanvasElement;
-  initialAnchor: PatchAnchor | null;
-  getAnchor: () => PatchAnchor | null;
+  initialAnchor: LandmarkPlaneAnchor | null;
+  getAnchor: () => LandmarkPlaneAnchor | null;
   setLifted: (lifted: boolean) => void;
 };
 
@@ -71,8 +69,4 @@ export function createExperiencePatch(logo: HTMLImageElement, entryId: string) {
   const texture = new CanvasTexture(artwork);
   texture.colorSpace = SRGBColorSpace;
   return { artwork, texture };
-}
-
-export function projectExperiencePatch(mesh: Mesh, camera: Camera, canvas: HTMLCanvasElement): PatchAnchor | null {
-  return projectLandmarkPlane(mesh, camera, canvas, EXPERIENCE_PATCH_WIDTH, EXPERIENCE_PATCH_HEIGHT);
 }

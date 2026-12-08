@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { MOTION_TIERS } from "@/config/sceneConfig";
 import { animateValue } from "@/lib/animation";
-import type { BillboardNoteOrigin, NoteAnchor } from "./Billboard";
+import { fitLandmarkAnchor, type LandmarkPlaneAnchor } from "./landmarkProjection";
 import { OverlayCloseButton, OverlayFocusGuard, useOverlayDismiss } from "./overlayDismissal";
 import type { ProjectNote } from "./projectNotes";
 
@@ -41,25 +41,11 @@ export function ProjectVisual({ project, inSheet }: { project: ProjectNote; inSh
 const restingMatrix = { xx: 1, xy: 0, yx: 0, yy: 1, x: 0, y: 0 };
 const restingSheet = { ...restingMatrix, detail: 1, opacity: 1, scrim: 1 };
 
-function noteMatrix(anchor: NoteAnchor, bounds: DOMRect) {
-  const [topLeft, topRight, bottomLeft, bottomRight] = anchor;
-  // Average opposite edges to fit the projected paper with a CSS affine transform.
-  const widthX = (topRight.x - topLeft.x + bottomRight.x - bottomLeft.x) / 2;
-  const widthY = (topRight.y - topLeft.y + bottomRight.y - bottomLeft.y) / 2;
-  const heightX = (bottomLeft.x - topLeft.x + bottomRight.x - topRight.x) / 2;
-  const heightY = (bottomLeft.y - topLeft.y + bottomRight.y - topRight.y) / 2;
-  const centerX = (topLeft.x + topRight.x + bottomLeft.x + bottomRight.x) / 4;
-  const centerY = (topLeft.y + topRight.y + bottomLeft.y + bottomRight.y) / 4;
-
-  return {
-    xx: widthX / bounds.width,
-    xy: widthY / bounds.width,
-    yx: heightX / bounds.height,
-    yy: heightY / bounds.height,
-    x: centerX - (widthX + heightX) / 2 - bounds.left,
-    y: centerY - (widthY + heightY) / 2 - bounds.top,
-  };
-}
+export type ProjectNoteOrigin = {
+  initialAnchor: LandmarkPlaneAnchor | null;
+  getAnchor: () => LandmarkPlaneAnchor | null;
+  setLifted: (lifted: boolean) => void;
+};
 
 export function ProjectSheet({
   project,
@@ -71,7 +57,7 @@ export function ProjectSheet({
   onDismiss,
 }: {
   project: ProjectNote;
-  origin: BillboardNoteOrigin | null;
+  origin: ProjectNoteOrigin | null;
   titleId: string;
   closing: boolean;
   reducedMotion: boolean;
@@ -109,7 +95,7 @@ export function ProjectSheet({
       sheet.style.transform = `matrix(${motion.xx}, ${motion.xy}, ${motion.yx}, ${motion.yy}, ${motion.x}, ${motion.y - lift})`;
       sheet.style.opacity = String(motion.opacity);
       scrim.style.opacity = String(motion.scrim);
-      // Keep the pinned preview visible through the first part of the lift.
+      // Keep the note preview visible through the first part of the lift.
       face.style.opacity = String(1 - Math.max(0, Math.min(1, (motion.detail - 0.18) / 0.68)));
     };
     const finish = () => {
@@ -131,7 +117,7 @@ export function ProjectSheet({
     }
 
     const anchor = closing ? origin?.getAnchor() : origin?.initialAnchor;
-    const matrix = anchor ? noteMatrix(anchor, bounds) : null;
+    const matrix = anchor ? fitLandmarkAnchor(anchor, bounds) : null;
     face.style.transform = `scale(${bounds.width / face.offsetWidth}, ${bounds.height / face.offsetHeight})`;
     if (!hasStarted.current) {
       hasStarted.current = true;
@@ -206,12 +192,12 @@ export function ProjectSheet({
             aria-hidden="true"
             style={{ "--project-note-color": project.color } as CSSProperties}
           >
-            {origin?.preview && (
+            {origin && (
               <Image
-                src={origin.preview.src}
+                src={project.imageSrc}
                 alt=""
-                width={origin.preview.width}
-                height={origin.preview.height}
+                width={195}
+                height={141}
                 loading="eager"
                 unoptimized
               />

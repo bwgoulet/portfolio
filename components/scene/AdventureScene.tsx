@@ -23,12 +23,12 @@ import {
 import type { Group } from "three";
 import { PerspectiveCamera, Vector3 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import { Billboard, type BillboardNoteOrigin, type BillboardNotesHandle } from "./Billboard";
+import { Billboard } from "./Billboard";
 import { Cabin } from "./Cabin";
 import { scheduleCabinWork } from "./cabinPreparation";
 import { CameraRig } from "./CameraRig";
 import { LightingAtmosphere } from "./LightingAtmosphere";
-import { LowPolyEnvironment } from "./LowPolyEnvironment";
+import { LowPolyEnvironment, type ProjectStumpsHandle } from "./LowPolyEnvironment";
 import { InteractionState, InteractiveTarget } from "./types";
 import { CABIN_INTERIOR_ARTWORKS, CONTROLLER_VIDEO, DRAGON_GATE_ARTWORK, GALLERY_PHOTOS } from "./cabinAssets";
 import { GALLERY_CRT_ID, type GalleryControllerPickup, type GalleryMediaOrigin } from "./galleryPresentation";
@@ -38,9 +38,9 @@ import { HeldController } from "./HeldController";
 import { HeldPokerCase } from "./HeldPokerCase";
 import type { GalleryPokerPickup } from "./galleryPoker";
 import type { GalleryVhsPickup } from "./galleryVhs";
-import { PROJECT_NOTES, PROJECT_NOTE_RECORD } from "./projectNotes";
-import { ProjectSheet } from "./ProjectSheet";
-import { EXPERIENCE_ENTRIES, EXPERIENCE_RECORD } from "./experienceData";
+import { PROJECT_NOTE_RECORD } from "./projectNotes";
+import { ProjectSheet, type ProjectNoteOrigin } from "./ProjectSheet";
+import { EXPERIENCE_RECORD } from "./experienceData";
 import { ExperienceRoleSheet } from "./ExperienceRoleSheet";
 import type { ExperiencePatchOrigin, ExperiencePatchesHandle } from "./experiencePatch";
 import { STATE_STORIES } from "./stateEntries";
@@ -359,14 +359,12 @@ function FreeModeKeyboardPan({
 
 export function AdventureScene() {
   const sceneRef = useRef<HTMLElement>(null);
-  const billboardRef = useRef<Group>(null);
-  const billboardNotesRef = useRef<BillboardNotesHandle>(null);
+  const projectStumpsRef = useRef<ProjectStumpsHandle>(null);
   const projectsTriggerRef = useRef<HTMLButtonElement>(null);
   const projectControlsRef = useRef<Record<string, HTMLButtonElement | null>>({});
   const cabinRef = useRef<Group>(null);
   const islandRef = useRef<Group>(null);
   const lightsRef = useRef<Group>(null);
-  const tabletsRef = useRef<Group>(null);
   const experiencePatchesRef = useRef<ExperiencePatchesHandle>(null);
   const experienceTriggerRef = useRef<HTMLButtonElement>(null);
   const experienceControlsRef = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -392,7 +390,7 @@ export function AdventureScene() {
   const [focusTarget, setFocusTarget] = useState<FocusTarget>("overview");
   const [projectSelection, setProjectSelection] = useState<{
     id: string;
-    origin: BillboardNoteOrigin | null;
+    origin: ProjectNoteOrigin | null;
     closing: boolean;
   } | null>(null);
   const [experienceSelection, setExperienceSelection] = useState<{
@@ -498,7 +496,7 @@ export function AdventureScene() {
     interactionState === "idleOverview" ||
     interactionState === "hoverBillboard" ||
     interactionState === "hoverCabin" ||
-    interactionState === "hoverTablets" ||
+    interactionState === "hoverCampfire" ||
     interactionState === "hoverIntroduction" ||
     interactionState === "hoverChasing50");
   const canApproachLandmark = isOverviewState && !isFreeModeEnabled && !isDetailDialogOpen;
@@ -512,7 +510,7 @@ export function AdventureScene() {
     (focusTarget === "overview" || focusTarget === "cabinInterior");
   const canDismissViaBackgroundClick =
     interactionState === "billboardCloseup" ||
-    interactionState === "tabletsCloseup" ||
+    interactionState === "campfireCloseup" ||
     interactionState === "introductionCloseup" ||
     interactionState === "chasing50Closeup" ||
     interactionState === "dartboardCloseup";
@@ -561,15 +559,15 @@ export function AdventureScene() {
   // The controls mount in the scene's HTML portals once the camera arrives.
   const registerProjectControl = useCallback((id: string, control: HTMLButtonElement | null) => {
     projectControlsRef.current[id] = control;
-    if (id === PROJECT_NOTES[0].id && document.activeElement === projectsTriggerRef.current) {
-      control?.focus({ preventScroll: true });
+    if (control && document.activeElement === projectsTriggerRef.current) {
+      control.focus({ preventScroll: true });
     }
   }, []);
 
   const registerExperienceControl = useCallback((id: string, control: HTMLButtonElement | null) => {
     experienceControlsRef.current[id] = control;
-    if (id === EXPERIENCE_ENTRIES[0].id && document.activeElement === experienceTriggerRef.current) {
-      control?.focus({ preventScroll: true });
+    if (control && document.activeElement === experienceTriggerRef.current) {
+      control.focus({ preventScroll: true });
     }
   }, []);
 
@@ -585,8 +583,8 @@ export function AdventureScene() {
   }, []);
 
   const selectProject = useCallback((noteId: string) => {
-    if (projectSelection || interactionState !== "billboardCloseup") return;
-    const origin = billboardNotesRef.current?.capture(noteId) ?? null;
+    if (projectSelection || interactionState !== "campfireCloseup") return;
+    const origin = projectStumpsRef.current?.capture(noteId) ?? null;
     lastTriggerRef.current = projectControlsRef.current[noteId] ?? projectsTriggerRef.current;
     setProjectSelection((current) => current ?? { id: noteId, origin, closing: false });
   }, [interactionState, projectSelection]);
@@ -600,7 +598,7 @@ export function AdventureScene() {
   }, []);
 
   const selectExperience = useCallback((entryId: string) => {
-    if (experienceSelection || interactionState !== "tabletsCloseup") return;
+    if (experienceSelection || interactionState !== "billboardCloseup") return;
     const origin = experiencePatchesRef.current?.capture(entryId) ?? null;
     lastTriggerRef.current = experienceControlsRef.current[entryId] ?? experienceTriggerRef.current;
     setExperienceSelection((current) => current ?? { id: entryId, origin, closing: false });
@@ -874,7 +872,7 @@ export function AdventureScene() {
           currentState === "idleOverview" ||
           currentState === "hoverBillboard" ||
           currentState === "hoverCabin" ||
-          currentState === "hoverTablets" ||
+          currentState === "hoverCampfire" ||
           currentState === "hoverIntroduction" ||
           currentState === "hoverChasing50";
 
@@ -885,8 +883,8 @@ export function AdventureScene() {
           ? "hoverBillboard"
           : target === "cabin"
             ? "hoverCabin"
-            : target === "tablets"
-              ? "hoverTablets"
+            : target === "campfire"
+              ? "hoverCampfire"
               : target === "introduction"
                 ? "hoverIntroduction"
                 : "hoverChasing50";
@@ -1001,6 +999,7 @@ export function AdventureScene() {
     reducedMotion ? "motion-reduced" : isClosing ? "anim-exit" : "anim-enter";
 
   const beginOverviewTransition = useCallback(() => {
+    document.body.style.cursor = "auto";
     setIsFreeModeEnabled(false);
     setIsCabinDoorOpen(false);
     setIsCabinInteriorRevealed(false);
@@ -1017,9 +1016,7 @@ export function AdventureScene() {
   }, []);
 
   const handleBackNavigation = useCallback(() => {
-    // A project detail is a nested view of the billboard. Close it before
-    // navigating away from the billboard itself so each back press moves up
-    // exactly one level.
+    // Dismiss an open detail sheet before leaving its landmark close-up.
     if (projectSelection) {
       closeNoteDetail();
       return;
@@ -1250,8 +1247,8 @@ export function AdventureScene() {
                       ? "billboardCloseup"
                       : completedTarget === "cabinDartboard"
                         ? "dartboardCloseup"
-                        : completedTarget === "tablets"
-                          ? "tabletsCloseup"
+                        : completedTarget === "campfire"
+                          ? "campfireCloseup"
                           : completedTarget === "introduction"
                             ? "introductionCloseup"
                             : "chasing50Closeup",
@@ -1309,23 +1306,17 @@ export function AdventureScene() {
                   setSelectedStateId(stateId);
                 }}
                 qualityTier={qualityTier}
-                tabletsInteractiveEnabled={
-                  isOverviewState && !isFreeModeEnabled
-                }
-                tabletsDetailInteractiveEnabled={
-                  interactionState === "tabletsCloseup" && !experienceSelection
-                }
-                showExperienceControls={interactionState === "tabletsCloseup"}
-                tabletsHovered={interactionState === "hoverTablets"}
-                onTabletsHoverChange={(hovered) =>
-                  updateHover("tablets", hovered)
-                }
-                onTabletsClick={handleFocusClick}
-                onTabletDetailSelect={selectExperience}
-                onExperienceControlRegister={registerExperienceControl}
-                activeExperienceId={experienceSelection?.id ?? null}
-                experiencePatchesRef={experiencePatchesRef}
-                tabletsRef={tabletsRef}
+                campfireProjects={{
+                  interactiveEnabled: canApproachLandmark,
+                  projectsInteractive: interactionState === "campfireCloseup" && !projectSelection,
+                  showProjectControls: interactionState === "campfireCloseup",
+                  hovered: interactionState === "hoverCampfire",
+                  onHoverChange: (hovered) => updateHover("campfire", hovered),
+                  onClick: () => handleFocusClick("campfire"),
+                  onProjectClick: selectProject,
+                  onProjectControlRegister: registerProjectControl,
+                  stumpsHandleRef: projectStumpsRef,
+                }}
                 chasing50Trailhead={{
                   bookRef: chasing50BookRef,
                   interactive: canUseChasing50Sign,
@@ -1374,17 +1365,15 @@ export function AdventureScene() {
                 onDetailControlRegister={registerIntroductionControl}
               />
               <Billboard
-                billboardRef={billboardRef}
-                notesHandleRef={billboardNotesRef}
-                interactiveEnabled={isOverviewState && !isFreeModeEnabled}
-                notesInteractive={interactionState === "billboardCloseup"}
+                patchesHandleRef={experiencePatchesRef}
+                interactiveEnabled={canApproachLandmark}
+                showRoleControls={interactionState === "billboardCloseup"}
+                rolesInteractive={interactionState === "billboardCloseup" && !experienceSelection}
                 hovered={interactionState === "hoverBillboard"}
                 onHoverChange={(hovered) => updateHover("billboard", hovered)}
                 onClick={() => handleFocusClick("billboard")}
-                onNoteClick={selectProject}
-                onNoteControlRegister={registerProjectControl}
-                activeNoteId={projectSelection?.id ?? null}
-                hideThumbnails={cabinTransitionFadeState !== "idle"}
+                onRoleClick={selectExperience}
+                onRoleControlRegister={registerExperienceControl}
                 reducedMotion={reducedMotion}
               />
                 <Cabin
@@ -1433,7 +1422,7 @@ export function AdventureScene() {
           tabIndex={canApproachLandmark ? 0 : -1}
           aria-disabled={!canApproachLandmark}
           onClick={() => {
-            if (canApproachLandmark) handleFocusClick("billboard");
+            if (canApproachLandmark) handleFocusClick("campfire");
           }}
         >
           Projects
@@ -1448,7 +1437,7 @@ export function AdventureScene() {
           tabIndex={canApproachLandmark ? 0 : -1}
           aria-disabled={!canApproachLandmark}
           onClick={() => {
-            if (canApproachLandmark) handleFocusClick("tablets");
+            if (canApproachLandmark) handleFocusClick("billboard");
           }}
         >
           Experience
@@ -1507,7 +1496,7 @@ export function AdventureScene() {
         )
       )}
 
-      {interactionState === "billboardCloseup" && projectSelection && selectedNote && (
+      {interactionState === "campfireCloseup" && projectSelection && selectedNote && (
         <ProjectSheet
           key={selectedNote.id}
           project={selectedNote}
@@ -1530,7 +1519,7 @@ export function AdventureScene() {
         />
       )}
 
-      {interactionState === "tabletsCloseup" && experienceSelection && selectedExperience && (
+      {interactionState === "billboardCloseup" && experienceSelection && selectedExperience && (
         <ExperienceRoleSheet
           key={selectedExperience.id}
           entry={selectedExperience}

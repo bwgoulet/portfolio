@@ -2,15 +2,15 @@ export type InteractionState =
   | 'idleOverview'
   | 'hoverBillboard'
   | 'hoverCabin'
-  | 'hoverTablets'
+  | 'hoverCampfire'
   | 'hoverIntroduction'
   | 'hoverChasing50'
   | 'transitioning'
   | 'billboardCloseup'
   | 'cabinCloseup'
   | 'dartboardCloseup'
-  | 'tabletsCloseup'
+  | 'campfireCloseup'
   | 'introductionCloseup'
   | 'chasing50Closeup';
 
-export type InteractiveTarget = 'billboard' | 'cabin' | 'tablets' | 'introduction' | 'chasing50';
+export type InteractiveTarget = 'billboard' | 'cabin' | 'campfire' | 'introduction' | 'chasing50';

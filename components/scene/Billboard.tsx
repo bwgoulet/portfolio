@@ -1,31 +1,33 @@
 'use client';
 
-import { Html } from '@react-three/drei';
-import gsap from 'gsap';
-import Image from 'next/image';
-import { memo, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { useTexture } from '@react-three/drei';
+import { memo, useEffect, useImperativeHandle, useMemo, useRef, type RefObject } from 'react';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import type { RefObject } from 'react';
-import { Group, MeshStandardMaterial, ShaderChunk, Vector3, type Camera, type Mesh } from 'three';
-import { MOTION_TIERS, PALETTE, SCENE_ANCHORS } from '@/config/sceneConfig';
+import { MathUtils, MeshStandardMaterial, ShaderChunk, type Mesh, type Vector3Tuple } from 'three';
+import { PALETTE, SCENE_ANCHORS } from '@/config/sceneConfig';
 import { VISUAL_TOKENS } from '@/config/visualTokens';
+import { EXPERIENCE_RECORD } from './experienceData';
+import { createExperiencePatch, EXPERIENCE_PATCH_HEIGHT, EXPERIENCE_PATCH_WIDTH, type ExperiencePatchesHandle } from './experiencePatch';
 import { LandmarkTitle } from './LandmarkTitle';
+import { projectLandmarkPlane } from './landmarkProjection';
 import { SceneObjectButton } from './SceneObjectButton';
 import { LANDMARK_CLICK_SLOP, pointerRemainsOnTarget } from './landmarkPointer';
-import { PROJECT_NOTES } from './projectNotes';
+
+const BOARD_ROLES = [
+  { id: 'the-nexus', position: [0, 1.95, 0.16], rotation: 0, scale: 1.9 },
+  { id: 'podcast-your-way', position: [-0.65, 1.96, 0.16], rotation: -0.08, scale: 1.32 },
+  { id: 'kinetik', position: [0.65, 1.96, 0.16], rotation: 0.08, scale: 1.32 },
+  { id: 'unc-cs', position: [-0.36, 1.36, 0.16], rotation: 0.05, scale: 1.46 },
+  { id: '3c-institute', position: [0.36, 1.36, 0.16], rotation: -0.05, scale: 1.46 },
+] satisfies { id: string; position: Vector3Tuple; rotation: number; scale: number }[];
 
 const setInteractiveCursor = (isPointer: boolean) => {
   document.body.style.cursor = isPointer ? 'pointer' : 'auto';
 };
 
-const paperWidth = 0.38;
-const paperHeight = 0.28;
-const paperDepth = 0.014;
-const paperZ = 0.005;
-
 const softenBoardPointLighting: MeshStandardMaterial['onBeforeCompile'] = (shader) => {
   // The amber accent in LightingAtmosphere sits about 0.3 units from the board.
-  // Limit its near-field intensity on the backing and paper only.
+  // Limit its near-field intensity on the backing only.
   const lights = ShaderChunk.lights_pars_begin.replace(
     'getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay )',
     'getDistanceAttenuation( max( lightDistance, 1.2 ), pointLight.distance, pointLight.decay )',
@@ -33,199 +35,88 @@ const softenBoardPointLighting: MeshStandardMaterial['onBeforeCompile'] = (shade
   shader.fragmentShader = shader.fragmentShader.replace('#include <lights_pars_begin>', lights);
 };
 
-type ScreenPoint = { x: number; y: number };
-export type NoteAnchor = [ScreenPoint, ScreenPoint, ScreenPoint, ScreenPoint];
-
-export type BillboardNoteOrigin = {
-  initialAnchor: NoteAnchor | null;
-  getAnchor: () => NoteAnchor | null;
-  setLifted: (lifted: boolean) => void;
-  preview: { src: string; width: number; height: number } | null;
-};
-
-export type BillboardNotesHandle = {
-  capture: (noteId: string) => BillboardNoteOrigin | null;
-};
-
-function projectPaper(group: Group, camera: Camera, canvas: HTMLCanvasElement): NoteAnchor | null {
-  if (!group.parent || !canvas.isConnected || document.visibilityState === 'hidden') return null;
-  const viewport = canvas.getBoundingClientRect();
-  if (!viewport.width || !viewport.height) return null;
-
-  group.updateWorldMatrix(true, false);
-  camera.updateWorldMatrix(true, false);
-  const project = (x: number, y: number) => new Vector3(x, y, paperZ + paperDepth / 2)
-    .applyMatrix4(group.matrixWorld)
-    .project(camera);
-  const corners = [
-    project(-paperWidth / 2, paperHeight / 2),
-    project(paperWidth / 2, paperHeight / 2),
-    project(-paperWidth / 2, -paperHeight / 2),
-    project(paperWidth / 2, -paperHeight / 2),
-  ] as const;
-  if (corners.some(({ x, y, z }) => !Number.isFinite(x) || !Number.isFinite(y) || z < -1 || z > 1)) return null;
-
-  const toScreen = ({ x, y }: Vector3) => ({
-    x: viewport.left + (x + 1) * viewport.width / 2,
-    y: viewport.top + (1 - y) * viewport.height / 2,
-  });
-  const anchor: NoteAnchor = [toScreen(corners[0]), toScreen(corners[1]), toScreen(corners[2]), toScreen(corners[3])];
-  const xs = anchor.map(({ x }) => x);
-  const ys = anchor.map(({ y }) => y);
-  const left = Math.max(0, viewport.left, Math.min(...xs));
-  const right = Math.min(window.innerWidth, viewport.right, Math.max(...xs));
-  const top = Math.max(0, viewport.top, Math.min(...ys));
-  const bottom = Math.min(window.innerHeight, viewport.bottom, Math.max(...ys));
-  return right - left >= 8 && bottom - top >= 8 ? anchor : null;
-}
-
 type BillboardProps = {
   interactiveEnabled: boolean;
   hovered: boolean;
-  notesInteractive: boolean;
+  showRoleControls: boolean;
+  rolesInteractive: boolean;
   onHoverChange: (hovered: boolean) => void;
   onClick: () => void;
-  onNoteClick: (noteId: string) => void;
-  onNoteControlRegister: (id: string, control: HTMLButtonElement | null) => void;
-  activeNoteId: string | null;
-  hideThumbnails: boolean;
-  billboardRef: RefObject<Group | null>;
-  notesHandleRef: RefObject<BillboardNotesHandle | null>;
+  onRoleClick: (entryId: string) => void;
+  onRoleControlRegister: (id: string, control: HTMLButtonElement | null) => void;
+  patchesHandleRef: RefObject<ExperiencePatchesHandle | null>;
   reducedMotion: boolean;
 };
 
 export const Billboard = memo(function Billboard({
   interactiveEnabled,
   hovered,
-  notesInteractive,
+  showRoleControls,
+  rolesInteractive,
   onHoverChange,
   onClick,
-  onNoteClick,
-  onNoteControlRegister,
-  activeNoteId,
-  hideThumbnails,
-  billboardRef,
-  notesHandleRef,
-  reducedMotion
+  onRoleClick,
+  onRoleControlRegister,
+  patchesHandleRef,
+  reducedMotion,
 }: BillboardProps) {
   const billboard = VISUAL_TOKENS.scene.billboard;
   const camera = useThree((state) => state.camera);
   const gl = useThree((state) => state.gl);
-  const noteRefs = useRef<Record<string, Group | null>>({});
-  const paperRefs = useRef<Record<string, Mesh | null>>({});
-  const previewRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  const hoveredNoteIdRef = useRef<string | null>(null);
-  const hoverPausedRef = useRef(false);
-  const pointerPositionRef = useRef<ScreenPoint | null>(null);
-  const [showKeyboardFocus, setShowKeyboardFocus] = useState(false);
+  const patchMeshes = useRef<Record<string, Mesh | null>>({});
+  const hoveredRoleId = useRef<string | null>(null);
   const boardMaterialRef = useRef<MeshStandardMaterial>(null);
+  const logos = useTexture(BOARD_ROLES.map(({ id }) => EXPERIENCE_RECORD[id].placeholderImageSrc));
+  const patches = useMemo(() => logos.map((logo, index) => {
+    const patch = createExperiencePatch(logo.image as HTMLImageElement, BOARD_ROLES[index].id);
+    patch.texture.anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
+    return patch;
+  }), [gl, logos]);
+  useEffect(() => () => patches.forEach(({ texture }) => texture.dispose()), [patches]);
+
   const frameWood = useMemo(
     () => new MeshStandardMaterial({ color: PALETTE.billboardFrame, roughness: 0.86, flatShading: true }),
     []
   );
   useEffect(() => () => frameWood.dispose(), [frameWood]);
 
-  useEffect(() => {
-    const handlePointerMove = ({ clientX, clientY }: PointerEvent) => {
-      const previous = pointerPositionRef.current;
-      if (previous?.x === clientX && previous.y === clientY) return;
-      pointerPositionRef.current = { x: clientX, y: clientY };
-      hoverPausedRef.current = false;
-    };
-    const handlePointerDown = ({ clientX, clientY }: PointerEvent) => {
-      pointerPositionRef.current = { x: clientX, y: clientY };
-      setShowKeyboardFocus(false);
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (!event.metaKey && !event.altKey && !event.ctrlKey) setShowKeyboardFocus(true);
-    };
+  useImperativeHandle(patchesHandleRef, () => ({
+    capture(entryId) {
+      const mesh = patchMeshes.current[entryId];
+      const patch = patches[BOARD_ROLES.findIndex(({ id }) => id === entryId)];
+      if (!rolesInteractive || !mesh || !patch) return null;
 
-    window.addEventListener('pointermove', handlePointerMove, true);
-    window.addEventListener('pointerdown', handlePointerDown, true);
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => {
-      window.removeEventListener('pointermove', handlePointerMove, true);
-      window.removeEventListener('pointerdown', handlePointerDown, true);
-      window.removeEventListener('keydown', handleKeyDown, true);
-    };
-  }, []);
-
-  const resetNoteHover = () => {
-    // A raycast can hit the restored note before the visitor moves the pointer.
-    hoverPausedRef.current = true;
-    hoveredNoteIdRef.current = null;
-    setInteractiveCursor(false);
-    for (const note of PROJECT_NOTES) {
-      const group = noteRefs.current[note.id];
-      if (!group) continue;
-      gsap.killTweensOf(group.scale);
-      gsap.killTweensOf(group.position);
-      group.scale.setScalar(1);
-      group.position.set(...note.position);
-      group.rotation.set(0, 0, note.rotation);
-    }
-  };
-
-  const startNoteHover = (noteId: string) => {
-    if (!notesInteractive || hoverPausedRef.current || hoveredNoteIdRef.current === noteId) return;
-    hoveredNoteIdRef.current = noteId;
-    setInteractiveCursor(true);
-    const note = PROJECT_NOTES.find((entry) => entry.id === noteId);
-    const group = noteRefs.current[noteId];
-    if (!group || !note) return;
-    gsap.killTweensOf(group.scale);
-    gsap.killTweensOf(group.position);
-    gsap.to(group.scale, { x: 1.08, y: 1.08, z: 1.08, duration: MOTION_TIERS.micro.hoverPopDuration, ease: MOTION_TIERS.micro.ease });
-    gsap.to(group.position, { z: note.position[2] + 0.028, duration: MOTION_TIERS.micro.hoverPopDuration, ease: MOTION_TIERS.micro.ease });
-  };
-
-  const endNoteHover = (noteId: string) => {
-    if (hoveredNoteIdRef.current !== noteId) return;
-    hoveredNoteIdRef.current = null;
-    setInteractiveCursor(false);
-    const note = PROJECT_NOTES.find((entry) => entry.id === noteId);
-    const group = noteRefs.current[noteId];
-    if (!group || !note) return;
-    gsap.killTweensOf(group.scale);
-    gsap.killTweensOf(group.position);
-    gsap.to(group.scale, { x: 1, y: 1, z: 1, duration: MOTION_TIERS.micro.hoverPopDuration, ease: MOTION_TIERS.micro.ease });
-    gsap.to(group.position, { z: note.position[2], duration: MOTION_TIERS.micro.hoverPopDuration, ease: MOTION_TIERS.micro.ease });
-  };
-
-  useImperativeHandle(notesHandleRef, () => ({
-    capture(noteId) {
-      const group = noteRefs.current[noteId];
-      const paper = paperRefs.current[noteId];
-      const previewElement = previewRefs.current[noteId];
-      if (!notesInteractive || activeNoteId || !group || !paper) return null;
-
-      const getAnchor = () => projectPaper(group, camera, gl.domElement);
+      const getAnchor = () => projectLandmarkPlane(mesh, camera, gl.domElement, EXPERIENCE_PATCH_WIDTH, EXPERIENCE_PATCH_HEIGHT);
       const initialAnchor = getAnchor();
-      const image = previewElement?.querySelector('img');
-      const preview = !hideThumbnails && image?.complete && image.naturalWidth ? {
-        src: image.currentSrc || image.src,
-        // Drei displays this preview at 1.2 / 400 world units per CSS pixel.
-        width: image.offsetWidth * 3,
-        height: image.offsetHeight * 3,
-      } : null;
-
+      hoveredRoleId.current = null;
+      setInteractiveCursor(false);
       return {
+        artwork: patch.artwork,
         initialAnchor,
         getAnchor,
-        preview,
-        setLifted(lifted) {
-          resetNoteHover();
-          paper.visible = !lifted;
-          if (previewElement) previewElement.style.visibility = lifted ? 'hidden' : '';
-        },
+        setLifted(lifted) { mesh.visible = !lifted; },
       };
     },
-  }));
+  }), [camera, gl, patches, rolesInteractive]);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     if (!reducedMotion && boardMaterialRef.current && !hovered) {
       const pulse = (Math.sin(clock.getElapsedTime() * 3.5) + 1) * 0.5;
       boardMaterialRef.current.emissiveIntensity = 0.06 + pulse * 0.015;
+    }
+
+    for (const { id, scale } of BOARD_ROLES) {
+      const mesh = patchMeshes.current[id];
+      if (!mesh) continue;
+      const raised = !reducedMotion && rolesInteractive && hoveredRoleId.current === id;
+      // Keep the resting layout exact as a selected patch returns to the board.
+      if (!raised && (!mesh.visible || !rolesInteractive)) {
+        mesh.scale.setScalar(scale);
+        mesh.position.z = 0;
+      } else {
+        mesh.scale.setScalar(MathUtils.damp(mesh.scale.x, raised ? scale * 1.08 : scale, 24, delta));
+        mesh.position.z = MathUtils.damp(mesh.position.z, raised ? 0.022 : 0, 24, delta);
+      }
     }
   });
 
@@ -248,12 +139,11 @@ export const Billboard = memo(function Billboard({
 
   return (
     <group
-      ref={billboardRef}
       position={SCENE_ANCHORS.billboard}
       rotation={[0, 0.42, 0]}
       onPointerEnter={interactiveEnabled ? handlePointerEnter : undefined}
       onPointerLeave={interactiveEnabled ? handlePointerLeave : undefined}
-      onClick={interactiveEnabled || notesInteractive ? handleClick : undefined}
+      onClick={interactiveEnabled || showRoleControls ? handleClick : undefined}
     >
       <mesh position={[-1.04, 0.88, -0.02]} material={frameWood} castShadow>
         <boxGeometry args={[0.16, 1.78, 0.16]} />
@@ -269,7 +159,7 @@ export const Billboard = memo(function Billboard({
         <meshStandardMaterial color={billboard.frameEdge} roughness={0.86} />
       </mesh>
       <LandmarkTitle position={[0, 2.36, 0.146]} size={[1.64, 0.25]} fontSize={0.238} painted>
-        Projects
+        Experience
       </LandmarkTitle>
       <mesh position={[-1.055, 1.7, 0.058]} material={frameWood}>
         <boxGeometry args={[0.11, 1.34, 0.16]} />
@@ -297,89 +187,56 @@ export const Billboard = memo(function Billboard({
           flatShading
         />
       </mesh>
-      {PROJECT_NOTES.map((note) => (
-          <group
-            key={note.id}
-            position={note.position}
-            rotation={[0, 0, note.rotation]}
-            ref={(group) => {
-              noteRefs.current[note.id] = group;
-            }}
-          >
+      {BOARD_ROLES.map(({ id, position, rotation, scale }, index) => {
+        const entry = EXPERIENCE_RECORD[id];
+        return (
+          <group key={id} position={position} rotation={[0, 0, rotation]}>
             <mesh
-              position={[0, 0, paperZ]}
-              visible={activeNoteId !== note.id}
-              ref={(paper) => { paperRefs.current[note.id] = paper; }}
+              scale={scale}
+              ref={(mesh) => { patchMeshes.current[id] = mesh; }}
             >
-              <boxGeometry args={[paperWidth, paperHeight, paperDepth]} />
-              <meshStandardMaterial
-                onBeforeCompile={softenBoardPointLighting}
-                color={note.color}
-                emissive={notesInteractive ? billboard.noteEmissiveActive : billboard.noteEmissiveIdle}
-                emissiveIntensity={notesInteractive ? 0.12 : 0.04}
-                roughness={1}
-                flatShading
-              />
+              <planeGeometry args={[EXPERIENCE_PATCH_WIDTH, EXPERIENCE_PATCH_HEIGHT]} />
+              <meshBasicMaterial map={patches[index].texture} alphaTest={0.45} toneMapped={false} />
             </mesh>
-            <mesh position={[0.005, 0.11, 0.013]}>
+            <mesh position={[0.005, EXPERIENCE_PATCH_HEIGHT * scale / 2 - 0.029, 0.018]}>
               <sphereGeometry args={[0.017, 6, 6]} />
               <meshStandardMaterial color={billboard.notePin} roughness={0.42} flatShading />
             </mesh>
-              <Html
-                transform
-                position={[0, -0.01, 0.015]}
-                distanceFactor={1.2}
-                zIndexRange={[2, 0]}
-                pointerEvents="none"
-                ref={(preview) => { previewRefs.current[note.id] = preview; }}
-                style={{
-                  opacity: hideThumbnails ? 0 : 1,
-                  visibility: activeNoteId === note.id ? 'hidden' : undefined,
-                }}
-              >
-              <div className="note-preview" aria-hidden>
-                <Image
-                  src={note.imageSrc}
-                  alt=""
-                  width={130}
-                  height={94}
-                  sizes="65px"
-                  quality={95}
-                />
-              </div>
-            </Html>
-            {notesInteractive && (
+            {showRoleControls && (
               <SceneObjectButton
-                id={note.id}
-                label={note.title}
-                position={[0, 0, paperZ]}
-                enabled={!activeNoteId}
-                focusStyle="note"
-                showFocus={showKeyboardFocus}
-                onActivate={() => onNoteClick(note.id)}
-                onRegister={onNoteControlRegister}
+                id={id}
+                label={`${entry.company}, ${entry.role}`}
+                position={[0, 0, 0]}
+                enabled={rolesInteractive}
+                onActivate={() => onRoleClick(id)}
+                onRegister={onRoleControlRegister}
               />
             )}
-            {notesInteractive && !activeNoteId && (
+            {rolesInteractive && (
               <mesh
                 position={[0, 0, 0.03]}
                 onPointerMove={(event) => {
                   event.stopPropagation();
-                  startNoteHover(note.id);
+                  hoveredRoleId.current = id;
+                  setInteractiveCursor(true);
                 }}
-                onPointerLeave={() => endNoteHover(note.id)}
+                onPointerLeave={() => {
+                  if (hoveredRoleId.current !== id) return;
+                  hoveredRoleId.current = null;
+                  setInteractiveCursor(false);
+                }}
                 onClick={(event) => {
                   event.stopPropagation();
-                  if (event.delta > LANDMARK_CLICK_SLOP) return;
-                  onNoteClick(note.id);
+                  if (event.delta <= LANDMARK_CLICK_SLOP) onRoleClick(id);
                 }}
               >
-                <boxGeometry args={[0.46, 0.36, 0.08]} />
+                <planeGeometry args={[EXPERIENCE_PATCH_WIDTH * scale + 0.05, EXPERIENCE_PATCH_HEIGHT * scale + 0.05]} />
                 <meshBasicMaterial transparent opacity={0} depthWrite={false} />
               </mesh>
             )}
           </group>
-        ))}
+        );
+      })}
     </group>
   );
 });

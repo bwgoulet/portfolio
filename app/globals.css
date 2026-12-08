@@ -639,15 +639,6 @@ main {
   display: block;
 }
 
-.note-preview {
-  width: 54px;
-  height: 42px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-
 .intro-plaque-preview {
   width: 94px;
   height: 34px;
@@ -699,19 +690,6 @@ main {
 
 .intro-scribbles span:nth-child(3) {
   width: 92%;
-}
-
-.note-preview * {
-  pointer-events: none;
-}
-
-.note-preview img {
-  width: 65px;
-  height: 47px;
-  object-fit: cover;
-  border-radius: var(--vt-overlay-radius-sm);
-  border: 1px solid var(--vt-note-border);
-  box-shadow: var(--vt-overlay-shadow-note);
 }
 
 /* Pointer input stays on the scene meshes. */

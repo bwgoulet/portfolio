@@ -56,7 +56,7 @@ export type FocusTarget =
   | 'billboard'
   | 'cabinInterior'
   | 'cabinDartboard'
-  | 'tablets'
+  | 'campfire'
   | 'introduction'
   | 'chasing50';
 
@@ -87,7 +87,7 @@ export const CAMERA_PRESETS: Record<FocusTarget, CameraPreset> = {
     lookAt: [5.05, 2.4, 0.03],
     fov: 70
   },
-  tablets: {
+  campfire: {
     position: [1.3, 4, 6.1],
     lookAt: [1.5, 2, 4.9],
     fov: 50

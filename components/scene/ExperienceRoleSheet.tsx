@@ -5,22 +5,11 @@ import { useLayoutEffect, useRef } from "react";
 import { MOTION_TIERS } from "@/config/sceneConfig";
 import { animateValue } from "@/lib/animation";
 import type { ExperienceEntry } from "./experienceData";
-import type { ExperiencePatchOrigin, PatchAnchor } from "./experiencePatch";
+import type { ExperiencePatchOrigin } from "./experiencePatch";
+import { fitLandmarkAnchor } from "./landmarkProjection";
 import { OverlayCloseButton, OverlayFocusGuard, useOverlayDismiss } from "./overlayDismissal";
 
 const restingPatch = { xx: 1, xy: 0, yx: 0, yy: 1, x: 0, y: 0, lift: 1, reveal: 1, opacity: 1 };
-
-function patchTransform(anchor: PatchAnchor, bounds: DOMRect) {
-  const { center, horizontal, vertical } = anchor;
-  return {
-    xx: horizontal.x / bounds.width,
-    xy: horizontal.y / bounds.width,
-    yx: vertical.x / bounds.height,
-    yy: vertical.y / bounds.height,
-    x: center.x - (horizontal.x + vertical.x) / 2 - bounds.left,
-    y: center.y - (horizontal.y + vertical.y) / 2 - bounds.top,
-  };
-}
 
 export function ExperienceRoleSheet({
   entry,
@@ -90,23 +79,23 @@ export function ExperienceRoleSheet({
     }
 
     const anchor = closing ? origin?.getAnchor() : origin?.initialAnchor;
-    const stumpPose = anchor ? patchTransform(anchor, mount) : null;
+    const patchPose = anchor ? fitLandmarkAnchor(anchor, mount) : null;
     if (!startedRef.current) {
       startedRef.current = true;
-      Object.assign(motion, stumpPose
-        ? { ...stumpPose, lift: 0, reveal: 0, opacity: 1 }
+      Object.assign(motion, patchPose
+        ? { ...patchPose, lift: 0, reveal: 0, opacity: 1 }
         : { ...restingPatch, reveal: 0, opacity: 0 });
     }
     paint();
 
     let destination: Partial<typeof restingPatch> = restingPatch;
     let duration: number = MOTION_TIERS.macro.overlayFadeDuration;
-    if (stumpPose) {
+    if (patchPose) {
       duration = closing ? MOTION_TIERS.medium.landmarkResetDuration : MOTION_TIERS.medium.landmarkNudgeDuration;
     }
     if (closing) {
-      destination = stumpPose
-        ? { ...stumpPose, lift: 0, reveal: 0, opacity: 1 }
+      destination = patchPose
+        ? { ...patchPose, lift: 0, reveal: 0, opacity: 1 }
         : { reveal: 0, opacity: 0 };
     }
 
