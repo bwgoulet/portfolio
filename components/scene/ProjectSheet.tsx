@@ -71,7 +71,7 @@ export function ProjectSheet({
   const flipDetailsRef = useRef<HTMLButtonElement>(null);
   const readingRef = useRef<HTMLDivElement>(null);
   const focusAfterFlip = useRef(false);
-  const flipTweenRef = useRef<ReturnType<typeof animateValue> | null>(null);
+  const cancelFlipRef = useRef<(() => void) | null>(null);
   const motion = useRef({ pickup: 0, turn: 0 });
   const layout = useRef<{ bounds: DOMRect; view: ProjectMarkerView | null } | null>(null);
   const [ready, setReady] = useState(false);
@@ -86,21 +86,37 @@ export function ProjectSheet({
     const sheet = sheetRef.current;
     const disc = discRef.current;
     const scrim = scrimRef.current;
-    if (!sheet || !disc || !scrim) return;
+    if (!sheet || !disc || !scrim) return false;
 
     const { pickup, turn } = motion.current;
-    const reveal = MathUtils.smoothstep(pickup, 0.64, 1);
     const placement = layout.current;
-    sheet.style.transform = placement?.view && placement.bounds.width
+    const transform = placement?.view && placement.bounds.width
       ? projectMarkerTransform(placement.view, placement.bounds, pickup)
-      : "";
+      : null;
+    // An unusable camera pose falls straight through to the readable, centered marker.
+    const visiblePickup = transform ? pickup : 1;
+    const reveal = MathUtils.smoothstep(visiblePickup, 0.64, 1);
+    sheet.style.transform = transform ?? "";
     sheet.style.setProperty("--marker-stamp-scale", String(1 - 0.52 * reveal));
     sheet.style.setProperty("--marker-name-scale", String(1 - 0.32 * reveal));
     sheet.style.setProperty("--marker-name-offset", `${-12.8 * reveal}%`);
     sheet.style.setProperty("--marker-content", String(MathUtils.smoothstep(reveal, 0.72, 1)));
     disc.style.transform = `rotateY(${turn}deg)`;
-    scrim.style.opacity = String(pickup);
+    scrim.style.opacity = String(visiblePickup);
+    return Boolean(transform);
   }, []);
+
+  const measure = useCallback(() => {
+    const positioner = positionerRef.current;
+    let view: ProjectMarkerView | null = null;
+    try {
+      view = origin?.getView() ?? null;
+    } catch {
+      // The reading view can open even when the scene camera is unavailable.
+    }
+    layout.current = positioner ? { bounds: positioner.getBoundingClientRect(), view } : null;
+    paint();
+  }, [origin, paint]);
 
   useLayoutEffect(() => {
     const faces = origin ?? createTrailMarkerFaces(project.id, project.title);
@@ -117,10 +133,6 @@ export function ProjectSheet({
   useLayoutEffect(() => {
     const positioner = positionerRef.current;
     if (!positioner) return;
-    const measure = () => {
-      layout.current = { bounds: positioner.getBoundingClientRect(), view: origin?.getView() ?? null };
-      paint();
-    };
     measure();
     let frame = 0;
     const scheduleMeasure = () => {
@@ -135,11 +147,21 @@ export function ProjectSheet({
       resize.disconnect();
       window.removeEventListener("resize", scheduleMeasure);
     };
-  }, [origin, paint]);
+  }, [measure]);
 
   useLayoutEffect(() => {
     let movement: ReturnType<typeof animateValue> | undefined;
+    let deadline: number | undefined;
+    let finished = false;
+    const pickup = closing ? 0 : 1;
     const finish = () => {
+      if (finished) return;
+      finished = true;
+      window.clearTimeout(deadline);
+      movement?.kill();
+      motion.current.pickup = pickup;
+      if (closing) motion.current.turn = 0;
+      paint();
       if (closing) {
         if (sheetRef.current) sheetRef.current.style.visibility = "hidden";
         origin?.setLifted(false);
@@ -150,12 +172,10 @@ export function ProjectSheet({
     };
 
     if (closing) {
-      flipTweenRef.current?.kill();
+      cancelFlipRef.current?.();
       // Always put the engraved face back on top before settling onto the stump.
       focusAfterFlip.current = false;
-      if (positionerRef.current) {
-        layout.current = { bounds: positionerRef.current.getBoundingClientRect(), view: origin?.getView() ?? null };
-      }
+      measure();
     } else if (sheetRef.current?.style.visibility === "hidden") {
       // A click on the same knot can reopen a marker while it is returning.
       sheetRef.current.style.visibility = "";
@@ -165,40 +185,44 @@ export function ProjectSheet({
       setReady(false);
     }
 
-    const pickup = closing ? 0 : 1;
-    if (reducedMotion || !layout.current?.view) {
-      motion.current.pickup = pickup;
-      if (closing) motion.current.turn = 0;
-      paint();
+    if (reducedMotion || !paint()) {
       finish();
       return;
     }
 
-    function travel() {
-      movement = animateValue(motion.current, {
-        pickup,
-        duration: closing ? 0.38 : 0.46,
-        ease: "power2.inOut",
-        onUpdate: paint,
-        onComplete: finish,
-      });
+    function move(key: "pickup" | "turn", value: number, duration: number, onComplete: () => void) {
+      if (finished) return;
+      try {
+        movement = animateValue(motion.current, {
+          [key]: value,
+          duration,
+          ease: "power2.inOut",
+          onUpdate: () => { if (!paint()) finish(); },
+          onComplete,
+        });
+      } catch {
+        finish();
+      }
     }
 
-    if (closing && motion.current.turn) {
-      movement = animateValue(motion.current, {
-        turn: 0,
-        duration: 0.23,
-        ease: "power2.inOut",
-        onUpdate: paint,
-        onComplete: travel,
-      });
+    const travelDuration = closing ? 0.38 : 0.46;
+    const turnDuration = closing && motion.current.turn ? 0.23 : 0;
+    const travel = () => move("pickup", pickup, travelDuration, finish);
+    // If the animation driver stops ticking, finish the pickup or return on time.
+    deadline = window.setTimeout(finish, (travelDuration + turnDuration) * 1000 + 100);
+    if (turnDuration) {
+      move("turn", 0, turnDuration, travel);
     } else {
       travel();
     }
-    return () => { movement?.kill(); };
-  }, [closing, onDismiss, origin, paint, reducedMotion]);
+    return () => {
+      finished = true;
+      window.clearTimeout(deadline);
+      movement?.kill();
+    };
+  }, [closing, measure, onDismiss, origin, paint, reducedMotion]);
 
-  useLayoutEffect(() => () => { flipTweenRef.current?.kill(); }, []);
+  useLayoutEffect(() => () => { cancelFlipRef.current?.(); }, []);
 
   useLayoutEffect(() => {
     if (!ready || turning || closing || !focusAfterFlip.current) return;
@@ -219,13 +243,31 @@ export function ProjectSheet({
       return;
     }
     setTurning(true);
-    flipTweenRef.current = animateValue(motion.current, {
-      turn,
-      duration: 0.43,
-      ease: "power2.inOut",
-      onUpdate: paint,
-      onComplete: () => setTurning(false),
-    });
+    const finish = () => {
+      cancelFlipRef.current?.();
+      motion.current.turn = turn;
+      paint();
+      setTurning(false);
+    };
+    const duration = 0.43;
+    const deadline = window.setTimeout(finish, duration * 1000 + 100);
+    let tween: ReturnType<typeof animateValue> | undefined;
+    cancelFlipRef.current = () => {
+      window.clearTimeout(deadline);
+      tween?.kill();
+      cancelFlipRef.current = null;
+    };
+    try {
+      tween = animateValue(motion.current, {
+        turn,
+        duration,
+        ease: "power2.inOut",
+        onUpdate: () => { paint(); },
+        onComplete: finish,
+      });
+    } catch {
+      finish();
+    }
   }
 
   return (

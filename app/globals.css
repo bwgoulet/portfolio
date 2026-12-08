@@ -956,10 +956,12 @@ main {
   --project-accent: #392718;
   --marker-stamp-scale: 1;
   --marker-content: 0;
+  --marker-flip-clearance: calc(16% + 28px);
   position: relative;
   width: 100%;
   height: 100%;
   color: #2e2015;
+  transform: perspective(900px);
   transform-style: preserve-3d;
 }
 
@@ -983,6 +985,10 @@ main {
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
+}
+
+.project-marker__disc {
+  transform-origin: center center calc(var(--marker-size) * -0.024);
 }
 
 .project-marker__rim span {
@@ -1058,7 +1064,7 @@ main {
 
 .project-marker__overview {
   position: absolute;
-  inset: 34% 13% 23.5%;
+  inset: 34% 13% max(23.5%, var(--marker-flip-clearance));
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   gap: clamp(0.18rem, 0.8vw, 0.6rem);
@@ -1100,7 +1106,7 @@ main {
 
 .project-marker__reading {
   position: absolute;
-  inset: 16% 15% 24%;
+  inset: 16% 15% max(24%, var(--marker-flip-clearance));
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-color: #9e7849 #f5e8d0;
