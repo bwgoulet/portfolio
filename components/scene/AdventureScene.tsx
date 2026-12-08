@@ -36,6 +36,8 @@ import { GalleryVhsViewer } from "./GalleryVhsViewer";
 import { GalleryViewer } from "./GalleryViewer";
 import { HeldController } from "./HeldController";
 import { HeldPokerCase } from "./HeldPokerCase";
+import { LandmarkTimeline } from "./LandmarkTimeline";
+import { handleOverlayKeyDown, OverlayFocusGuard } from "./overlayDismissal";
 import type { GalleryPokerPickup } from "./galleryPoker";
 import type { GalleryVhsPickup } from "./galleryVhs";
 import { PROJECT_NOTE_RECORD } from "./projectNotes";
@@ -380,6 +382,7 @@ export function AdventureScene() {
   const chasing50MapRef = useRef<HTMLElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const lastTriggerRef = useRef<HTMLElement | SVGElement | null>(null);
+  const queuedTimelineEntryRef = useRef<{ id: string; control: HTMLButtonElement } | null>(null);
   const backToIslandRef = useRef<HTMLButtonElement>(null);
   const wasDetailDialogOpen = useRef(false);
   const noteTitleId = useId();
@@ -520,6 +523,12 @@ export function AdventureScene() {
 
   const selectedNote = projectSelection ? PROJECT_NOTE_RECORD[projectSelection.id] : null;
   const selectedExperience = experienceSelection ? EXPERIENCE_RECORD[experienceSelection.id] : null;
+  const timelineLandmark = interactionState === "billboardCloseup" ? "Experience"
+    : interactionState === "campfireCloseup" ? "Projects"
+    : null;
+  const timelineTitleId = selectedNote ? noteTitleId
+    : selectedExperience ? `${experienceTitleId}-company ${experienceTitleId}`
+    : undefined;
   const selectedGalleryPhoto = gallerySelection
     ? ([...GALLERY_PHOTOS, ...CABIN_INTERIOR_ARTWORKS, DRAGON_GATE_ARTWORK, CONTROLLER_VIDEO].find(
         (photo) => photo.id === gallerySelection.id,
@@ -583,35 +592,61 @@ export function AdventureScene() {
     }
   }, []);
 
-  const selectProject = useCallback((noteId: string) => {
-    if (projectSelection || interactionState !== "campfireCloseup") return;
-    const origin = projectPlaquesRef.current?.capture(noteId) ?? null;
-    lastTriggerRef.current = projectControlsRef.current[noteId] ?? projectsTriggerRef.current;
-    setProjectSelection((current) => current ?? { id: noteId, origin, closing: false });
-  }, [interactionState, projectSelection]);
+  const openProject = useCallback((id: string, control?: HTMLButtonElement) => {
+    const origin = projectPlaquesRef.current?.capture(id, Boolean(control)) ?? null;
+    lastTriggerRef.current = control ?? projectControlsRef.current[id] ?? projectsTriggerRef.current;
+    setProjectSelection({ id, origin, closing: false });
+  }, []);
+
+  const selectProject = useCallback((id: string, control?: HTMLButtonElement) => {
+    if (interactionState !== "campfireCloseup") return;
+    if (!projectSelection) {
+      openProject(id, control);
+    } else if (control && (projectSelection.id !== id || projectSelection.closing)) {
+      queuedTimelineEntryRef.current = { id, control };
+      setProjectSelection((current) => current && !current.closing ? { ...current, closing: true } : current);
+    }
+  }, [interactionState, openProject, projectSelection]);
 
   const closeNoteDetail = useCallback(() => {
+    queuedTimelineEntryRef.current = null;
     setProjectSelection((current) => current && !current.closing ? { ...current, closing: true } : current);
   }, []);
 
   const dismissProject = useCallback(() => {
-    setProjectSelection((current) => current?.closing ? null : current);
+    const next = queuedTimelineEntryRef.current;
+    queuedTimelineEntryRef.current = null;
+    if (next) openProject(next.id, next.control);
+    else setProjectSelection((current) => current?.closing ? null : current);
+  }, [openProject]);
+
+  const openExperience = useCallback((id: string, control?: HTMLButtonElement) => {
+    const origin = experiencePatchesRef.current?.capture(id, Boolean(control)) ?? null;
+    lastTriggerRef.current = control ?? experienceControlsRef.current[id] ?? experienceTriggerRef.current;
+    setExperienceSelection({ id, origin, closing: false });
   }, []);
 
-  const selectExperience = useCallback((entryId: string) => {
-    if (experienceSelection || interactionState !== "billboardCloseup") return;
-    const origin = experiencePatchesRef.current?.capture(entryId) ?? null;
-    lastTriggerRef.current = experienceControlsRef.current[entryId] ?? experienceTriggerRef.current;
-    setExperienceSelection((current) => current ?? { id: entryId, origin, closing: false });
-  }, [experienceSelection, interactionState]);
+  const selectExperience = useCallback((id: string, control?: HTMLButtonElement) => {
+    if (interactionState !== "billboardCloseup") return;
+    if (!experienceSelection) {
+      openExperience(id, control);
+    } else if (control && (experienceSelection.id !== id || experienceSelection.closing)) {
+      queuedTimelineEntryRef.current = { id, control };
+      setExperienceSelection((current) => current && !current.closing ? { ...current, closing: true } : current);
+    }
+  }, [experienceSelection, interactionState, openExperience]);
 
   const closeExperienceDetail = useCallback(() => {
+    queuedTimelineEntryRef.current = null;
     setExperienceSelection((current) => current && !current.closing ? { ...current, closing: true } : current);
   }, []);
 
   const dismissExperience = useCallback(() => {
-    setExperienceSelection((current) => current?.closing ? null : current);
-  }, []);
+    const next = queuedTimelineEntryRef.current;
+    queuedTimelineEntryRef.current = null;
+    if (next) openExperience(next.id, next.control);
+    else setExperienceSelection((current) => current?.closing ? null : current);
+  }, [openExperience]);
 
   const openIntroduction = useCallback(() => {
     if (!canUseIntroductionActions) return;
@@ -1096,6 +1131,7 @@ export function AdventureScene() {
       if (
         target.closest(".scene-canvas-shell") ||
         target.closest(".scene-back--island") ||
+        target.closest(".landmark-timeline") ||
         target.closest(".scene-free-mode") ||
         target.closest(".note-detail")
       ) {
@@ -1456,7 +1492,7 @@ export function AdventureScene() {
             if (canApproachLandmark) handleFocusClick("introduction");
           }}
         >
-          Introduction
+          About Me
         </button>
       )}
 
@@ -1497,17 +1533,49 @@ export function AdventureScene() {
         )
       )}
 
-      {interactionState === "campfireCloseup" && projectSelection && selectedNote && (
-        <ProjectSheet
-          key={selectedNote.id}
-          project={selectedNote}
-          origin={projectSelection.origin}
-          titleId={noteTitleId}
-          closing={projectSelection.closing}
-          reducedMotion={reducedMotion}
-          onClose={closeNoteDetail}
-          onDismiss={dismissProject}
-        />
+      {timelineLandmark && (
+        <div
+          className="landmark-details"
+          role={timelineTitleId ? "dialog" : undefined}
+          aria-modal={timelineTitleId ? true : undefined}
+          aria-labelledby={timelineTitleId}
+          onKeyDown={timelineTitleId
+            ? (event) => handleOverlayKeyDown(event, selectedNote ? closeNoteDetail : closeExperienceDetail)
+            : undefined}
+        >
+          {timelineTitleId && <OverlayFocusGuard start />}
+          {projectSelection && selectedNote && (
+            <ProjectSheet
+              key={selectedNote.id}
+              project={selectedNote}
+              origin={projectSelection.origin}
+              titleId={noteTitleId}
+              closing={projectSelection.closing}
+              reducedMotion={reducedMotion}
+              onClose={closeNoteDetail}
+              onDismiss={dismissProject}
+            />
+          )}
+          {experienceSelection && selectedExperience && (
+            <ExperienceRoleSheet
+              key={selectedExperience.id}
+              entry={selectedExperience}
+              origin={experienceSelection.origin}
+              titleId={experienceTitleId}
+              closing={experienceSelection.closing}
+              reducedMotion={reducedMotion}
+              onClose={closeExperienceDetail}
+              onDismiss={dismissExperience}
+            />
+          )}
+          <LandmarkTimeline
+            key={timelineLandmark}
+            landmark={timelineLandmark}
+            activeId={projectSelection?.id ?? experienceSelection?.id}
+            onSelect={timelineLandmark === "Projects" ? selectProject : selectExperience}
+          />
+          {timelineTitleId && <OverlayFocusGuard />}
+        </div>
       )}
 
       {selectedState && (
@@ -1517,19 +1585,6 @@ export function AdventureScene() {
           titleId={stateTitleId}
           onClose={() => setSelectedStateId(null)}
           motionClass={detailCardStateClass(false)}
-        />
-      )}
-
-      {interactionState === "billboardCloseup" && experienceSelection && selectedExperience && (
-        <ExperienceRoleSheet
-          key={selectedExperience.id}
-          entry={selectedExperience}
-          origin={experienceSelection.origin}
-          titleId={experienceTitleId}
-          closing={experienceSelection.closing}
-          reducedMotion={reducedMotion}
-          onClose={closeExperienceDetail}
-          onDismiss={dismissExperience}
         />
       )}
 

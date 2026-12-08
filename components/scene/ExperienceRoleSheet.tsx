@@ -8,7 +8,7 @@ import { DetailMetadata } from "./DetailMetadata";
 import type { ExperienceEntry } from "./experienceData";
 import type { ExperiencePatchOrigin } from "./experiencePatch";
 import { fitLandmarkAnchor } from "./landmarkProjection";
-import { OverlayCloseButton, OverlayFocusGuard, useOverlayDismiss } from "./overlayDismissal";
+import { OverlayCloseButton, useOverlayDismiss } from "./overlayDismissal";
 
 const restingPatch = { xx: 1, xy: 0, yx: 0, yy: 1, x: 0, y: 0, lift: 1, reveal: 1, opacity: 1 };
 
@@ -36,7 +36,7 @@ export function ExperienceRoleSheet({
   const dialogRef = useRef<HTMLDivElement>(null);
   const motionRef = useRef({ ...restingPatch });
   const startedRef = useRef(false);
-  const { backdropProps, onDialogKeyDown } = useOverlayDismiss(onClose, dialogRef);
+  const { backdropProps } = useOverlayDismiss(onClose, dialogRef);
 
   useLayoutEffect(() => {
     const context = artworkRef.current?.getContext("2d");
@@ -119,16 +119,7 @@ export function ExperienceRoleSheet({
       {...backdropProps}
     >
       <div className="experience-sheet__scrim" aria-hidden="true" />
-      <div
-        className="experience-sheet"
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${titleId}-company ${titleId}`}
-        tabIndex={-1}
-        onKeyDown={onDialogKeyDown}
-      >
-        <OverlayFocusGuard start />
+      <div className="experience-sheet" ref={dialogRef} tabIndex={-1}>
         <OverlayCloseButton onClose={onClose} />
         <div className="experience-sheet__surface" aria-hidden="true" />
         <header className="experience-sheet__header">
@@ -169,7 +160,6 @@ export function ExperienceRoleSheet({
             </section>
           </div>
         </div>
-        <OverlayFocusGuard />
       </div>
     </div>
   );

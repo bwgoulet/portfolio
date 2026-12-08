@@ -738,6 +738,143 @@ main {
   overflow-wrap: anywhere;
 }
 
+.landmark-details {
+  --timeline-bottom: max(0.6rem, env(safe-area-inset-bottom, 0px));
+  --timeline-reserve: calc(105px + var(--timeline-bottom));
+}
+
+.landmark-timeline {
+  position: fixed;
+  z-index: 81;
+  inset-inline: max(0.6rem, env(safe-area-inset-left, 0px)) max(0.6rem, env(safe-area-inset-right, 0px));
+  bottom: var(--timeline-bottom);
+  max-width: 47rem;
+  margin-inline: auto;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid #f8cb9833;
+  border-radius: 1rem;
+  background: #30241ce8;
+  box-shadow: 0 4px 18px #18130f50;
+}
+
+.landmark-timeline__track {
+  position: relative;
+  height: 90px;
+  margin-inline: 22px;
+}
+
+.landmark-timeline__yarn {
+  position: absolute;
+  top: 45px;
+  width: 100%;
+  height: 3px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: repeating-linear-gradient(132deg, #cc8a58 0 2px, #e2a574 2px 4px);
+  box-shadow: 0 1px 2px #21140d;
+}
+
+.landmark-timeline__ties {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  stroke: #cf966a;
+  stroke-width: 1.35;
+}
+
+.landmark-timeline__ties .is-current {
+  stroke: #ffdc9e;
+  stroke-width: 2;
+}
+
+.landmark-timeline__entry {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #eab789;
+  cursor: pointer;
+}
+
+.landmark-timeline__entry[aria-current="true"] {
+  color: #ffe2a8;
+}
+
+.landmark-timeline__entry:is(:hover, :focus-visible) {
+  z-index: 1;
+}
+
+.landmark-timeline__entry:focus-visible {
+  outline: 2px solid #ffe2a8;
+  outline-offset: -4px;
+  background: #ffe1b318;
+}
+
+.landmark-timeline__knot {
+  position: relative;
+  width: 10px;
+  height: 12px;
+  transform: rotate(-28deg);
+  border: 2px solid currentColor;
+  border-radius: 40%;
+  background: #a36642;
+}
+
+.landmark-timeline__knot::before,
+.landmark-timeline__knot::after {
+  position: absolute;
+  top: 2px;
+  width: 7px;
+  height: 5px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  content: "";
+}
+
+.landmark-timeline__knot::before { right: 5px; }
+.landmark-timeline__knot::after { left: 5px; }
+
+.landmark-timeline__entry[aria-current="true"] .landmark-timeline__knot {
+  background: #ffe2a8;
+  box-shadow: 0 0 0 4px #e6a85c43;
+}
+
+.landmark-timeline__label {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + var(--label-rise) + 0.45rem);
+  display: grid;
+  gap: 0.18rem;
+  width: max-content;
+  max-width: min(14rem, 65vw);
+  transform: translateX(var(--label-align));
+  padding: 0.48rem 0.65rem;
+  border: 1px solid #e4ad7880;
+  border-radius: 0.4rem;
+  background: #30241c;
+  color: #ffe8c9;
+  font: 0.78rem/1.25 system-ui, sans-serif;
+  text-align: left;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.landmark-timeline__entry:focus-visible .landmark-timeline__label {
+  visibility: visible;
+}
+
+@media (hover: hover) {
+  .landmark-timeline__entry:hover .landmark-timeline__label {
+    visibility: visible;
+  }
+}
+
 .project-sheet-overlay {
   --project-edge: clamp(1rem, 2.25vw, 2rem);
   position: fixed;
@@ -746,6 +883,7 @@ main {
   display: grid;
   place-items: center;
   padding: var(--project-edge);
+  padding-bottom: calc(var(--project-edge) + var(--timeline-reserve, 0px));
   overflow: hidden;
   overscroll-behavior: contain;
   cursor: pointer;
@@ -779,8 +917,8 @@ main {
   position: relative;
   display: flex;
   flex-direction: column;
-  max-height: min(88vh, 54rem, calc(100vh - 2 * var(--project-edge)));
-  max-height: min(88dvh, 54rem, calc(100dvh - 2 * var(--project-edge)));
+  max-height: min(88vh, 54rem, calc(100vh - 2 * var(--project-edge) - var(--timeline-reserve, 0px)));
+  max-height: min(88dvh, 54rem, calc(100dvh - 2 * var(--project-edge) - var(--timeline-reserve, 0px)));
   overflow: hidden;
   transform-origin: top left;
   border: 1px solid #b9a689;
@@ -981,6 +1119,7 @@ main {
   display: grid;
   place-items: center;
   padding: var(--experience-edge);
+  padding-bottom: calc(var(--experience-edge) + var(--timeline-reserve, 0px));
   overflow: hidden;
   overscroll-behavior: contain;
   cursor: pointer;
@@ -1005,8 +1144,8 @@ main {
   display: flex;
   flex-direction: column;
   width: min(65rem, 100%);
-  height: min(50rem, calc(100vh - 2 * var(--experience-edge)));
-  height: min(50rem, calc(100dvh - 2 * var(--experience-edge)));
+  height: min(50rem, calc(100vh - 2 * var(--experience-edge) - var(--timeline-reserve, 0px)));
+  height: min(50rem, calc(100dvh - 2 * var(--experience-edge) - var(--timeline-reserve, 0px)));
   min-width: 0;
   min-height: 0;
   color: var(--experience-ink);

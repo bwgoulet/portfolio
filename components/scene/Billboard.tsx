@@ -13,10 +13,11 @@ import { projectLandmarkPlane } from './landmarkProjection';
 import { SceneObjectButton } from './SceneObjectButton';
 import { LANDMARK_CLICK_SLOP, pointerRemainsOnTarget } from './landmarkPointer';
 
+const TOP_ROW_Y = 1.92;
 const BOARD_ROLES = [
-  { id: '3c-institute', position: [-0.64, 1.98, 0.16], rotation: -0.075 },
-  { id: 'unc-cs', position: [0, 1.98, 0.16], rotation: 0.035 },
-  { id: 'kinetik', position: [0.64, 1.98, 0.16], rotation: 0.08 },
+  { id: '3c-institute', position: [-0.64, TOP_ROW_Y, 0.16], rotation: -0.075 },
+  { id: 'unc-cs', position: [0, TOP_ROW_Y, 0.16], rotation: 0.035 },
+  { id: 'kinetik', position: [0.64, TOP_ROW_Y, 0.16], rotation: 0.08 },
   { id: 'podcast-your-way', position: [-0.32, 1.4, 0.16], rotation: -0.045 },
   { id: 'the-nexus', position: [0.32, 1.4, 0.16], rotation: 0.055 },
 ] satisfies { id: string; position: Vector3Tuple; rotation: number }[];
@@ -81,10 +82,10 @@ export const Billboard = memo(function Billboard({
   useEffect(() => () => frameWood.dispose(), [frameWood]);
 
   useImperativeHandle(patchesHandleRef, () => ({
-    capture(entryId) {
+    capture(entryId, fromTimeline = false) {
       const mesh = patchMeshes.current[entryId];
       const patch = patches[BOARD_ROLES.findIndex(({ id }) => id === entryId)];
-      if (!rolesInteractive || !mesh || !patch) return null;
+      if ((!rolesInteractive && !fromTimeline) || !mesh || !patch) return null;
 
       const getAnchor = () => projectLandmarkPlane(mesh, camera, gl.domElement, EXPERIENCE_PATCH_WIDTH, EXPERIENCE_PATCH_HEIGHT);
       const initialAnchor = getAnchor();

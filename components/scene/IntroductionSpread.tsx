@@ -156,7 +156,7 @@ export function IntroductionSpread({ origin, reducedMotion, onClose }: {
               </div>
             </div>
             <section className="introduction-spread__note" ref={noteMountRef}>
-              <h2 id="introduction-title">Introduction</h2>
+              <h2 id="introduction-title">About Me</h2>
               {INTRODUCTION_PARAGRAPHS.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
               <div className="introduction-spread__links">
                 <a href={INTRODUCTION_CONTACT.resumeHref} target="_blank" rel="noreferrer">View official resume <span aria-hidden="true">↗</span></a>

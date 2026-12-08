@@ -155,7 +155,7 @@ const PLAQUE_PITCH = -0.545;
 const PLAQUE_DEPTH = 0.052;
 
 export type ProjectPlaquesHandle = {
-  capture: (projectId: string) => ProjectPlaqueOrigin | null;
+  capture: (projectId: string, fromTimeline?: boolean) => ProjectPlaqueOrigin | null;
 };
 
 type CampfireProjectsProps = {
@@ -221,16 +221,17 @@ function CampfireProjects({
   }, []);
 
   useImperativeHandle(plaquesHandleRef, () => ({
-    capture(projectId) {
+    capture(projectId, fromTimeline = false) {
       const group = plaqueGroups.current[projectId];
       const face = plaqueFaces.current[projectId];
       const plaque = plaques[PROJECT_PLAQUES.findIndex(({ id }) => id === projectId)];
-      if (interactionLocked.current || !group || !face || !plaque) return null;
+      if ((interactionLocked.current && !fromTimeline) || !group || !face || !plaque) return null;
 
       const getAnchor = () => projectLandmarkPlane(face, camera, gl.domElement, ...PROJECT_PLAQUE_SIZE);
       interactionLocked.current = true;
       // Resume hover only after a new native movement, even if R3F reuses an old event.
       waitForPointerMove.current = true;
+      if (fromTimeline) pointerSelectedId.current = null;
       setHoveredProjectId(null);
       setFocusedProjectId(null);
       setInteractiveCursor(false);

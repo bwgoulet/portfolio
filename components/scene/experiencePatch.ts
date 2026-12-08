@@ -15,7 +15,7 @@ export type ExperiencePatchOrigin = {
 };
 
 export type ExperiencePatchesHandle = {
-  capture: (entryId: string) => ExperiencePatchOrigin | null;
+  capture: (entryId: string, fromTimeline?: boolean) => ExperiencePatchOrigin | null;
 };
 
 export function createExperiencePatch(logo: HTMLImageElement, entryId: string) {

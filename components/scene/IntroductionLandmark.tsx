@@ -210,7 +210,7 @@ export const IntroductionLandmark = memo(function IntroductionLandmark({
         {showDetailControls && (
           <SceneObjectButton
             id="introduction"
-            label="Read Introduction"
+            label="Read About Me"
             position={[-0.2, 0.32, 0.42]}
             enabled={detailInteractiveEnabled}
             onActivate={() => onClick('introduction')}

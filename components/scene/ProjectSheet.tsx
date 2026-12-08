@@ -6,7 +6,7 @@ import { MOTION_TIERS } from "@/config/sceneConfig";
 import { animateValue } from "@/lib/animation";
 import { DetailMetadata } from "./DetailMetadata";
 import { fitLandmarkAnchor } from "./landmarkProjection";
-import { OverlayCloseButton, OverlayFocusGuard, useOverlayDismiss } from "./overlayDismissal";
+import { OverlayCloseButton, useOverlayDismiss } from "./overlayDismissal";
 import type { ProjectNote } from "./projectNotes";
 import type { ProjectPlaqueOrigin } from "./projectPlaque";
 
@@ -68,7 +68,7 @@ export function ProjectSheet({
   const motionRef = useRef({ ...restingSheet });
   const hasStarted = useRef(false);
   const hasBullets = Boolean(project.bullets?.length);
-  const { backdropProps, onDialogKeyDown } = useOverlayDismiss(onClose, sheetRef);
+  const { backdropProps } = useOverlayDismiss(onClose, sheetRef);
 
   useLayoutEffect(() => {
     if (origin) faceRef.current?.getContext("2d")?.drawImage(origin.artwork, 0, 0);
@@ -147,16 +147,7 @@ export function ProjectSheet({
     <div className="project-sheet-overlay" {...backdropProps}>
       <div className="project-sheet-scrim" ref={scrimRef} aria-hidden="true" />
       <div className="project-sheet-positioner" ref={positionerRef} data-text-only={!project.detailImageSrc || undefined}>
-        <div
-          className="project-sheet"
-          ref={sheetRef}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          tabIndex={-1}
-          onKeyDown={onDialogKeyDown}
-        >
-          <OverlayFocusGuard start />
+        <div className="project-sheet" ref={sheetRef} tabIndex={-1}>
           <OverlayCloseButton onClose={onClose} />
           <div className="project-sheet__body" tabIndex={0} role="region" aria-label="Project sheet">
             <div className="project-sheet__intro">
@@ -193,7 +184,6 @@ export function ProjectSheet({
               height={origin.artwork.height}
             />
           )}
-          <OverlayFocusGuard />
         </div>
       </div>
     </div>
