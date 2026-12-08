@@ -140,7 +140,8 @@ function sampleFloorColor(x: number, z: number, pines: PinePlacement[], color: C
   const [cabinX, , cabinZ] = SCENE_ANCHORS.cabin;
   const thresholdDistance = Math.hypot((x - (cabinX - 0.53)) / 1.1, (z - (cabinZ + 1.13)) / 0.89);
   const threshold = 1 - MathUtils.smoothstep(thresholdDistance + unevenness * 0.3, 0.37, 1.28);
-  const fireRingDistance = Math.hypot((x - 1.3) / 1.21, (z - 4.5) / 1.06);
+  const [fireX, , fireZ] = SCENE_ANCHORS.campfire;
+  const fireRingDistance = Math.hypot((x - fireX) / 1.21, (z - fireZ) / 1.06);
   const fireRing = 1 - MathUtils.smoothstep(fireRingDistance + unevenness * 0.3, 0.48, 1.37);
   const worn = Math.max(trail, threshold, fireRing);
   const sunlit = (1 - canopy) * (0.27 + 0.18 * Math.sin(x * 0.48 - z * 0.27));

@@ -88,9 +88,9 @@ export const CAMERA_PRESETS: Record<FocusTarget, CameraPreset> = {
     fov: 70
   },
   campfire: {
-    position: [1.3, 4, 6.1],
-    lookAt: [1.5, 2, 4.9],
-    fov: 50
+    position: [-1.3, 3.26, 5.75],
+    lookAt: [0.34, 1.46, 3.35],
+    fov: 47
   },
   introduction: {
     position: [-3.1, 1.8, 5.25],
@@ -134,6 +134,7 @@ export const ANIMATION_CONFIG = {
 export const SCENE_ANCHORS = {
   billboard: [-4.9, 1.25, 0.2] as Vector3Tuple,
   cabin: [4.1, 1.12, -0.45] as Vector3Tuple,
+  campfire: [2.14, 1.25, 3.82] as Vector3Tuple,
   tabletsStart: [1.8, 0.93, 2.9] as Vector3Tuple,
   introductionLandmark: [-2.2, 1.22, 2.2] as Vector3Tuple,
   mountain: [0.8, -0.07, -23] as Vector3Tuple,

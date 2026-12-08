@@ -28,7 +28,7 @@ import { Cabin } from "./Cabin";
 import { scheduleCabinWork } from "./cabinPreparation";
 import { CameraRig } from "./CameraRig";
 import { LightingAtmosphere } from "./LightingAtmosphere";
-import { LowPolyEnvironment, type ProjectStumpsHandle } from "./LowPolyEnvironment";
+import { LowPolyEnvironment, type ProjectPlaquesHandle } from "./LowPolyEnvironment";
 import { InteractionState, InteractiveTarget } from "./types";
 import { CABIN_INTERIOR_ARTWORKS, CONTROLLER_VIDEO, DRAGON_GATE_ARTWORK, GALLERY_PHOTOS } from "./cabinAssets";
 import { GALLERY_CRT_ID, type GalleryControllerPickup, type GalleryMediaOrigin } from "./galleryPresentation";
@@ -360,7 +360,7 @@ function FreeModeKeyboardPan({
 
 export function AdventureScene() {
   const sceneRef = useRef<HTMLElement>(null);
-  const projectStumpsRef = useRef<ProjectStumpsHandle>(null);
+  const projectPlaquesRef = useRef<ProjectPlaquesHandle>(null);
   const projectsTriggerRef = useRef<HTMLButtonElement>(null);
   const projectControlsRef = useRef<Record<string, HTMLButtonElement | null>>({});
   const cabinRef = useRef<Group>(null);
@@ -585,7 +585,7 @@ export function AdventureScene() {
 
   const selectProject = useCallback((noteId: string) => {
     if (projectSelection || interactionState !== "campfireCloseup") return;
-    const origin = projectStumpsRef.current?.capture(noteId) ?? null;
+    const origin = projectPlaquesRef.current?.capture(noteId) ?? null;
     lastTriggerRef.current = projectControlsRef.current[noteId] ?? projectsTriggerRef.current;
     setProjectSelection((current) => current ?? { id: noteId, origin, closing: false });
   }, [interactionState, projectSelection]);
@@ -1312,12 +1312,11 @@ export function AdventureScene() {
                   projectsInteractive: interactionState === "campfireCloseup" && !projectSelection,
                   showProjectControls: interactionState === "campfireCloseup",
                   hovered: interactionState === "hoverCampfire",
-                  reducedMotion,
                   onHoverChange: (hovered) => updateHover("campfire", hovered),
                   onClick: () => handleFocusClick("campfire"),
                   onProjectClick: selectProject,
                   onProjectControlRegister: registerProjectControl,
-                  stumpsHandleRef: projectStumpsRef,
+                  plaquesHandleRef: projectPlaquesRef,
                 }}
                 chasing50Trailhead={{
                   bookRef: chasing50BookRef,

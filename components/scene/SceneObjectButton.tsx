@@ -13,7 +13,7 @@ type SceneObjectButtonProps = {
   showFocus?: boolean;
   onActivate: () => void;
   onRegister: (id: string, control: HTMLButtonElement | null) => void;
-  onFocusChange?: (focused: boolean) => void;
+  onFocusChange?: (focusVisible: boolean, hasFocus: boolean) => void;
 };
 
 export function SceneObjectButton({
@@ -47,8 +47,8 @@ export function SceneObjectButton({
           event.stopPropagation();
           if (enabled) onActivate();
         }}
-        onFocus={(event) => onFocusChange?.(event.currentTarget.matches(':focus-visible'))}
-        onBlur={() => onFocusChange?.(false)}
+        onFocus={(event) => onFocusChange?.(event.currentTarget.matches(':focus-visible'), true)}
+        onBlur={() => onFocusChange?.(false, false)}
       >
         {focusStyle === 'label' && <span aria-hidden="true">{label}</span>}
       </button>
