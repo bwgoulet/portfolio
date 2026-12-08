@@ -64,10 +64,12 @@ export function ExperienceRoleSheet({
     };
     const finish = () => {
       if (closing) {
+        overlay.style.visibility = "hidden";
         origin?.setLifted(false);
         onDismiss();
       } else {
         patch.style.transform = "";
+        patch.style.opacity = "";
       }
     };
 

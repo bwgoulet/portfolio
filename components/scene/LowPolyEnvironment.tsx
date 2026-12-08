@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  CAMERA_PRESETS,
   PALETTE,
   SCENE_ANCHORS,
   SCENE_QUALITY_PRESETS,
@@ -20,7 +21,7 @@ import type { Group } from "three";
 import { SceneObjectButton } from "./SceneObjectButton";
 import { projectLandmarkPlane } from "./landmarkProjection";
 import { PROJECT_NOTE_RECORD } from "./projectNotes";
-import type { ProjectNoteOrigin } from "./ProjectSheet";
+import { createProjectPlaque, PROJECT_PLAQUE_SIZE, type ProjectPlaqueOrigin } from "./projectPlaque";
 import {
   CLEARING_PINES,
   FOREST_FLOOR_CENTER_Z,
@@ -149,47 +150,12 @@ const PROJECT_STUMPS = [
   { id: "brevity", position: [1.85, 1.12, 3.36], yaw: -0.18 },
 ] satisfies { id: string; position: THREE.Vector3Tuple; yaw: number }[];
 
-const PROJECT_NOTE_WIDTH = 0.38;
-const PROJECT_NOTE_HEIGHT = 0.28;
-
-function createProjectNoteTexture(image: HTMLImageElement, color: string) {
-  const artwork = document.createElement("canvas");
-  artwork.width = 380;
-  artwork.height = 280;
-  const context = artwork.getContext("2d");
-  if (context) {
-    context.fillStyle = color;
-    context.fillRect(0, 0, artwork.width, artwork.height);
-
-    const width = 195;
-    const height = 141;
-    const x = (artwork.width - width) / 2;
-    const y = (artwork.height - height) / 2 + 10;
-    const scale = Math.max(width / image.width, height / image.height);
-    context.beginPath();
-    context.roundRect(x, y, width, height, 24);
-    context.save();
-    context.clip();
-    context.drawImage(
-      image,
-      x + (width - image.width * scale) / 2,
-      y + (height - image.height * scale) / 2,
-      image.width * scale,
-      image.height * scale
-    );
-    context.restore();
-    context.lineWidth = 3;
-    context.strokeStyle = VISUAL_TOKENS.ui.note.border;
-    context.stroke();
-  }
-
-  const texture = new THREE.CanvasTexture(artwork);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
-}
+const PLAQUE_REST_PITCH = -0.83;
+const PLAQUE_DEPTH = 0.052;
+const STUMP_TOP = 0.475;
 
 export type ProjectStumpsHandle = {
-  capture: (projectId: string) => ProjectNoteOrigin | null;
+  capture: (projectId: string) => ProjectPlaqueOrigin | null;
 };
 
 type CampfireProjectsProps = {
@@ -197,6 +163,7 @@ type CampfireProjectsProps = {
   projectsInteractive: boolean;
   showProjectControls: boolean;
   hovered: boolean;
+  reducedMotion: boolean;
   onHoverChange: (hovered: boolean) => void;
   onClick: () => void;
   onProjectClick: (projectId: string) => void;
@@ -209,6 +176,7 @@ function CampfireProjects({
   projectsInteractive,
   showProjectControls,
   hovered,
+  reducedMotion,
   onHoverChange,
   onClick,
   onProjectClick,
@@ -216,35 +184,66 @@ function CampfireProjects({
   stumpsHandleRef,
 }: CampfireProjectsProps) {
   const [hoveredProjectId, setHoveredProjectId] = useState<string | null>(null);
-  const noteMeshes = useRef<Record<string, THREE.Mesh | null>>({});
+  const [focusedProjectId, setFocusedProjectId] = useState<string | null>(null);
+  const activeProjectId = projectsInteractive ? hoveredProjectId ?? focusedProjectId : null;
+  const plaquePivots = useRef<Record<string, Group | null>>({});
+  const plaqueFaces = useRef<Record<string, THREE.Mesh | null>>({});
   const bonfireGltf = useGLTF("/models/Bonfire.glb");
   const treeStumpGltf = useGLTF("/models/Tree stump.glb");
   const images = useTexture(PROJECT_STUMPS.map(({ id }) => PROJECT_NOTE_RECORD[id].imageSrc));
   const camera = useThree((state) => state.camera);
   const gl = useThree((state) => state.gl);
-  const noteTextures = useMemo(() => images.map((image, index) => {
+  const plaques = useMemo(() => images.map((image, index) => {
     const project = PROJECT_NOTE_RECORD[PROJECT_STUMPS[index].id];
-    const texture = createProjectNoteTexture(image.image as HTMLImageElement, project.color);
-    texture.anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
-    return texture;
+    const plaque = createProjectPlaque(image.image as HTMLImageElement, project.title);
+    plaque.texture.anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
+    return plaque;
   }), [gl, images]);
-  useEffect(() => () => noteTextures.forEach((texture) => texture.dispose()), [noteTextures]);
+  useEffect(() => () => plaques.forEach(({ texture }) => texture.dispose()), [plaques]);
+
+  useEffect(() => {
+    if (projectsInteractive) return;
+    setHoveredProjectId(null);
+    setFocusedProjectId(null);
+  }, [projectsInteractive]);
+
+  useFrame((_, delta) => {
+    for (const { id } of PROJECT_STUMPS) {
+      const pivot = plaquePivots.current[id];
+      if (!pivot) continue;
+      const isTipped = !reducedMotion && pivot.visible && activeProjectId === id;
+      const pitch = isTipped ? PLAQUE_REST_PITCH + 0.16 : PLAQUE_REST_PITCH;
+      if (pivot.rotation.x === pitch) continue;
+      pivot.rotation.x = reducedMotion || Math.abs(pivot.rotation.x - pitch) < 0.001
+        ? pitch
+        : THREE.MathUtils.damp(pivot.rotation.x, pitch, 20, delta);
+    }
+  });
 
   useImperativeHandle(stumpsHandleRef, () => ({
     capture(projectId) {
-      const mesh = noteMeshes.current[projectId];
-      if (!projectsInteractive || !mesh) return null;
+      const pivot = plaquePivots.current[projectId];
+      const face = plaqueFaces.current[projectId];
+      const plaque = plaques[PROJECT_STUMPS.findIndex(({ id }) => id === projectId)];
+      if (!projectsInteractive || !pivot || !face || !plaque) return null;
 
-      const getAnchor = () => projectLandmarkPlane(mesh, camera, gl.domElement, PROJECT_NOTE_WIDTH, PROJECT_NOTE_HEIGHT);
+      const getAnchor = () => projectLandmarkPlane(face, camera, gl.domElement, ...PROJECT_PLAQUE_SIZE);
+      const initialAnchor = getAnchor();
       setHoveredProjectId(null);
+      setFocusedProjectId(null);
       setInteractiveCursor(false);
       return {
-        initialAnchor: getAnchor(),
+        artwork: plaque.artwork,
+        initialAnchor,
         getAnchor,
-        setLifted(lifted) { mesh.visible = !lifted; },
+        setLifted(lifted) {
+          // The sheet starts from the tipped face and returns to the resting one.
+          pivot.rotation.x = PLAQUE_REST_PITCH;
+          pivot.visible = !lifted;
+        },
       };
     },
-  }), [camera, gl, projectsInteractive]);
+  }), [camera, gl, plaques, projectsInteractive]);
 
   const bonfireModel = useMemo(() => {
     const bonfireScene = bonfireGltf.scene.clone(true);
@@ -321,7 +320,10 @@ function CampfireProjects({
       </group>
       {PROJECT_STUMPS.map(({ id, position, yaw }, index) => {
         const project = PROJECT_NOTE_RECORD[id];
-        const stumpHovered = projectsInteractive && hoveredProjectId === id;
+        const plaqueActive = activeProjectId === id;
+        const [cameraX, , cameraZ] = CAMERA_PRESETS.campfire.position;
+        const plaqueYaw = Math.atan2(cameraX - position[0], cameraZ - position[2]) - yaw;
+        const [plaqueWidth, plaqueHeight] = PROJECT_PLAQUE_SIZE;
         const handleStumpPointerMove = (event: ThreeEvent<PointerEvent>) => {
           event.stopPropagation();
           setHoveredProjectId(id);
@@ -336,12 +338,21 @@ function CampfireProjects({
           event.stopPropagation();
           if (event.delta <= LANDMARK_CLICK_SLOP) onProjectClick(id);
         };
+        const handleProjectFocus = (focused: boolean) => {
+          if (focused) {
+            setHoveredProjectId(null);
+            setFocusedProjectId(id);
+          } else {
+            setFocusedProjectId((current) => current === id ? null : current);
+          }
+        };
 
         return (
           <group
             key={id}
             position={position}
             rotation={[0, yaw, 0]}
+            onPointerEnter={projectsInteractive ? handleStumpPointerMove : undefined}
             onPointerMove={projectsInteractive ? handleStumpPointerMove : undefined}
             onPointerLeave={projectsInteractive ? handleStumpPointerLeave : undefined}
             onClick={projectsInteractive ? handleStumpClick : undefined}
@@ -349,33 +360,49 @@ function CampfireProjects({
             <group scale={0.12}>
               <Clone object={treeStumpModel} />
             </group>
-            <mesh
-              ref={(mesh) => { noteMeshes.current[id] = mesh; }}
-              position={[0, 0.54, 0]}
-              rotation={[-Math.PI / 2 + 0.42, 0, project.rotation]}
-            >
-              <planeGeometry args={[PROJECT_NOTE_WIDTH, PROJECT_NOTE_HEIGHT]} />
-              <meshBasicMaterial
-                color={stumpHovered ? "#ffffff" : "#ede8de"}
-                map={noteTextures[index]}
-                side={THREE.DoubleSide}
-                toneMapped={false}
-              />
-            </mesh>
-            {showProjectControls && (
-              <SceneObjectButton
-                id={id}
-                label={project.title}
-                position={[0, 0.54, 0]}
-                enabled={projectsInteractive}
-                onActivate={() => onProjectClick(id)}
-                onRegister={onProjectControlRegister}
-              />
-            )}
+            <group position={[0, STUMP_TOP, 0]} rotation={[0, plaqueYaw, 0]}>
+              <mesh position={[0, 0.012, -0.05]} castShadow receiveShadow>
+                <boxGeometry args={[0.54, 0.034, 0.22]} />
+                <meshStandardMaterial color="#775239" roughness={0.9} />
+              </mesh>
+              <group
+                ref={(pivot) => { plaquePivots.current[id] = pivot; }}
+                position={[0, 0.039, 0]}
+                rotation={[PLAQUE_REST_PITCH, 0, 0]}
+              >
+                <mesh position={[0, plaqueHeight / 2, 0]} castShadow>
+                  <boxGeometry args={[plaqueWidth, plaqueHeight, PLAQUE_DEPTH]} />
+                  <meshStandardMaterial color="#8b5b39" roughness={0.92} />
+                </mesh>
+                <mesh
+                  ref={(face) => { plaqueFaces.current[id] = face; }}
+                  position={[0, plaqueHeight / 2, PLAQUE_DEPTH / 2 + 0.001]}
+                >
+                  <planeGeometry args={PROJECT_PLAQUE_SIZE} />
+                  <meshBasicMaterial
+                    color={plaqueActive ? "#ffffff" : "#f4eadc"}
+                    map={plaques[index].texture}
+                    toneMapped={false}
+                  />
+                </mesh>
+              </group>
+              {showProjectControls && (
+                <SceneObjectButton
+                  id={id}
+                  label={project.title}
+                  position={[-0.25, 0.145, -0.08]}
+                  enabled={projectsInteractive}
+                  focusStyle="note"
+                  onActivate={() => onProjectClick(id)}
+                  onRegister={onProjectControlRegister}
+                  onFocusChange={handleProjectFocus}
+                />
+              )}
+            </group>
             <mesh
               position={[0, 0.18, 0.08]}
               rotation={[-Math.PI / 2.6, 0, 0]}
-              visible={stumpHovered || hovered}
+              visible={plaqueActive || hovered}
             >
               <ringGeometry args={[0.11, 0.135, 6]} />
               <meshStandardMaterial

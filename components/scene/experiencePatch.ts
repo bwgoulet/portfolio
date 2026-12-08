@@ -3,7 +3,8 @@ import type { LandmarkPlaneAnchor } from "./landmarkProjection";
 
 const artworkWidth = 256;
 const artworkHeight = 192;
-export const EXPERIENCE_PATCH_WIDTH = 0.34;
+const logoPadding = 26;
+export const EXPERIENCE_PATCH_WIDTH = 0.5;
 export const EXPERIENCE_PATCH_HEIGHT = EXPERIENCE_PATCH_WIDTH * artworkHeight / artworkWidth;
 
 export type ExperiencePatchOrigin = {
@@ -59,7 +60,10 @@ export function createExperiencePatch(logo: HTMLImageElement, entryId: string) {
     const logoWidth = logo.naturalWidth || logo.width;
     const logoHeight = logo.naturalHeight || logo.height;
     if (logoWidth && logoHeight) {
-      const scale = Math.min(artworkWidth * 0.72 / logoWidth, artworkHeight * 0.73 / logoHeight);
+      const scale = Math.min(
+        (artworkWidth - 2 * logoPadding) / logoWidth,
+        (artworkHeight - 2 * logoPadding) / logoHeight,
+      );
       const width = logoWidth * scale;
       const height = logoHeight * scale;
       context.drawImage(logo, (artworkWidth - width) / 2, (artworkHeight - height) / 2, width, height);

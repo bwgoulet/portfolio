@@ -14,12 +14,12 @@ import { SceneObjectButton } from './SceneObjectButton';
 import { LANDMARK_CLICK_SLOP, pointerRemainsOnTarget } from './landmarkPointer';
 
 const BOARD_ROLES = [
-  { id: 'the-nexus', position: [0, 1.95, 0.16], rotation: 0, scale: 1.9 },
-  { id: 'podcast-your-way', position: [-0.65, 1.96, 0.16], rotation: -0.08, scale: 1.32 },
-  { id: 'kinetik', position: [0.65, 1.96, 0.16], rotation: 0.08, scale: 1.32 },
-  { id: 'unc-cs', position: [-0.36, 1.36, 0.16], rotation: 0.05, scale: 1.46 },
-  { id: '3c-institute', position: [0.36, 1.36, 0.16], rotation: -0.05, scale: 1.46 },
-] satisfies { id: string; position: Vector3Tuple; rotation: number; scale: number }[];
+  { id: '3c-institute', position: [-0.64, 1.98, 0.16], rotation: -0.075 },
+  { id: 'unc-cs', position: [0, 1.98, 0.16], rotation: 0.035 },
+  { id: 'kinetik', position: [0.64, 1.98, 0.16], rotation: 0.08 },
+  { id: 'podcast-your-way', position: [-0.32, 1.4, 0.16], rotation: -0.045 },
+  { id: 'the-nexus', position: [0.32, 1.4, 0.16], rotation: 0.055 },
+] satisfies { id: string; position: Vector3Tuple; rotation: number }[];
 
 const setInteractiveCursor = (isPointer: boolean) => {
   document.body.style.cursor = isPointer ? 'pointer' : 'auto';
@@ -94,7 +94,11 @@ export const Billboard = memo(function Billboard({
         artwork: patch.artwork,
         initialAnchor,
         getAnchor,
-        setLifted(lifted) { mesh.visible = !lifted; },
+        setLifted(lifted) {
+          mesh.scale.setScalar(1);
+          mesh.position.z = 0;
+          mesh.visible = !lifted;
+        },
       };
     },
   }), [camera, gl, patches, rolesInteractive]);
@@ -105,16 +109,16 @@ export const Billboard = memo(function Billboard({
       boardMaterialRef.current.emissiveIntensity = 0.06 + pulse * 0.015;
     }
 
-    for (const { id, scale } of BOARD_ROLES) {
+    for (const { id } of BOARD_ROLES) {
       const mesh = patchMeshes.current[id];
       if (!mesh) continue;
       const raised = !reducedMotion && rolesInteractive && hoveredRoleId.current === id;
       // Keep the resting layout exact as a selected patch returns to the board.
       if (!raised && (!mesh.visible || !rolesInteractive)) {
-        mesh.scale.setScalar(scale);
+        mesh.scale.setScalar(1);
         mesh.position.z = 0;
       } else {
-        mesh.scale.setScalar(MathUtils.damp(mesh.scale.x, raised ? scale * 1.08 : scale, 24, delta));
+        mesh.scale.setScalar(MathUtils.damp(mesh.scale.x, raised ? 1.08 : 1, 24, delta));
         mesh.position.z = MathUtils.damp(mesh.position.z, raised ? 0.022 : 0, 24, delta);
       }
     }
@@ -187,18 +191,17 @@ export const Billboard = memo(function Billboard({
           flatShading
         />
       </mesh>
-      {BOARD_ROLES.map(({ id, position, rotation, scale }, index) => {
+      {BOARD_ROLES.map(({ id, position, rotation }, index) => {
         const entry = EXPERIENCE_RECORD[id];
         return (
           <group key={id} position={position} rotation={[0, 0, rotation]}>
             <mesh
-              scale={scale}
               ref={(mesh) => { patchMeshes.current[id] = mesh; }}
             >
               <planeGeometry args={[EXPERIENCE_PATCH_WIDTH, EXPERIENCE_PATCH_HEIGHT]} />
               <meshBasicMaterial map={patches[index].texture} alphaTest={0.45} toneMapped={false} />
             </mesh>
-            <mesh position={[0.005, EXPERIENCE_PATCH_HEIGHT * scale / 2 - 0.029, 0.018]}>
+            <mesh position={[0.005, EXPERIENCE_PATCH_HEIGHT / 2 - 0.029, 0.018]}>
               <sphereGeometry args={[0.017, 6, 6]} />
               <meshStandardMaterial color={billboard.notePin} roughness={0.42} flatShading />
             </mesh>
@@ -230,8 +233,8 @@ export const Billboard = memo(function Billboard({
                   if (event.delta <= LANDMARK_CLICK_SLOP) onRoleClick(id);
                 }}
               >
-                <planeGeometry args={[EXPERIENCE_PATCH_WIDTH * scale + 0.05, EXPERIENCE_PATCH_HEIGHT * scale + 0.05]} />
-                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+                <planeGeometry args={[EXPERIENCE_PATCH_WIDTH + 0.05, EXPERIENCE_PATCH_HEIGHT + 0.05]} />
+                <meshBasicMaterial colorWrite={false} depthWrite={false} />
               </mesh>
             )}
           </group>

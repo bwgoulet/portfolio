@@ -5,9 +5,10 @@ import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { MOTION_TIERS } from "@/config/sceneConfig";
 import { animateValue } from "@/lib/animation";
 import { DetailLinkRow } from "./DetailLinkRow";
-import { fitLandmarkAnchor, type LandmarkPlaneAnchor } from "./landmarkProjection";
+import { fitLandmarkAnchor } from "./landmarkProjection";
 import { OverlayCloseButton, OverlayFocusGuard, useOverlayDismiss } from "./overlayDismissal";
 import type { ProjectNote } from "./projectNotes";
+import type { ProjectPlaqueOrigin } from "./projectPlaque";
 
 // The simple portfolio cards use text links.
 export function ProjectLinks({ project }: { project: ProjectNote }) {
@@ -43,12 +44,6 @@ export function ProjectVisual({ project, inSheet }: { project: ProjectNote; inSh
 const restingMatrix = { xx: 1, xy: 0, yx: 0, yy: 1, x: 0, y: 0 };
 const restingSheet = { ...restingMatrix, detail: 1, opacity: 1, scrim: 1 };
 
-export type ProjectNoteOrigin = {
-  initialAnchor: LandmarkPlaneAnchor | null;
-  getAnchor: () => LandmarkPlaneAnchor | null;
-  setLifted: (lifted: boolean) => void;
-};
-
 export function ProjectSheet({
   project,
   origin,
@@ -59,7 +54,7 @@ export function ProjectSheet({
   onDismiss,
 }: {
   project: ProjectNote;
-  origin: ProjectNoteOrigin | null;
+  origin: ProjectPlaqueOrigin | null;
   titleId: string;
   closing: boolean;
   reducedMotion: boolean;
@@ -69,13 +64,14 @@ export function ProjectSheet({
   const positionerRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
-  const faceRef = useRef<HTMLDivElement>(null);
+  const faceRef = useRef<HTMLCanvasElement>(null);
   const motionRef = useRef({ ...restingSheet });
   const hasStarted = useRef(false);
   const hasBullets = Boolean(project.bullets?.length);
   const { backdropProps, onDialogKeyDown } = useOverlayDismiss(onClose, sheetRef);
 
   useLayoutEffect(() => {
+    if (origin) faceRef.current?.getContext("2d")?.drawImage(origin.artwork, 0, 0);
     sheetRef.current?.focus({ preventScroll: true });
     origin?.setLifted(true);
     return () => origin?.setLifted(false);
@@ -86,7 +82,7 @@ export function ProjectSheet({
     const sheet = sheetRef.current;
     const scrim = scrimRef.current;
     const face = faceRef.current;
-    if (!bounds?.width || !bounds.height || !sheet || !scrim || !face) {
+    if (!bounds?.width || !bounds.height || !sheet || !scrim) {
       if (closing) onDismiss();
       return;
     }
@@ -97,8 +93,11 @@ export function ProjectSheet({
       sheet.style.transform = `matrix(${motion.xx}, ${motion.xy}, ${motion.yx}, ${motion.yy}, ${motion.x}, ${motion.y - lift})`;
       sheet.style.opacity = String(motion.opacity);
       scrim.style.opacity = String(motion.scrim);
-      // Keep the note preview visible through the first part of the lift.
-      face.style.opacity = String(1 - Math.max(0, Math.min(1, (motion.detail - 0.18) / 0.68)));
+      if (face) {
+        const opacity = 1 - Math.max(0, Math.min(1, (motion.detail - 0.18) / 0.68));
+        face.style.opacity = String(opacity);
+        face.style.visibility = opacity > 0 ? "inherit" : "hidden";
+      }
     };
     const finish = () => {
       if (closing) {
@@ -120,7 +119,6 @@ export function ProjectSheet({
 
     const anchor = closing ? origin?.getAnchor() : origin?.initialAnchor;
     const matrix = anchor ? fitLandmarkAnchor(anchor, bounds) : null;
-    face.style.transform = `scale(${bounds.width / face.offsetWidth}, ${bounds.height / face.offsetHeight})`;
     if (!hasStarted.current) {
       hasStarted.current = true;
       Object.assign(motion, matrix
@@ -188,23 +186,15 @@ export function ProjectSheet({
               </div>
             )}
           </div>
-          <div
-            className="project-sheet__note-face"
-            ref={faceRef}
-            aria-hidden="true"
-            style={{ "--project-note-color": project.color } as CSSProperties}
-          >
-            {origin && (
-              <Image
-                src={project.imageSrc}
-                alt=""
-                width={195}
-                height={141}
-                loading="eager"
-                unoptimized
-              />
-            )}
-          </div>
+          {origin && (
+            <canvas
+              className="project-sheet__plaque"
+              ref={faceRef}
+              aria-hidden="true"
+              width={origin.artwork.width}
+              height={origin.artwork.height}
+            />
+          )}
           <OverlayFocusGuard />
         </div>
       </div>

@@ -39,7 +39,8 @@ import { HeldPokerCase } from "./HeldPokerCase";
 import type { GalleryPokerPickup } from "./galleryPoker";
 import type { GalleryVhsPickup } from "./galleryVhs";
 import { PROJECT_NOTE_RECORD } from "./projectNotes";
-import { ProjectSheet, type ProjectNoteOrigin } from "./ProjectSheet";
+import { ProjectSheet } from "./ProjectSheet";
+import type { ProjectPlaqueOrigin } from "./projectPlaque";
 import { EXPERIENCE_RECORD } from "./experienceData";
 import { ExperienceRoleSheet } from "./ExperienceRoleSheet";
 import type { ExperiencePatchOrigin, ExperiencePatchesHandle } from "./experiencePatch";
@@ -390,7 +391,7 @@ export function AdventureScene() {
   const [focusTarget, setFocusTarget] = useState<FocusTarget>("overview");
   const [projectSelection, setProjectSelection] = useState<{
     id: string;
-    origin: ProjectNoteOrigin | null;
+    origin: ProjectPlaqueOrigin | null;
     closing: boolean;
   } | null>(null);
   const [experienceSelection, setExperienceSelection] = useState<{
@@ -1311,6 +1312,7 @@ export function AdventureScene() {
                   projectsInteractive: interactionState === "campfireCloseup" && !projectSelection,
                   showProjectControls: interactionState === "campfireCloseup",
                   hovered: interactionState === "hoverCampfire",
+                  reducedMotion,
                   onHoverChange: (hovered) => updateHover("campfire", hovered),
                   onClick: () => handleFocusClick("campfire"),
                   onProjectClick: selectProject,
